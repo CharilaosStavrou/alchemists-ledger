@@ -253,11 +253,11 @@ export const en = {
     cauldron: {
       water: 'Add water',
       charge: 'Tip in',
-      addLog: 'Add a log',
-      removeLog: 'Take a log out',
+      addLog: 'Add log',
+      removeLog: 'Remove log',
       bellows: 'Bellows',
-      take: 'Ladle it out',
-      empty: 'Tip the pot out',
+      take: 'Ladle out',
+      empty: 'Empty pot',
       contents: (measure: string, name: string, water: string) => `${measure} of ${name.toLowerCase()}, ${water}`,
       onlyWater: (water: string) => water,
       emptyPot: 'The pot is empty.',
@@ -268,8 +268,8 @@ export const en = {
       charge: 'Pour in',
       raise: 'Flame up',
       lower: 'Flame down',
-      take: 'Collect the flask',
-      empty: 'Empty the still',
+      take: 'Collect flask',
+      empty: 'Empty still',
       emptyStill: 'The still is empty.',
     },
 
@@ -309,26 +309,26 @@ export const en = {
 
   notes: {
     strength: {
-      right: (_: IngredientId) => 'It is strong. You gave it the time and heat it needed.',
+      right: () => 'It is strong. You gave it the time and heat it needed.',
       short: (i: IngredientId) => (i === 'vinegar' ? 'It is weak. You stopped early. Let more of it drip over.' : 'It is weak. Leave it on the fire a little longer, until the colour is full.'),
       cool: (i: IngredientId) => (i === 'woodAsh' ? 'It is weak. The pot never truly boiled, and ash needs a strong boil. Use more wood.' : 'It is weak. The pot stayed too cool. Use more wood, and hold it hotter.'),
       coarse: (i: IngredientId) => (i === 'woodAsh' ? 'It is weak. The lumps were whole. Crush them a little first.' : 'It is weak. The pieces were too big. Grind the bark finer, like flour.'),
       vessel: (i: IngredientId) => (i === 'woodAsh' ? 'It is almost plain water. Ash does not rise with the steam. Boil it in the cauldron.' : 'It is weak. Little of the bark rises with the steam. Simmer it in the cauldron.'),
-    } satisfies Record<StrengthReason, (i: IngredientId) => string>,
+    } as Record<StrengthReason, (i: IngredientId) => string>,
     purity: {
-      right: (_: IngredientId) => 'It is clean and clear.',
+      right: () => 'It is clean and clear.',
       hot: (i: IngredientId) => (i === 'woodAsh' ? 'It scorched. The boil was too fierce. Go easy on the bellows.' : 'It got too hot and spoiled. Take wood away earlier, because the pot keeps warming for a while.'),
       cloudy: (i: IngredientId) => (i === 'woodAsh' ? 'It is cloudy. The ash was too fine. Crush it less, and leave it coarse.' : 'It is cloudy with dust. Stop grinding a little sooner.'),
-      long: (_: IngredientId) => 'It turned bitter. It sat on the fire too long. Take it off once the colour is right.',
-      rushed: (_: IngredientId) => 'It is dirty. The still ran too fast. Turn the flame down until it falls drop by drop.',
-      dregs: (_: IngredientId) => 'The dregs came over at the end. Collect the flask a little sooner.',
-      vessel: (_: IngredientId) => 'All the sediment is still in it. A pot cannot clean vinegar. Use the alembic.',
-    } satisfies Record<PurityReason, (i: IngredientId) => string>,
+      long: () => 'It turned bitter. It sat on the fire too long. Take it off once the colour is right.',
+      rushed: () => 'It is dirty. The still ran too fast. Turn the flame down until it falls drop by drop.',
+      dregs: () => 'The dregs came over at the end. Collect the flask a little sooner.',
+      vessel: () => 'All the sediment is still in it. A pot cannot clean vinegar. Use the alembic.',
+    } as Record<PurityReason, (i: IngredientId) => string>,
     proportions: {
-      right: (_: string) => 'You measured well.',
+      right: () => 'You measured well.',
       thin: (recipe: string) => `Too much water. The Ledger says ${recipe}.`,
       thick: (recipe: string) => `Too little water. The Ledger says ${recipe}.`,
-    } satisfies Record<ProportionReason, (recipe: string) => string>,
+    } as Record<ProportionReason, (recipe: string) => string>,
   },
 
   ledger: {

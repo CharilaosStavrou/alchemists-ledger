@@ -232,7 +232,7 @@ export function LedgerBook() {
   useFrame((_, dt) => {
     const wanted = useGame.getState().phase === 'title' ? 0 : 1
     const step = useSettings.getState().reducedMotion ? 1 : dt / 1.5
-    open.current = wanted > open.current ? Math.min(1, open.current + step) : Math.max(0, open.current - step)
+    open.current = wanted ? Math.min(1, open.current + step) : Math.max(0, open.current - step)
     const p = open.current
     const e = p * p * (3 - 2 * p)
     root.current.position.x = -W / 2 * (1 - e)
@@ -263,10 +263,10 @@ export function LedgerBook() {
         <mesh material={leather} position={[-0.004, T / 2 - 0.02, 0]}>
           <boxGeometry args={[0.014, 0.06, L - 0.01]} />
         </mesh>
-        <mesh ref={right} material={[paper, paper, page(pages[0]), paper, paper, paper]} position={[W / 2, 0.012 + leaf / 2, 0]} receiveShadow>
+        <mesh ref={right} material={[paper, paper, page(pages[0]), paper, paper, paper]} position={[W / 2 - 0.012, 0.012 + leaf / 2, 0]} receiveShadow>
           <boxGeometry args={[W - 0.03, leaf, L - 0.035]} />
         </mesh>
-        <mesh ref={left} material={[paper, paper, page(pages[1]), paper, paper, paper]} position={[-W / 2, 0.03, 0]} visible={false} receiveShadow>
+        <mesh ref={left} material={[paper, paper, page(pages[1]), paper, paper, paper]} position={[-W / 2 + 0.012, 0.03, 0]} visible={false} receiveShadow>
           <boxGeometry args={[W - 0.03, leaf, L - 0.035]} />
         </mesh>
         {[0, 1, 2].map((i) => (

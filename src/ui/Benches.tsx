@@ -1,0 +1,320 @@
+/** The tools that appear at the bottom of the screen while a station is in use. */
+import { useEffect, useState, type ReactNode } from 'react'
+import { BALANCE, INGREDIENT_IDS, type IngredientId, type PotionId } from '../data/balance'
+import { BREW_COLOUR, brewRgb, cssRgb } from '../data/look'
+import { t } from '../i18n'
+import { useStationActions, type StationAction } from '../input/actions'
+import { grindWord, GRIND_WORDS } from '../sim/mortar'
+import { potLook, stillLook } from '../sim/readings'
+import { gradeOf } from '../sim/scoring'
+import {
+  emptyHands,
+  leaveStation,
+  potAddCharge,
+  potAddLog,
+  potAddWater,
+  potEmpty,
+  potPump,
+  potRemoveLog,
+  potTake,
+  scoopFromMortar,
+  sendBottle,
+  stillAddCharge,
+  stillAddWater,
+  stillEmpty,
+  stillTake,
+  stillTurnFlame,
+  takeIngredient,
+  tipIntoMortar,
+  useGame,
+} from '../state/game'
+import { nextOpenRequest } from '../state/progress'
+import type { StationId } from '../world/layout'
+import { controls } from '../world/runtime'
+import { GrainIcon } from './icons'
+import { Thermometer } from './Thermometer'
+
+const potionOf = (i: IngredientId): PotionId => BALANCE.ingredients[i].potion
+
+interface Tool extends StationAction {
+  label: string
+  main?: boolean
+  /** The key works, but the button is drawn elsewhere. */
+  silent?: boolean
+}
+
+function ToolButton({ tool }: { tool: Tool }) {
+  const [held, setHeld] = useState(false)
+  const release = () => {
+    if (!held) return
+    setHeld(false)
+    tool.hold?.(false)
+  }
+  return (
+    <button
+      type="button"
+      className={`board${tool.main ? ' main' : ''}${held ? ' is-held' : ''}`}
+      disabled={tool.disabled}
+      data-key={tool.key}
+      // Keep the keyboard focus on the game, so the space bar never presses a button twice.
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => tool.run?.()}
+      onPointerDown={() => {
+        if (!tool.hold || tool.disabled) return
+        setHeld(true)
+        tool.hold(true)
+      }}
+      onPointerUp={release}
+      onPointerLeave={release}
+      onPointerCancel={release}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <span className="key">{tool.key}</span>
+      {tool.label}
+    </button>
+  )
+}
+
+function Bench({ says, tools, children }: { says?: string | null; tools: Tool[]; children?: ReactNode }) {
+  useStationActions(tools)
+  return (
+    <div className="bench">
+      {says && <p className="says">{says}</p>}
+      {children}
+      <div className="tools">
+        {tools.map((tool) => !tool.silent && <ToolButton key={tool.key} tool={tool} />)}
+        <button type="button" className="board plain" onMouseDown={(e) => e.preventDefault()} onClick={leaveStation}>
+          <span className="key">Esc</span>
+          {t.station.back}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** The recipe in short, copied from the Ledger, with the colour to aim for. */
+function Slip({ potion, now }: { potion: PotionId; now?: string }) {
+  const p = t.potions[potion]
+  return (
+    <aside className="slip" aria-label={t.station.recipe}>
+      <h2>{p.name}</h2>
+      <ul>
+        {p.short.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      {now && (
+        <div className="spoons">
+          <div className="spoon">
+            <i style={{ backgroundColor: now }} />
+            {t.station.colour.now}
+          </div>
+          <div className="spoon">
+            <i style={{ backgroundColor: BREW_COLOUR[BALANCE.potions[potion].ingredient] }} />
+            {t.station.colour.wanted}
+          </div>
+        </div>
+      )}
+    </aside>
+  )
+}
+
+function ShelfBench() {
+  const hand = useGame((s) => s.hand)
+  const open = useGame((s) => nextOpenRequest(s.progress))
+  const [picked, setPicked] = useState<IngredientId>(open ? BALANCE.potions[open].ingredient : 'willowBark')
+  const [measures, setMeasures] = useState(3)
+  const text = t.ingredients[picked]
+  const change = (by: number) => setMeasures((n) => Math.max(1, Math.min(BALANCE.limits.measures, n + by)))
+
+  if (hand) {
+    const own = hand.kind === 'ingredient'
+    return <Bench says={`${t.station.handsFull} ${describeHand(hand)}.`} tools={[{ key: 'E', label: own ? t.station.putBack : t.station.pourAway, run: emptyHands }]} />
+  }
+  return (
+    <Bench
+      tools={[
+        { key: '←', label: t.station.shelf.less, run: () => change(-1), disabled: measures <= 1 },
+        { key: '→', label: t.station.shelf.more, run: () => change(1), disabled: measures >= BALANCE.limits.measures },
+        { key: 'E', label: t.station.shelf.take(`${text.measure(measures)}`), run: () => takeIngredient(picked, measures), main: true },
+        ...INGREDIENT_IDS.map((id, i) => ({ key: String(i + 1), label: t.ingredients[id].name, run: () => setPicked(id), silent: true })),
+      ]}
+    >
+      <div className="jars" role="radiogroup" aria-label={t.stations.shelf.name}>
+        {INGREDIENT_IDS.map((id, i) => (
+          <button key={id} type="button" role="radio" aria-checked={picked === id} className={`jar${picked === id ? ' is-picked' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => setPicked(id)}>
+            <strong>
+              {t.ingredients[id].name}
+              <span className="key">{i + 1}</span>
+            </strong>
+            <span>{t.ingredients[id].about}</span>
+          </button>
+        ))}
+      </div>
+    </Bench>
+  )
+}
+
+function MortarBench() {
+  const hand = useGame((s) => s.hand)
+  const load = useGame((s) => s.brewery.mortar)
+  const word = load ? grindWord(load.fineness) : null
+  const wanted = load ? BALANCE.ingredients[load.ingredient].idealGrind : null
+  const ingredient = load?.ingredient ?? (hand?.kind === 'ingredient' ? hand.portion.ingredient : null)
+
+  if (!load) {
+    const liquid = hand?.kind === 'ingredient' && BALANCE.ingredients[hand.portion.ingredient].liquid
+    const ready = hand?.kind === 'ingredient' && !liquid
+    return (
+      <>
+        {ingredient && <Slip potion={potionOf(ingredient)} />}
+        <Bench says={ready ? describeHand(hand) : liquid ? t.station.mortar.liquid : t.station.mortar.empty} tools={[{ key: 'E', label: t.station.mortar.pour, run: tipIntoMortar, main: true, disabled: !ready }]} />
+      </>
+    )
+  }
+  return (
+    <>
+      <Slip potion={potionOf(load.ingredient)} />
+      <Bench
+        says={hand ? t.station.handsFull : t.station.mortar.howTo}
+        tools={[
+          { key: 'Space', label: t.station.mortar.grind, hold: (down) => void (controls.hold = down), main: load.fineness < wanted![0] },
+          { key: 'E', label: t.station.mortar.scoop, run: scoopFromMortar, disabled: hand !== null, main: load.fineness >= wanted![0] },
+          ...(hand ? [{ key: 'X', label: t.station.pourAway, run: emptyHands }] : []),
+        ]}
+      >
+        <div className="grains" role="img" aria-label={`${t.station.mortar.grainLabel}: ${t.station.mortar.grains[word!]}`} data-fineness={load.fineness.toFixed(3)}>
+          {GRIND_WORDS.map((g) => (
+            <div key={g} className={`grain${g === word ? ' is-now' : ''}${g === grindWord((wanted![0] + wanted![1]) / 2) ? ' is-wanted' : ''}`}>
+              <GrainIcon word={g} />
+              {t.station.mortar.grains[g]}
+            </div>
+          ))}
+        </div>
+      </Bench>
+    </>
+  )
+}
+
+function CauldronBench() {
+  const s = useGame((g) => g.brewery.cauldron)
+  const hand = useGame((g) => g.hand)
+  const { charge } = s
+  const holding = hand?.kind === 'ingredient' ? hand.portion : null
+  const potion = charge ? potionOf(charge.ingredient) : holding ? potionOf(holding.ingredient) : null
+  const text = t.station.cauldron
+  const contents = charge
+    ? text.contents(t.ingredients[charge.ingredient].measure(charge.measures), t.ingredients[charge.ingredient].name, t.water(s.water))
+    : s.water > 0
+      ? text.onlyWater(t.water(s.water))
+      : text.emptyPot
+  const done = charge !== null && s.extracted >= BALANCE.scoring.potStrength[1]
+  return (
+    <>
+      <Thermometer temp={s.temp} edges={BALANCE.cauldron.zones} words={t.station.thermometer.pot} wanted={potion && BALANCE.potions[potion].vessel === 'cauldron' ? BALANCE.potions[potion].idealTemp : null} />
+      {potion && <Slip potion={potion} {...(charge ? { now: cssRgb(brewRgb(charge.ingredient, potLook(s))) } : {})} />}
+      <Bench
+        says={contents}
+        tools={[
+          { key: '1', label: text.water, run: potAddWater, disabled: s.water >= BALANCE.limits.water, main: charge !== null && s.water === 0 },
+          { key: '2', label: text.charge, run: potAddCharge, disabled: !holding || charge !== null, main: holding !== null && charge === null },
+          { key: '3', label: text.addLog, run: potAddLog, disabled: s.fuel >= BALANCE.cauldron.maxLogs },
+          { key: '4', label: text.removeLog, run: potRemoveLog, disabled: s.fuel <= 0 },
+          { key: 'Space', label: text.bellows, run: potPump },
+          { key: 'E', label: text.take, run: potTake, disabled: !charge || s.water === 0 || hand !== null, main: done },
+          { key: 'X', label: hand && charge ? t.station.pourAway : text.empty, run: hand && charge ? emptyHands : potEmpty, disabled: s.water === 0 && !charge },
+        ]}
+      />
+    </>
+  )
+}
+
+function AlembicBench() {
+  const s = useGame((g) => g.brewery.alembic)
+  const hand = useGame((g) => g.hand)
+  const { charge } = s
+  const holding = hand?.kind === 'ingredient' ? hand.portion : null
+  const potion = charge ? potionOf(charge.ingredient) : holding ? potionOf(holding.ingredient) : null
+  const text = t.station.alembic
+  const contents = charge
+    ? t.station.cauldron.contents(t.ingredients[charge.ingredient].measure(charge.measures), t.ingredients[charge.ingredient].name, t.water(s.water))
+    : s.water > 0
+      ? t.station.cauldron.onlyWater(t.water(s.water))
+      : text.emptyStill
+  const done = s.collected >= BALANCE.scoring.stillStrength[1]
+  return (
+    <>
+      <Thermometer temp={s.temp} edges={BALANCE.alembic.zones} words={t.station.thermometer.still} wanted={potion && BALANCE.potions[potion].vessel === 'alembic' ? BALANCE.potions[potion].idealTemp : null} />
+      {potion && <Slip potion={potion} {...(s.collected > 0.01 && charge?.ingredient === 'vinegar' ? { now: cssRgb(brewRgb('vinegar', stillLook(s))) } : {})} />}
+      <Bench
+        says={contents}
+        tools={[
+          { key: '1', label: text.water, run: stillAddWater, disabled: s.water >= BALANCE.limits.water || s.collected > 0, main: charge !== null && s.water === 0 && s.collected === 0 },
+          { key: '2', label: text.charge, run: stillAddCharge, disabled: !holding || charge !== null, main: holding !== null && charge === null },
+          { key: '↑', label: text.raise, run: () => stillTurnFlame(1), disabled: s.flame >= 1 },
+          { key: '↓', label: text.lower, run: () => stillTurnFlame(-1), disabled: s.flame <= 0 },
+          { key: 'E', label: text.take, run: stillTake, disabled: s.collected <= 0.01 || hand !== null, main: done },
+          { key: 'X', label: hand && charge ? t.station.pourAway : text.empty, run: hand && charge ? emptyHands : stillEmpty, disabled: s.water === 0 && !charge },
+        ]}
+      >
+        <Flame level={s.flame} />
+      </Bench>
+    </>
+  )
+}
+
+/** How high the flame is set: ten small flames, lit from the left. */
+function Flame({ level }: { level: number }) {
+  const { flameSteps } = BALANCE.alembic
+  const lit = Math.round(level * flameSteps)
+  return (
+    <div role="meter" aria-label={t.station.alembic.raise} aria-valuemin={0} aria-valuemax={flameSteps} aria-valuenow={lit}>
+      <svg width="250" height="26" viewBox="0 0 250 26" aria-hidden="true">
+        {Array.from({ length: flameSteps }, (_, i) => (
+          <path key={i} transform={`translate(${i * 25 + 12} 24) scale(${0.72 + i * 0.05})`} d="M0-24C6-16 8-12 8-7a8 8 0 0 1-16 0c0-4 4-7 8-17z" fill={i < lit ? (i < 6 ? '#ffb23e' : '#f0632a') : 'rgb(255 226 170 / 0.2)'} />
+        ))}
+      </svg>
+    </div>
+  )
+}
+
+function BottlingBench() {
+  const hand = useGame((s) => s.hand)
+  useEffect(() => () => void (controls.hold = false), [])
+  if (hand?.kind === 'brew')
+    return <Bench says={describeHand(hand)} tools={[{ key: 'E', label: t.station.bottling.pour, hold: (down) => void (controls.hold = down), main: true }]} />
+  return <Bench says={hand?.kind === 'bottle' ? t.station.bottling.already : t.station.bottling.empty} tools={[]} />
+}
+
+function DeliveryBench() {
+  const hand = useGame((s) => s.hand)
+  if (hand?.kind !== 'bottle') return <Bench says={t.station.delivery.empty} tools={[]} />
+  const { potion } = hand.report
+  const { from } = t.requests[potion]
+  return <Bench says={t.station.delivery.wants(from, t.potions[potion].name)} tools={[{ key: 'E', label: t.station.delivery.send(from), run: sendBottle, main: true }]} />
+}
+
+export function describeHand(hand: NonNullable<ReturnType<typeof useGame.getState>['hand']>): string {
+  if (hand.kind === 'brew') return t.hand.brew(t.potions[potionOf(hand.brew.ingredient)].name)
+  if (hand.kind === 'bottle') return t.hand.bottle(t.potions[hand.report.potion].name, t.grades[gradeOf(hand.report.quality)])
+  const { ingredient, measures, fineness } = hand.portion
+  const text = t.ingredients[ingredient]
+  const what = t.hand.ingredient(text.measure(measures), text.name)
+  return BALANCE.ingredients[ingredient].liquid ? what : `${what}, ${t.hand.ground[grindWord(fineness)]}`
+}
+
+const BENCHES: Record<Exclude<StationId, 'desk'>, () => ReactNode> = {
+  shelf: ShelfBench,
+  mortar: MortarBench,
+  cauldron: CauldronBench,
+  alembic: AlembicBench,
+  bottling: BottlingBench,
+  delivery: DeliveryBench,
+}
+
+export function StationBench() {
+  const station = useGame((s) => s.station)
+  if (!station || station === 'desk') return null
+  const Open = BENCHES[station]
+  return <Open key={station} />
+}

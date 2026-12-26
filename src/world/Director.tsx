@@ -129,6 +129,12 @@ export function Director() {
       want.eye.copy(PAGE.from)
       want.to.copy(PAGE.to)
       fov = 46
+    } else if (s.closing === 'showing') {
+      // The closing looks back over the whole room, drifting a little.
+      const drift = calm ? 0 : Math.sin(elapsedTime * 0.11) * 0.35
+      want.eye.set(3.9 + drift * 0.4, 1.95, 3.35 - Math.abs(drift) * 0.3)
+      want.to.set(-1.5 + drift, 1.05, -2.2)
+      fov = 52
     } else if (s.station) {
       const { from, to } = STATIONS[s.station].camera
       want.eye.set(...from)
@@ -151,10 +157,10 @@ export function Director() {
       fov = 54
     }
 
-    const key = s.phase === 'play' ? `play:${s.station ?? ''}` : s.phase
+    const key = s.phase !== 'play' ? s.phase : s.closing === 'showing' ? 'closing' : `play:${s.station ?? ''}`
     if (key !== rig.key) {
-      rig.length = rig.key === '' || calm ? 0 : key === 'intro' ? 2.4 : rig.key === 'play:' || key.length > 5 ? 0.85 : 1.9
-      if (rig.key === 'intro' || rig.key === 'title') rig.length = calm ? 0 : 2.1
+      const slow = [key, rig.key].some((k) => !k.startsWith('play'))
+      rig.length = rig.key === '' || calm ? 0 : slow ? 2.2 : 0.85
       rig.key = key
       rig.time = 0
       rig.from.eye.copy(rig.eye)

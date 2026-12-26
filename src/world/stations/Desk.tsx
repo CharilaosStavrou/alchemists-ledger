@@ -26,9 +26,9 @@ const flasks = () => {
   const round = () => lathe([[0, 0], [0.045, 0], [0.085, 0.04], [0.09, 0.085], [0.06, 0.135], [0.026, 0.165], [0.024, 0.24], [0.034, 0.25]])
   const tall = () => lathe([[0, 0], [0.05, 0], [0.055, 0.02], [0.05, 0.16], [0.022, 0.2], [0.022, 0.27], [0.03, 0.28]])
   const at: [THREE.BufferGeometry, [number, number, number], number, string][] = [
-    [round(), [-5.18, DESK_TOP, 1.62], 1.1, '#c96f12'],
-    [tall(), [-4.98, DESK_TOP, 1.5], 1, '#4a8a45'],
-    [round(), [-4.72, DESK_TOP, 1.56], 0.8, '#a13d2e'],
+    [round(), [-5.24, DESK_TOP, 1.64], 1.1, '#c96f12'],
+    [tall(), [-5.06, DESK_TOP, 1.47], 1, '#4a8a45'],
+    [round(), [-4.84, DESK_TOP, 1.42], 0.8, '#a13d2e'],
   ]
   const parts = at.map(([g, [x, y, z], s]) => g.scale(s, s, s).translate(x, y, z))
   for (const [i, [, [x, y, z], s, hue]] of at.entries()) {

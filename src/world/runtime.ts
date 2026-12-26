@@ -50,3 +50,10 @@ export function placePlayer(spot: { x: number; z: number; yaw: number }): void {
 
 /** How full the bottle is while pouring, 0 to 1. */
 export const pouring = { share: 0, active: false }
+
+/** Where things in the room appear on the page, in CSS pixels. Updated every frame. */
+export const onScreen = {
+  mortar: { x: 0, y: 0 },
+  /** The floating prompt, moved directly so React does not have to. */
+  prompt: null as HTMLElement | null,
+}

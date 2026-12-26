@@ -5,6 +5,7 @@ import { Director } from './Director'
 import { DustMotes, WindowLight } from './fx/Air'
 import { CandleFlames } from './fx/Flames'
 import { Lights } from './Lights'
+import { Anchors, GuidingStar } from './Markers'
 import { matte } from './materials'
 import { Rug } from './Rug'
 import { buildRoom, CANDLES } from './models/room'
@@ -24,6 +25,7 @@ export function World() {
     <>
       <color attach="background" args={['#1b110a']} />
       <Director />
+      <Anchors />
       <QualityControl />
       <Lights />
       <mesh geometry={room} material={matte} castShadow receiveShadow />
@@ -40,6 +42,7 @@ export function World() {
       <Delivery />
       <Cat at={[-1.95, 0.012, -2.35]} />
       <Alchemist />
+      <GuidingStar />
     </>
   )
 }
