@@ -1,79 +1,33 @@
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { BALANCE } from '../../data/balance'
 import { brewRgb, INGREDIENT_LOOK } from '../../data/look'
 import { bubbling, potLook, steaming } from '../../sim/readings'
 import { useGame } from '../../state/game'
+import { loose } from '../art/Corner'
+import { roomSeen } from '../art/light'
+import { movingMaterial } from '../art/surfaces'
+import { type BrewState, BrewSurface, Bubbles } from '../fx/Brew'
 import { Fire } from '../fx/Flames'
 import { chance, Instances } from '../fx/Instances'
 import { SoftPuffs } from '../fx/SoftPuffs'
-import { matte, shiny } from '../materials'
-import { Kit } from '../models/kit'
-import { C } from '../models/palette'
+import { Sparks } from '../fx/Sparks'
 import { HEARTH_FLOOR, POT } from '../models/room'
+import { useLevel } from '../quality'
 import { since } from '../runtime'
 
-const RIM = POT.y
 const FLOOR = 0.6
-const R = POT.radius
+/** Inside of the pot: height, and how wide it is there. Follows hearth_things() in art/corner.py. */
+const INSIDE = [[0.6, 0.2], [0.622, 0.25], [0.69, 0.346], [0.79, 0.396], [0.87, 0.39], [0.93, 0.366]] as const
 
-const potShape = () => {
-  const k = new Kit(12)
-  const iron = '#4a4744'
-  k.turned([[0, FLOOR - 0.045], [0.2, FLOOR - 0.03], [0.36, FLOOR + 0.06], [R + 0.035, FLOOR + 0.2], [R - 0.005, RIM - 0.06], [R + 0.035, RIM - 0.01], [R + 0.03, RIM + 0.012], [R - 0.02, RIM + 0.004], [R - 0.045, RIM - 0.08], [R - 0.012, FLOOR + 0.2], [0.32, FLOOR + 0.08], [0, FLOOR]], [POT.x, 0, POT.z], iron, { sides: 18, vary: 0.05, wobble: 0.002 })
-  for (const s of [-1, 1]) k.ring(0.055, 0.013, [POT.x + s * (R + 0.05), RIM - 0.07, POT.z], C.ironLight, { rot: [0, Math.PI / 2, 0], sides: 10 })
-  return k.build()
-}
-
-const logShape = () => new Kit(5).cylinder(0.05, 0.056, 0.52, [0, 0, 0], '#5f3d22', { rot: [0, 0, Math.PI / 2], sides: 7, wobble: 0.006, vary: 0.16 }).build()
-
-const bellowsShape = () => {
-  const k = new Kit(8)
-  const outline = new THREE.Shape()
-  outline.moveTo(0, -0.17)
-  outline.quadraticCurveTo(0.17, -0.12, 0.15, 0.05)
-  outline.quadraticCurveTo(0.13, 0.2, 0.025, 0.3)
-  outline.lineTo(-0.025, 0.3)
-  outline.quadraticCurveTo(-0.13, 0.2, -0.15, 0.05)
-  outline.quadraticCurveTo(-0.17, -0.12, 0, -0.17)
-  k.add(new THREE.ExtrudeGeometry(outline, { depth: 0.022, bevelEnabled: false, curveSegments: 5 }), C.woodLight, [0, 0, 0])
-  k.box([0.045, 0.16, 0.022], [0, -0.23, 0.011], C.woodLight)
-  return k.build()
-}
-
-const GRID = 6
-const SPOKES = 22
-
-/** A round, low-poly water surface that can ripple. */
-function liquidSurface(): THREE.BufferGeometry {
-  const pts: [number, number][] = []
-  const at = (ring: number, spoke: number): [number, number] => {
-    const r = (ring / GRID) * (R - 0.03)
-    const a = (spoke / SPOKES) * Math.PI * 2 + (ring % 2) * (Math.PI / SPOKES)
-    return [Math.cos(a) * r, Math.sin(a) * r]
+const widthAt = (y: number): number => {
+  for (let i = 1; i < INSIDE.length; i++) {
+    const [[y0, r0], [y1, r1]] = [INSIDE[i - 1]!, INSIDE[i]!]
+    if (y <= y1) return r0 + (r1 - r0) * Math.max(0, (y - y0) / (y1 - y0))
   }
-  for (let ring = 0; ring < GRID; ring++)
-    for (let s = 0; s < SPOKES; s++) {
-      const a = at(ring, s)
-      const b = at(ring, s + 1)
-      const c = at(ring + 1, s)
-      const d = at(ring + 1, s + 1)
-      if (ring % 2 === 0) pts.push(a, d, c, a, b, d)
-      else pts.push(a, b, c, b, d, c)
-    }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flatMap(([x, z]) => [x, 0, z]), 3))
-  g.computeVertexNormals()
-  return g
+  return INSIDE[INSIDE.length - 1]![1]
 }
-
-const bubbleShape = new THREE.SphereGeometry(1, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2)
-const bubbleMaterial = new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.8 })
-const chip = new THREE.BoxGeometry(1, 0.35, 1.9)
-const chipMaterial = new THREE.MeshLambertMaterial()
-const ember = new THREE.OctahedronGeometry(1, 0)
-const emberMaterial = new THREE.MeshBasicMaterial({ toneMapped: false })
 
 /** Height of the liquid, or null when the pot is empty. */
 const liquidLevel = (): number | null => {
@@ -84,199 +38,35 @@ const liquidLevel = (): number | null => {
 
 export const firePower = (): number => useGame.getState().brewery.cauldron.fire
 
-export function Cauldron() {
-  const shapes = useMemo(() => ({ pot: potShape(), log: logShape(), bellows: bellowsShape(), liquid: liquidSurface() }), [])
-  const surface = useRef<THREE.Mesh>(null!)
-  const level = useRef(FLOOR)
-  const logs = useRef<(THREE.Mesh | null)[]>([])
-  const topBoard = useRef<THREE.Group>(null!)
-  const leather = useRef<THREE.Mesh>(null!)
-  const stream = useRef<THREE.Mesh>(null!)
-  const colour = useMemo(() => new THREE.Color(), [])
-
-  useFrame(({ clock }, dt) => {
-    const { cauldron: s } = useGame.getState().brewery
-    const t = clock.elapsedTime
-    const target = liquidLevel()
-    surface.current.visible = target !== null
-    if (target !== null) {
-      level.current = Math.abs(level.current - target) > 0.4 ? target : THREE.MathUtils.damp(level.current, target, 5, dt)
-      surface.current.position.y = level.current
-      // The pot narrows toward its floor.
-      const wide = 0.83 + 0.17 * THREE.MathUtils.clamp((level.current - FLOOR - 0.05) / 0.12, 0, 1)
-      surface.current.scale.set(wide, 1, wide)
-      const boil = bubbling(s.temp)
-      const splash = Math.max(0, 1 - since('splash')) + Math.max(0, 1 - since('tip')) * 0.6
-      const p = shapes.liquid.getAttribute('position') as THREE.BufferAttribute
-      const height = 0.0012 + boil * 0.0052 + splash * 0.01
-      for (let i = 0; i < p.count; i++) {
-        const x = p.getX(i)
-        const z = p.getZ(i)
-        p.setY(i, height * (Math.sin(x * 19 + t * (2 + boil * 7)) + Math.cos(z * 23 - t * (1.7 + boil * 6)) + Math.sin((x + z) * 31 + t * 5 * (0.4 + boil))))
-      }
-      p.needsUpdate = true
-      shapes.liquid.computeVertexNormals()
-      const [r, g, b] = brewRgb(s.charge?.ingredient ?? null, potLook(s))
-      colour.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace)
-      ;(surface.current.material as THREE.MeshStandardMaterial).color.copy(colour)
-      bubbleMaterial.color.copy(colour).lerp(white, 0.16)
-    } else level.current = FLOOR
-
-    const shown = Math.ceil(s.fuel - 0.15)
-    logs.current.forEach((m, i) => {
-      if (!m) return
-      m.visible = i < shown
-      const left = i === shown - 1 ? Math.max(0.45, s.fuel - (shown - 1)) : 1
-      m.scale.set(1, left, left)
-      m.position.y = HEARTH_FLOOR + 0.09 + LOGS[i]![1] + (i === shown - 1 ? Math.max(0, 0.25 - since('log')) * 2.4 : 0)
-    })
-
-    const pump = Math.max(0, 1 - since('pump') / 0.45)
-    const open = 0.34 * (1 - Math.sin(pump * Math.PI))
-    topBoard.current.rotation.x = open
-    leather.current.scale.z = 0.12 + open * 2.6
-
-    const pouring = since('splash')
-    stream.current.visible = pouring < 0.55 && useGame.getState().station === 'cauldron'
-    stream.current.scale.y = Math.min(1, pouring * 5)
-  })
-
-  return (
-    <group>
-      <mesh geometry={shapes.pot} material={shiny} castShadow receiveShadow />
-      <mesh ref={surface} geometry={shapes.liquid} position={[POT.x, FLOOR, POT.z]}>
-        <meshStandardMaterial roughness={0.22} metalness={0.05} />
-      </mesh>
-      {LOGS.map(([a, , lift], i) => (
-        <mesh
-          key={i}
-          ref={(m) => void (logs.current[i] = m)}
-          geometry={shapes.log}
-          material={matte}
-          position={[POT.x + Math.cos(a) * 0.07, HEARTH_FLOOR + 0.09, POT.z + Math.sin(a) * 0.07]}
-          rotation={[0, a, lift]}
-          visible={false}
-        />
-      ))}
-      <Fire at={[POT.x, HEARTH_FLOOR + 0.06, POT.z]} radius={0.4} height={0.62} count={44} power={firePower} />
-
-      <Instances
-        count={26}
-        geometry={ember}
-        material={emberMaterial}
-        coloured
-        place={({ at: o, colour: c }, i, time) => {
-          const p = firePower()
-          const rush = Math.max(0, 1 - since('pump'))
-          const rising = i < 12
-          if (rising) {
-            if (p < 0.12 || i > 4 + rush * 9) return false
-            const life = (time * (0.55 + rush * 0.4) + chance(i, 1)) % 1
-            const a = chance(i, 2) * 6.3 + time * 0.6
-            const r = 0.36 + life * 0.14
-            o.position.set(POT.x + Math.cos(a) * r, 0.3 + life * 1.05, POT.z + Math.sin(a) * r * 0.7 - life * 0.25)
-            o.scale.setScalar(0.007 * (1 - life))
-            c.set('#ffb04a')
-            return true
-          }
-          // Glowing coals on the ash bed.
-          const heat = Math.min(1, p * 1.4) * (0.7 + 0.3 * Math.sin(time * 2 + i * 3))
-          const a = chance(i, 3) * 6.3
-          const r = Math.sqrt(chance(i, 4)) * 0.36
-          o.position.set(POT.x + Math.cos(a) * r, HEARTH_FLOOR + 0.055, POT.z + Math.sin(a) * r)
-          o.scale.setScalar(0.022 + chance(i, 5) * 0.018)
-          c.lerpColors(cold, coal, heat)
-          return true
-        }}
-      />
-
-      <Instances
-        count={34}
-        geometry={bubbleShape}
-        material={bubbleMaterial}
-        place={({ at: o }, i, time) => {
-          const top = liquidLevel()
-          const boil = bubbling(useGame.getState().brewery.cauldron.temp)
-          if (top === null || i > boil * 36 - 1) return false
-          const pace = 0.7 + chance(i, 1) * 0.6 + boil * 0.9
-          const turn = Math.floor(time * pace + chance(i, 2))
-          const life = (time * pace + chance(i, 2)) % 1
-          const a = chance(i + turn * 57, 3) * Math.PI * 2
-          const r = Math.sqrt(chance(i + turn * 57, 4)) * (R - 0.09)
-          const size = (0.01 + chance(i, 5) * 0.018 + boil * 0.018) * (life < 0.85 ? Math.sqrt(life / 0.85) : 1 + (life - 0.85) * 1.5)
-          o.position.set(POT.x + Math.cos(a) * r, level.current + 0.002, POT.z + Math.sin(a) * r)
-          o.scale.set(size, size * 0.85, size)
-          return life < 0.95
-        }}
-      />
-
-      <Instances
-        count={14}
-        geometry={chip}
-        material={chipMaterial}
-        coloured
-        place={({ at: o, colour: c }, i, time) => {
-          const { charge, extracted } = useGame.getState().brewery.cauldron
-          if (!charge || BALANCE.ingredients[charge.ingredient].liquid || i >= 4 + charge.measures * 2) return false
-          const boil = bubbling(useGame.getState().brewery.cauldron.temp)
-          const a = chance(i, 1) * 6.3 + time * (0.05 + boil * 0.35) * (i % 2 ? 1 : -1)
-          const r = (0.1 + chance(i, 2) * 0.2) * (0.94 + 0.06 * Math.sin(time + i))
-          const size = THREE.MathUtils.lerp(0.024, 0.007, charge.fineness) * (1 - extracted * 0.45)
-          o.position.set(POT.x + Math.cos(a) * r, level.current + 0.004 + Math.sin(time * 2 + i) * 0.003, POT.z + Math.sin(a) * r)
-          o.rotation.set(0, a * 2, 0)
-          o.scale.setScalar(size)
-          c.set(INGREDIENT_LOOK[charge.ingredient].whole).lerp(cold, extracted * 0.3)
-          return true
-        }}
-      />
-
-      <SoftPuffs
-        count={22}
-        colour="#ffeeda"
-        place={(p, i, time) => {
-          const top = liquidLevel()
-          const amount = steaming(useGame.getState().brewery.cauldron.temp)
-          if (top === null || amount < 0.05 || i > 4 + amount * 18) return false
-          const life = (time * (0.15 + amount * 0.13) + chance(i, 7)) % 1
-          const a = chance(i, 1) * 6.3 + life * 1.4
-          const r = 0.1 + chance(i, 2) * 0.16 + life * 0.12
-          p.at.set(POT.x + Math.cos(a) * r, level.current + 0.06 + life * (0.55 + amount * 0.45), POT.z + Math.sin(a) * r - life * life * 0.4)
-          p.size = 0.22 + life * 0.55
-          p.alpha = (0.1 + amount * 0.24) * Math.sin(Math.PI * Math.min(1, life * 1.1 + 0.02))
-          return true
-        }}
-      />
-
-      <mesh ref={stream} position={[POT.x + 0.12, RIM + 0.08, POT.z + 0.02]} visible={false}>
-        <cylinderGeometry args={[0.02, 0.013, 0.42, 6]} />
-        <meshStandardMaterial color="#a9cdd2" roughness={0.15} transparent opacity={0.8} />
-      </mesh>
-
-      {/* Bellows, resting on the slab with the nozzle toward the fire. */}
-      <group position={[0.98, HEARTH_FLOOR + 0.04, -2.72]} rotation={[-Math.PI / 2, 0, 1.18]}>
-        <mesh geometry={shapes.bellows} material={matte} castShadow />
-        <mesh position={[0, 0.34, 0.03]} material={shiny} geometry={nozzle} />
-        <mesh ref={leather} geometry={fold} position={[0, 0.02, 0.03]}>
-          <meshLambertMaterial color={C.woodRed} flatShading />
-        </mesh>
-        <group ref={topBoard} position={[0, 0.27, 0.04]}>
-          <mesh geometry={shapes.bellows} material={matte} position={[0, -0.27, 0]} castShadow />
-        </group>
-      </group>
-    </group>
-  )
-}
-
-const white = new THREE.Color('#fff6e0')
-const cold = new THREE.Color('#3b322c')
-const coal = new THREE.Color('#ff6a1f')
-const nozzle = new Kit(1).cylinder(0.014, 0.026, 0.16, [0, 0, 0], C.brass, { sides: 7 }).build()
-const fold = (() => {
-  const g = new THREE.CylinderGeometry(0.135, 0.125, 0.08, 10, 1)
-  g.rotateX(Math.PI / 2)
-  g.translate(0, 0, 0.02)
+/** A small worn lump. `rough` makes it broken instead of round. */
+const smooth = (seed: number, flat: number, rough = 0) => {
+  const g = new THREE.IcosahedronGeometry(1, 4)
+  const p = g.getAttribute('position')
+  const v = new THREE.Vector3()
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i)
+    let k = 1 + 0.16 * Math.sin(v.x * 3.1 + seed) * Math.cos(v.y * 2.7 + seed * 2) + 0.1 * Math.sin(v.z * 5.3 + v.x * 2.2 + seed)
+    // Broken faces: a few flat cuts through the ball.
+    if (rough) for (let c = 0; c < 9; c++) {
+      const [a, h] = [c * 2.4 + seed, 1 - (c + 0.5) / 4.5]
+      const r = Math.sqrt(1 - h * h)
+      const d = (v.x * Math.cos(a) * r + v.y * h + v.z * Math.sin(a) * r) * k
+      const limit = 0.62 + 0.2 * Math.sin(c * 5.1 + seed)
+      if (d > limit) k *= THREE.MathUtils.lerp(1, limit / d, rough)
+    }
+    p.setXYZ(i, v.x * k, v.y * k * flat, v.z * k)
+  }
+  g.computeVertexNormals()
   return g
-})()
+}
+const chip = smooth(1, 0.32)
+const lump = smooth(4, 0.8, 0.9)
+const FIRE_FOOT: [number, number, number] = [POT.x, HEARTH_FLOOR + 0.05, POT.z + 0.02]
+
+const white = (g: THREE.BufferGeometry) => {
+  if (!g.hasAttribute('color')) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 3).fill(1), 3))
+  return g
+}
 
 /** Turn on the floor, extra height, tilt. */
 const LOGS: [number, number, number][] = [
@@ -286,3 +76,174 @@ const LOGS: [number, number, number][] = [
   [0.95, 0.115, -0.05],
   [2.2, 0.15, 0.04],
 ]
+
+function Logs({ embers }: { embers: THREE.IUniform<number> }) {
+  const level = useLevel()
+  const parts = useMemo(() => loose('log'), [])
+  const materials = useMemo(() => parts.map((p) => movingMaterial(p.name, level, p.name === 'sawn' ? { roughness: 0.9 } : {}, p.name === 'bark' ? embers : undefined)), [parts, level, embers])
+  const place = ({ at: o }: { at: THREE.Object3D }, i: number): boolean => {
+    const { fuel } = useGame.getState().brewery.cauldron
+    const shown = Math.ceil(fuel - 0.15)
+    if (i >= shown) return false
+    const [a, high, lift] = LOGS[i]!
+    const left = i === shown - 1 ? Math.max(0.45, fuel - (shown - 1)) : 1
+    o.position.set(POT.x + Math.cos(a) * 0.07, HEARTH_FLOOR + 0.09 + high + (i === shown - 1 ? Math.max(0, 0.25 - since('log')) * 2.4 : 0), POT.z + Math.sin(a) * 0.07)
+    o.rotation.set(0, a, lift)
+    o.scale.set(1, left, left)
+    return true
+  }
+  return parts.map((p, i) => <Instances key={p.name} count={LOGS.length} geometry={p.geometry} material={materials[i]!} place={place} />)
+}
+
+/** Resting on the slab, with its nose toward the fire. The lid turns at the nose, and the bag follows it. */
+function Bellows() {
+  const level = useLevel()
+  const { base, lid, bag, foot } = useMemo(() => {
+    const [leather] = loose('bellows_bag')
+    const g = leather!.geometry.toNonIndexed()
+    const p = g.getAttribute('position')
+    const plain = new THREE.BufferAttribute(new Float32Array(p.count * 3), 3).setUsage(THREE.DynamicDrawUsage)
+    for (let i = 0; i < p.count; i++) plain.setXYZ(i, p.getX(i), p.getY(i), p.getZ(i))
+    g.setAttribute('position', plain)
+    return { base: loose('bellows_base'), lid: loose('bellows_lid'), bag: g, foot: (plain.array as Float32Array).slice() }
+  }, [])
+  const looks = useMemo(() => Object.fromEntries(['table', 'copper', 'iron', 'leather'].map((n) => [n, movingMaterial(n, level, n === 'leather' ? { side: THREE.DoubleSide } : {})])), [level])
+  const top = useRef<THREE.Group>(null!)
+  const HINGE = -0.27
+  useFrame(() => {
+    const pump = Math.max(0, 1 - since('pump') / 0.45)
+    const open = 0.36 * (1 - Math.sin(pump * Math.PI))
+    top.current.rotation.x = -open
+    const p = bag.getAttribute('position') as THREE.BufferAttribute
+    for (let i = 0; i < p.count; i++) p.setY(i, 0.014 + foot[i * 3 + 1]! * (0.006 + Math.max(0, foot[i * 3 + 2]! - HINGE) * Math.tan(open)))
+    p.needsUpdate = true
+  })
+  return (
+    <group position={[1.02, HEARTH_FLOOR + 0.008, -2.66]} rotation={[0, 1.12, 0]}>
+      {base.map((p) => (
+        <mesh key={p.name} geometry={p.geometry} material={looks[p.name]!} castShadow receiveShadow />
+      ))}
+      <mesh geometry={bag} material={looks.leather!} frustumCulled={false} />
+      <group ref={top} position={[0, 0.018, HINGE]}>
+        <group position={[0, 0, -HINGE]}>
+          {lid.map((p) => (
+            <mesh key={p.name} geometry={p.geometry} material={looks[p.name]!} receiveShadow />
+          ))}
+        </group>
+      </group>
+    </group>
+  )
+}
+
+export function Cauldron() {
+  const level = useLevel()
+  const gl = useThree((s) => s.gl)
+  const { mirror } = roomSeen(gl)
+  const height = useRef(FLOOR)
+  const stream = useRef<THREE.Mesh>(null!)
+  const embers = useMemo<THREE.IUniform<number>>(() => ({ value: 0 }), [])
+  const brew = useMemo<BrewState>(() => ({ level: null, radius: 0.36, colour: new THREE.Color(), boil: 0, splash: 0, fire: 0 }), [])
+  const coalLook = useMemo(() => movingMaterial('ash', level, { color: '#6a625e' }, embers), [level, embers])
+  const chipLook = useMemo(() => movingMaterial('bark', level, {}), [level])
+
+  useFrame(({ clock }, dt) => {
+    const { cauldron: s } = useGame.getState().brewery
+    const target = liquidLevel()
+    if (target !== null) {
+      height.current = Math.abs(height.current - target) > 0.4 ? target : THREE.MathUtils.damp(height.current, target, 5, dt)
+      const [r, g, b] = brewRgb(s.charge?.ingredient ?? null, potLook(s))
+      brew.colour.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace)
+    } else height.current = FLOOR
+    brew.level = target === null ? null : height.current
+    brew.radius = widthAt(height.current) + 0.002
+    brew.boil = bubbling(s.temp)
+    brew.splash = Math.min(1, Math.max(0, 1 - since('splash')) + Math.max(0, 1 - since('tip')) * 0.6)
+    brew.fire = Math.min(1.2, s.fire)
+    embers.value = Math.min(1.1, 0.12 + s.fire * 0.9 + Math.max(0, 1 - since('pump')) * 0.5 * s.fire) * (0.92 + 0.08 * Math.sin(clock.elapsedTime * 2.3))
+
+    const pouring = since('splash')
+    stream.current.visible = pouring < 0.55 && useGame.getState().station === 'cauldron'
+    stream.current.scale.y = Math.min(1, pouring * 5)
+  })
+
+  return (
+    <group>
+      <BrewSurface at={[POT.x, POT.z]} state={() => brew} mirror={mirror} plain={level === 'low'} />
+      <Bubbles at={[POT.x, POT.z]} count={level === 'low' ? 30 : 70} state={() => brew} mirror={mirror} />
+      <Logs embers={embers} />
+      <Bellows />
+      <Fire at={FIRE_FOOT} radius={0.33} height={0.8} count={level === 'low' ? 4 : 6} power={firePower} />
+      <Sparks at={FIRE_FOOT} count={level === 'low' ? 14 : 40} power={firePower} rush={() => Math.max(0, 1 - since('pump'))} />
+
+      {/* Glowing coals on the ash. */}
+      <Instances
+        count={56}
+        geometry={white(lump)}
+        material={coalLook}
+        place={({ at: o }, i) => {
+          const a = chance(i, 3) * 6.3
+          const r = Math.sqrt(chance(i, 4)) * 0.38
+          o.position.set(POT.x + Math.cos(a) * r, HEARTH_FLOOR + 0.05 + (0.38 - r) * 0.1, POT.z + Math.sin(a) * r)
+          o.rotation.set(i, i * 2.1, i * 0.7)
+          o.scale.setScalar(0.012 + chance(i, 5) ** 2 * 0.03)
+          return true
+        }}
+      />
+
+      {/* Pieces of the ingredient, floating. */}
+      <Instances
+        count={26}
+        geometry={white(chip)}
+        material={chipLook}
+        coloured
+        place={({ at: o, colour: c }, i, time) => {
+          const { charge, extracted } = useGame.getState().brewery.cauldron
+          if (!charge || BALANCE.ingredients[charge.ingredient].liquid || i >= 6 + charge.measures * 4) return false
+          const a = chance(i, 1) * 6.3 + time * (0.05 + brew.boil * 0.3) * (0.6 + chance(i, 6) * 0.8)
+          const r = (0.12 + chance(i, 2) * 0.74) * brew.radius * (0.95 + 0.05 * Math.sin(time + i))
+          const size = THREE.MathUtils.lerp(0.016, 0.0035, charge.fineness) * (0.6 + chance(i, 7) * 0.9) * (1 - extracted * 0.4)
+          o.position.set(POT.x + Math.cos(a) * r, height.current + 0.0015 + Math.sin(time * 1.6 + i) * 0.002, POT.z + Math.sin(a) * r)
+          o.rotation.set(Math.sin(time * 0.9 + i) * 0.14, a * 2 + i, Math.cos(time * 0.8 + i) * 0.14)
+          o.scale.set(size, size, size * (1.2 + chance(i, 8)))
+          c.set(INGREDIENT_LOOK[charge.ingredient].whole).multiplyScalar(1.6 - extracted * 0.7)
+          return true
+        }}
+      />
+
+      {/* Steam over the pot, and a little smoke that finds its way up the chimney. */}
+      <SoftPuffs
+        count={level === 'low' ? 12 : 26}
+        colour="#aab0b4"
+        place={(p, i, time) => {
+          const amount = steaming(useGame.getState().brewery.cauldron.temp)
+          if (brew.level === null || amount < 0.05 || i > 4 + amount * 22) return false
+          const life = (time * (0.13 + amount * 0.13) + chance(i, 7)) % 1
+          const a = chance(i, 1) * 6.3 + life * 1.2
+          const r = 0.06 + chance(i, 2) * 0.2 + life * 0.1
+          p.at.set(POT.x + Math.cos(a) * r, brew.level + 0.05 + life * (0.55 + amount * 0.5), POT.z + Math.sin(a) * r - life * life * 0.5)
+          p.size = 0.2 + life * 0.55
+          p.alpha = (0.04 + amount * 0.13) * Math.sin(Math.PI * Math.min(1, life * 1.1 + 0.02))
+          return true
+        }}
+      />
+      <SoftPuffs
+        count={level === 'low' ? 0 : 10}
+        colour="#1c1816"
+        place={(p, i, time) => {
+          const power = firePower()
+          if (power < 0.05) return false
+          const life = (time * 0.16 + i / 10) % 1
+          p.at.set(POT.x + (chance(i, 1) - 0.5) * 0.9, 0.7 + life * 1.0, POT.z - 0.25 - life * 0.45)
+          p.size = 0.35 + life * 0.5
+          p.alpha = 0.2 * Math.min(1, power) * Math.sin(Math.PI * life)
+          return true
+        }}
+      />
+
+      <mesh ref={stream} position={[POT.x + 0.12, POT.y + 0.08, POT.z + 0.02]} visible={false}>
+        <cylinderGeometry args={[0.019, 0.011, 0.42, 20]} />
+        <meshStandardMaterial color="#b9d3da" roughness={0.05} transparent opacity={0.5} />
+      </mesh>
+    </group>
+  )
+}

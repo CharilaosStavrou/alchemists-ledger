@@ -1,4 +1,7 @@
-/** The fixed parts of the workshop: shell, hearth and furniture, merged into one mesh. */
+/**
+ * What is still low poly after Step 1: three walls and the furniture away from the hearth, merged into one mesh.
+ * The hearth corner, the floor, the north wall and the ceiling come from art/corner.py.
+ */
 import * as THREE from 'three'
 import { OBSTACLES, ROOM } from '../layout'
 import { bakeShade, Kit, type Occluder } from './kit'
@@ -14,28 +17,9 @@ export const HEARTH_FLOOR = 0.16
 
 function shell(k: Kit): void {
   const r = seeded(3)
-  // Floor boards, cut into short lengths so the baked shade has corners to sit on.
-  const rows = 20
-  const depth = (maxZ - minZ) / rows
-  for (let i = 0; i < rows; i++) {
-    let x = minX - r() * 1.4
-    while (x < maxX) {
-      const length = 1.3 + r() * 1.5
-      const from = Math.max(x, minX)
-      const to = Math.min(x + length, maxX)
-      if (to - from > 0.05) {
-        const g = new THREE.BoxGeometry(to - from - 0.012, 0.06, depth - 0.012, Math.ceil((to - from) / 0.35), 1, 1)
-        k.add(g, pick(C.floor, r()), [(from + to) / 2, -0.03 + (r() - 0.5) * 0.006, minZ + depth * (i + 0.5)], { vary: 0.07 })
-      }
-      x += length
-    }
-  }
-  k.add(new THREE.PlaneGeometry(maxX - minX, maxZ - minZ).rotateX(-Math.PI / 2), '#2a1a0e', [0, -0.05, 0], { vary: 0 })
-
   // Plaster, one slab per wall, with the window cut out of the west one.
   const slab = (w: number, h: number, at: [number, number, number], turn: number) =>
     k.add(new THREE.PlaneGeometry(w, h, Math.max(1, Math.round(w / 0.4)), Math.max(1, Math.round(h / 0.4))), C.plaster, at, { rot: [0, turn, 0], vary: 0.045, wobble: 0.012 })
-  slab(maxX - minX, H, [0, H / 2, minZ], 0)
   slab(maxX - minX, H, [0, H / 2, maxZ], Math.PI)
   slab(maxZ - minZ, H, [maxX, H / 2, 0], -Math.PI / 2)
   const w0 = WINDOW.z - WINDOW.width / 2
@@ -62,38 +46,24 @@ function shell(k: Kit): void {
       }
     }
   }
-  course(minX, maxX, (a) => [a, 0, minZ], 0)
   course(minX, maxX, (a) => [a, 0, maxZ], 0, (a) => Math.abs(a - DOOR_X) < 0.75)
   course(minZ, maxZ, (a) => [minX, 0, a], Math.PI / 2)
   course(minZ, maxZ, (a) => [maxX, 0, a], Math.PI / 2)
 
   // Timber frame.
   const post = (x: number, z: number, s = 0.2) => k.box([s, H, s], [x, H / 2, z], C.timber, { wobble: 0.012, cut: 0.03, vary: 0.08 })
-  for (const x of [minX + 0.05, maxX - 0.05]) for (const z of [minZ + 0.05, maxZ - 0.05]) post(x, z, 0.26)
+  for (const x of [minX + 0.05, maxX - 0.05]) post(x, maxZ - 0.05, 0.26)
   for (const z of [-2.35, 0.72]) {
     post(minX + 0.02, z)
     post(maxX - 0.02, z)
   }
-  for (const x of [-3, 2.75]) post(x, minZ + 0.02)
   for (const x of [-3.3, 0.45, 2.55]) post(x, maxZ - 0.02)
   const rail = (y: number) => {
-    k.box([maxX - minX, 0.15, 0.13], [0, y, minZ + 0.03], C.timber, { wobble: 0.008, cut: 0.025 })
     k.box([maxX - minX, 0.15, 0.13], [0, y, maxZ - 0.03], C.timber, { wobble: 0.008, cut: 0.025 })
     k.box([0.13, 0.15, maxZ - minZ], [maxX - 0.03, y, 0], C.timber, { wobble: 0.008, cut: 0.025 })
   }
   rail(2.62)
   k.box([0.13, 0.15, maxZ - minZ], [minX + 0.03, 2.62, 0], C.timber, { wobble: 0.008, cut: 0.025 })
-  // Braces.
-  for (const [x, dir] of [[-3, 1], [2.75, -1]] as const) k.box([0.12, 1.25, 0.1], [x + dir * 0.42, 3.05, minZ + 0.05], C.timberDark, { rot: [0, 0, dir * 0.75], cut: 0.02 })
-
-  // Ceiling and beams.
-  for (let i = 0; i < 26; i++) {
-    const w = (maxX - minX) / 26
-    k.add(new THREE.BoxGeometry(w - 0.012, 0.05, maxZ - minZ, 1, 1, 12), C.timber, [minX + w * (i + 0.5), H + 0.02, 0], { vary: 0.16 })
-  }
-  for (const z of BEAMS) k.box([maxX - minX, 0.26, 0.22], [0, BEAM_Y, z], C.timberDark, { wobble: 0.018, cut: 0.04, vary: 0.06 })
-  k.box([0.24, 0.2, maxZ - minZ], [-2.75, H - 0.08, 0], C.timberDark, { wobble: 0.012, cut: 0.03 })
-  k.box([0.24, 0.2, maxZ - minZ], [2.75, H - 0.08, 0], C.timberDark, { wobble: 0.012, cut: 0.03 })
 }
 
 export const BEAMS = [-2.35, -0.8, 0.8, 2.4] as const
@@ -123,77 +93,6 @@ function door(k: Kit): void {
   }
   k.ring(0.065, 0.013, [DOOR_X - 0.36, 1.05, z - 0.06], C.ironLight, { sides: 10 })
   k.box([1.1, 0.05, 0.42], [DOOR_X, 0.015, z - 0.42], '#6d4a30', { vary: 0.1 })
-}
-
-function hearth(k: Kit): void {
-  const r = seeded(21)
-  const stones = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, dark = 0) => {
-    const rows = Math.max(1, Math.round((y1 - y0) / 0.24))
-    const h = (y1 - y0) / rows
-    for (let i = 0; i < rows; i++) {
-      let x = x0 - (i % 2 ? 0.16 : 0)
-      while (x < x1 - 0.02) {
-        const len = 0.3 + r() * 0.28
-        const a = Math.max(x, x0)
-        let b = Math.min(x + len, x1)
-        if (x1 - b < 0.13) b = x1
-        if (b - a > 0.05) {
-          const c = new THREE.Color(pick(C.stone, r())).lerp(new THREE.Color(C.soot), dark)
-          const out = r() * 0.03
-          k.box([b - a - 0.012, h - 0.012, z1 - z0 + out], [(a + b) / 2, y0 + h * (i + 0.5), (z0 + z1) / 2 + out / 2], `#${c.getHexString()}`, { wobble: 0.012, vary: 0.11, cut: 0.028 })
-        }
-        x += len
-        if (b === x1) break
-      }
-    }
-  }
-  // Raised slab, pillars, soot-black back, mantel and chimney.
-  stones(-1.5, 1.5, 0, HEARTH_FLOOR, -4.2, -2.45)
-  k.box([2.98, 0.1, 1.76], [0, 0.07, -3.33], '#6b6153', { vary: 0 })
-  stones(-1.5, -0.98, HEARTH_FLOOR, 1.62, -4.2, -3.12)
-  stones(0.98, 1.5, HEARTH_FLOOR, 1.62, -4.2, -3.12)
-  stones(-0.98, 0.98, HEARTH_FLOOR, 1.7, -4.22, -4.05, 0.72)
-  k.box([3.24, 0.24, 1.26], [0, 1.72, -3.62], C.timberDark, { wobble: 0.016, cut: 0.045, vary: 0.05 })
-  k.box([3.36, 0.06, 1.36], [0, 1.87, -3.6], C.timber, { wobble: 0.006, cut: 0.015 })
-  stones(-1.32, 1.32, 1.9, 2.5, -4.2, -3.24)
-  stones(-1.16, 1.16, 2.5, 3.0, -4.2, -3.38)
-  stones(-1.02, 1.02, 3.0, H, -4.2, -3.5)
-
-  // Trivet under the pot.
-  const legs = [0.5, 2.6, 4.7]
-  k.ring(0.36, 0.022, [POT.x, 0.55, POT.z], C.iron, { rot: [Math.PI / 2, 0, 0], sides: 16 })
-  for (const a of legs) {
-    const [cx, cz] = [Math.cos(a) * 0.36, Math.sin(a) * 0.36]
-    k.tube([[POT.x + cx, 0.56, POT.z + cz], [POT.x + cx * 1.15, 0.34, POT.z + cz * 1.15], [POT.x + cx * 1.35, HEARTH_FLOOR, POT.z + cz * 1.35]], 0.018, C.iron, { segments: 3, sides: 5 })
-  }
-  // Ash bed.
-  k.cylinder(0.34, 0.46, 0.05, [POT.x, HEARTH_FLOOR + 0.02, POT.z], '#2b2622', { sides: 11, wobble: 0.03 })
-
-  // On the mantel.
-  const y = 1.9
-  jar(k, [-1.1, y, -3.3], 0.09, 0.2, C.clay)
-  jar(k, [-0.86, y, -3.34], 0.07, 0.15, C.cream)
-  k.turned([[0.09, 0], [0.1, 0.02], [0.03, 0.05], [0.025, 0.2], [0.07, 0.24], [0.075, 0.26]], [0.95, y, -3.24], C.brass, { sides: 10 })
-  k.box([0.3, 0.05, 0.2], [0.4, y + 0.025, -3.32], C.madder, { rot: [0, 0.2, 0] })
-  k.box([0.27, 0.045, 0.19], [0.41, y + 0.073, -3.32], C.mustard, { rot: [0, -0.1, 0] })
-
-  // Fire irons on the right pillar.
-  for (const [i, len] of [0.62, 0.7].entries()) {
-    k.box([0.018, len, 0.018], [1.13 + i * 0.12, 0.95 - len / 2 + 0.35, -3.06], C.iron, { cut: 0.004 })
-    k.ring(0.035, 0.009, [1.13 + i * 0.12, 1.33, -3.06], C.iron, { sides: 8 })
-  }
-
-  // Log pile.
-  const bark = ['#6a4527', '#7a5230', '#5c3a20']
-  for (let row = 0; row < 3; row++)
-    for (let i = 0; i < 4 - row; i++) {
-      const at: [number, number, number] = [-2.3 + i * 0.21 + row * 0.105, 0.11 + row * 0.185, -3.85 + (r() - 0.5) * 0.08]
-      k.cylinder(0.1, 0.105, 0.78, at, pick(bark, r()), { rot: [Math.PI / 2, 0, 0], sides: 7, wobble: 0.012, vary: 0.14 })
-      k.cylinder(0.082, 0.082, 0.02, [at[0], at[1], at[2] + 0.392], '#c79a63', { rot: [Math.PI / 2, 0, 0], sides: 7 })
-    }
-
-  barrel(k, [2, 0, -3.75], 0.36, 0.86, false)
-  k.cylinder(0.3, 0.3, 0.02, [2, 0.78, -3.75], '#5f8088', { sides: 14, vary: 0.03 })
 }
 
 export function barrel(k: Kit, [x, y, z]: [number, number, number], radius: number, height: number, lid = true): void {
@@ -411,11 +310,14 @@ function corners(k: Kit): void {
 /** Where the wicks are. The flames themselves are drawn apart, because they move. */
 export const CANDLES: readonly (readonly [number, number, number])[] = [
   [-5.1, DESK_TOP + 0.27, 1.86],
-  [0.95, 2.33, -3.24],
   [-3.32, 1.09, -4],
   [5.2, 1.13, 0.4],
   [5.2, 2.42, 2.3],
   ...[0, 1, 2, 3, 4].map((i) => [Math.cos(i * 1.2566) * 0.5, 2.86, 0.8 + Math.sin(i * 1.2566) * 0.5] as const),
+  // On the table by the hearth and on the mantel. Their wax is part of art/corner.py.
+  [-1.76, 1.055, -3.97],
+  [1.023, 2.135, -3.03],
+  [1.133, 2.035, -3.08],
 ]
 
 function candles(k: Kit): void {
@@ -426,11 +328,10 @@ function candles(k: Kit): void {
     if (dish) k.turned([[0.02, 0], [0.075, 0.004], [0.09, 0.022], [0.082, 0.024], [0.03, 0.012]], [x, y - height - 0.012, z], C.brass, { sides: 12 })
   }
   stick(0, 0.24, true)
-  stick(1, 0.17, false)
-  stick(2, 0.14, true)
-  stick(3, 0.18, true)
-  stick(4, 0.16, true)
-  for (let i = 5; i < 10; i++) stick(i, 0.12, true)
+  stick(1, 0.14, true)
+  stick(2, 0.18, true)
+  stick(3, 0.16, true)
+  for (let i = 4; i < 9; i++) stick(i, 0.12, true)
   // The cartwheel lamp in the middle of the room.
   k.ring(0.5, 0.032, [0, 2.7, 0.8], C.timber, { rot: [Math.PI / 2, 0, 0], sides: 20, vary: 0.1 })
   for (const a of [0, Math.PI / 2]) k.box([1, 0.035, 0.05], [0, 2.7, 0.8], C.timber, { rot: [0, a, 0] })
@@ -460,7 +361,6 @@ function hangingHerbs(k: Kit): void {
   }
   const kinds: [string, string | null][] = [[C.leaf, null], [C.leafGrey, C.lavender], [C.leafDark, null], [C.straw, C.mustard], [C.leaf, '#d9c7b0'], [C.leafDark, C.madder]]
   const at: [number, number][] = [
-    [-4.5, 0], [-3.9, 0], [-3.4, 0], [-2.2, 0], [2.2, 0], [3.1, 0], [3.7, 0], [4.5, 0],
     [-4.7, 1], [-4.1, 1], [-2.3, 1], [1.9, 1], [3.2, 1], [4.2, 1],
     [-3.6, 2], [-2.0, 2], [2.4, 2], [4.4, 2],
     [-3.2, 3], [3.4, 3],
@@ -469,9 +369,6 @@ function hangingHerbs(k: Kit): void {
     const [leaf, tip] = kinds[(i * 5 + beam) % kinds.length]!
     bundle(x, BEAMS[beam]!, leaf, tip, 0.85 + r() * 0.5)
   }
-  // A string of garlic by the hearth.
-  for (let i = 0; i < 7; i++) k.ball(0.05, [-1.78 + (i % 2) * 0.05, 2.45 - i * 0.075, -4.08], '#e0d2b4', { detail: 1, vary: 0.05 })
-  k.box([0.012, 0.65, 0.012], [-1.755, 2.25, -4.1], C.straw, { cut: 0.003 })
 }
 
 export function buildRoom(): THREE.BufferGeometry {
@@ -479,7 +376,6 @@ export function buildRoom(): THREE.BufferGeometry {
   shell(k)
   windowFrame(k)
   door(k)
-  hearth(k)
   mortarBench(k)
   ingredientShelf(k)
   desk(k)

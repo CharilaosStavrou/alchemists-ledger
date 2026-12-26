@@ -26,8 +26,8 @@ const box = (name: string, x: number, z: number, w: number, d: number, y1: numbe
 export const OBSTACLES: readonly Obstacle[] = [
   box('hearth', 0, -3.35, 3, 1.8, 1.0),
   box('chimney', 0, -3.65, 3, 1.2, ROOM.height, 1.0),
-  box('log pile', -2, -3.82, 1, 0.86, 0.8),
-  box('water barrel', 2, -3.75, 0.9, 1, 0.95),
+  box('hearth table', -2.24, -3.78, 1.32, 0.9, 0.95),
+  box('water barrel', 2.05, -3.75, 1, 1, 1.2),
   box('mortar bench', -4.1, -3.78, 1.9, 0.94, 0.95),
   box('alembic bench', 4.05, -3.78, 2, 0.94, 0.95),
   box('ingredient shelf', -5.17, -0.8, 0.66, 2.5, 2.35),

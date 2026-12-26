@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { Corner } from './art/Corner'
 import { Cat } from './Cat'
 import { Alchemist } from './character/Alchemist'
 import { Director } from './Director'
@@ -9,6 +10,7 @@ import { Anchors, GuidingStar } from './Markers'
 import { matte } from './materials'
 import { Rug } from './Rug'
 import { buildRoom, CANDLES } from './models/room'
+import { Picture } from './Picture'
 import { DETAIL, QualityControl, useLevel } from './quality'
 import { Alembic } from './stations/Alembic'
 import { Bottling } from './stations/Bottling'
@@ -20,15 +22,16 @@ import { ShelfGoods } from './stations/Shelf'
 
 export function World() {
   const room = useMemo(buildRoom, [])
-  const { motes } = DETAIL[useLevel()]
+  const { motes, picture } = DETAIL[useLevel()]
   return (
     <>
-      <color attach="background" args={['#1b110a']} />
+      <color attach="background" args={['#050608']} />
       <Director />
       <Anchors />
       <QualityControl />
       <Lights />
-      <mesh geometry={room} material={matte} castShadow receiveShadow />
+      <Corner />
+      <mesh geometry={room} material={matte} receiveShadow />
       <WindowLight />
       {motes > 0 && <DustMotes count={motes} />}
       <CandleFlames at={CANDLES} />
@@ -40,9 +43,11 @@ export function World() {
       <Alembic />
       <Bottling />
       <Delivery />
-      <Cat at={[-1.95, 0.012, -2.35]} />
+      {/* Moved away from the fire until it is as real as the hearth. */}
+      <Cat at={[-3.3, 0.012, 1.0]} />
       <Alchemist />
       <GuidingStar />
+      {picture && <Picture />}
     </>
   )
 }

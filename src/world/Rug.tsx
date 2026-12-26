@@ -31,5 +31,5 @@ const weave = () => {
 
 export function Rug() {
   const shape = useMemo(weave, [])
-  return <mesh geometry={shape} material={matte} position={[0, 0, 0.75]} receiveShadow />
+  return <mesh geometry={shape} material={matte} position={[0, 0.004, 0.75]} receiveShadow />
 }
