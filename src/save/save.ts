@@ -1,0 +1,241 @@
+import { BALANCE, INGREDIENT_IDS, POTION_IDS, type IngredientId } from '../data/balance'
+import { emptyAlembic } from '../sim/alembic'
+import { newBrewery, type Brewery } from '../sim/brewery'
+import { emptyCauldron } from '../sim/cauldron'
+import { scoreBrew } from '../sim/scoring'
+import type { AlembicState, Brew, BrewRecord, CauldronState, Portion } from '../sim/types'
+import type { Hand } from '../state/hand'
+import { newProgress, type Progress } from '../state/progress'
+import { SPAWN } from '../world/layout'
+import { isFree } from '../world/navigation'
+
+export const SAVE_VERSION = 1
+export const SAVE_KEY = 'alchemists-ledger/save'
+const SETTINGS_KEY = 'alchemists-ledger/settings'
+
+export interface PlayerSpot {
+  x: number
+  z: number
+  yaw: number
+}
+
+export interface SaveData {
+  progress: Progress
+  hand: Hand
+  brewery: Brewery
+  player: PlayerSpot
+}
+
+export type Quality = 'auto' | 'low' | 'medium' | 'high'
+export type TextSize = 'small' | 'normal' | 'large' | 'huge'
+export const QUALITIES: readonly Quality[] = ['auto', 'low', 'medium', 'high']
+export const TEXT_SIZES: readonly TextSize[] = ['small', 'normal', 'large', 'huge']
+export const SENSITIVITY = { min: 0.3, max: 2.5 } as const
+
+export interface Settings {
+  quality: Quality
+  sensitivity: number
+  textSize: TextSize
+  reducedMotion: boolean
+}
+
+export const DEFAULT_SETTINGS: Settings = { quality: 'auto', sensitivity: 1, textSize: 'normal', reducedMotion: false }
+
+/* Reading untrusted data: every reader returns undefined for anything unexpected. */
+
+type Dict = Record<string, unknown>
+const isDict = (v: unknown): v is Dict => typeof v === 'object' && v !== null && !Array.isArray(v)
+const isNumber = (v: unknown, low: number, high: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= low && v <= high
+const isIngredient = (v: unknown): v is IngredientId => INGREDIENT_IDS.includes(v as IngredientId)
+
+/** Keeps `v` only when it has every numeric field of `example`, each inside its range. */
+function numbers<T extends object>(v: unknown, ranges: Record<keyof T & string, readonly [number, number]>): T | undefined {
+  if (!isDict(v)) return undefined
+  const out: Dict = {}
+  for (const [key, [low, high]] of Object.entries<readonly [number, number]>(ranges)) {
+    if (!isNumber(v[key], low, high)) return undefined
+    out[key] = v[key]
+  }
+  return out as T
+}
+
+const SHARE = [0, 1] as const
+const LONG = 1e9
+const { measures: MAX_MEASURES, water: MAX_WATER } = BALANCE.limits
+
+const readRecord = (v: unknown) => numbers<BrewRecord>(v, { seconds: [0, LONG], hotSeconds: [0, LONG], peak: [0, 2000], heatSum: [0, 1e12] })
+
+function readPortion(v: unknown): Portion | undefined {
+  if (!isDict(v) || !isIngredient(v.ingredient)) return undefined
+  const n = numbers<Omit<Portion, 'ingredient'>>(v, { measures: [1, MAX_MEASURES], fineness: SHARE })
+  return n && { ingredient: v.ingredient, ...n }
+}
+
+/** `null` is a valid charge (an empty vessel), so it must be told apart from a damaged one. */
+const readCharge = (v: unknown): Portion | null | undefined => (v === null ? null : readPortion(v))
+
+function readCauldron(v: unknown): CauldronState {
+  const n = numbers<Omit<CauldronState, 'charge' | 'record'>>(v, {
+    water: [0, MAX_WATER],
+    fuel: [0, BALANCE.cauldron.maxLogs],
+    air: SHARE,
+    fire: [0, 10],
+    ironTemp: [0, 2000],
+    temp: [0, 200],
+    extracted: SHARE,
+    bitter: SHARE,
+    scorched: SHARE,
+    cloud: SHARE,
+  })
+  const charge = readCharge((v as Dict | undefined)?.charge)
+  const record = readRecord((v as Dict | undefined)?.record)
+  return n && charge !== undefined && record ? { ...n, charge, record } : emptyCauldron()
+}
+
+function readAlembic(v: unknown): AlembicState {
+  const n = numbers<Omit<AlembicState, 'charge' | 'record'>>(v, {
+    water: [0, MAX_WATER],
+    flame: SHARE,
+    heat: SHARE,
+    temp: [0, 200],
+    vapour: [0, BALANCE.alembic.vapourMax],
+    collected: SHARE,
+    impurity: SHARE,
+  })
+  const charge = readCharge((v as Dict | undefined)?.charge)
+  const record = readRecord((v as Dict | undefined)?.record)
+  return n && charge !== undefined && record ? { ...n, charge, record } : emptyAlembic()
+}
+
+function readBrewery(v: unknown): Brewery {
+  if (!isDict(v)) return newBrewery()
+  return { mortar: readPortion(v.mortar) ?? null, cauldron: readCauldron(v.cauldron), alembic: readAlembic(v.alembic) }
+}
+
+function readBrew(v: unknown): Brew | undefined {
+  if (!isDict(v) || !isIngredient(v.ingredient) || (v.vessel !== 'cauldron' && v.vessel !== 'alembic')) return undefined
+  const n = numbers<Omit<Brew, 'ingredient' | 'vessel' | 'record'>>(v, {
+    measures: [1, MAX_MEASURES],
+    water: [0, MAX_WATER],
+    fineness: SHARE,
+    extracted: SHARE,
+    bitter: SHARE,
+    scorched: SHARE,
+    cloud: SHARE,
+    carried: SHARE,
+    collected: SHARE,
+  })
+  const record = readRecord(v.record)
+  return n && record && { vessel: v.vessel, ingredient: v.ingredient, ...n, record }
+}
+
+/** A bottle is stored with the brew it came from, and scored again when loaded. */
+function readHand(v: unknown): Hand {
+  if (!isDict(v)) return null
+  if (v.kind === 'ingredient') {
+    const portion = readPortion(v.portion)
+    return portion ? { kind: 'ingredient', portion } : null
+  }
+  const brew = readBrew(v.brew)
+  if (!brew) return null
+  if (v.kind === 'brew') return { kind: 'brew', brew }
+  return v.kind === 'bottle' ? { kind: 'bottle', brew, report: scoreBrew(brew) } : null
+}
+
+function readProgress(v: unknown): Progress | undefined {
+  if (!isDict(v)) return undefined
+  const { requests, notes } = v
+  if (!isDict(requests) || !isDict(notes)) return undefined
+  const out = newProgress()
+  for (const id of POTION_IDS) {
+    const request = requests[id]
+    if (isDict(request)) out.requests[id] = { read: request.read === true, fulfilled: request.fulfilled === true }
+    const note = numbers<Progress['notes'][typeof id]>(notes[id], { best: [0, 100], brewed: [0, LONG] })
+    if (note) out.notes[id] = note
+  }
+  return out
+}
+
+function readPlayer(v: unknown): PlayerSpot {
+  const p = numbers<PlayerSpot>(v, { x: [-100, 100], z: [-100, 100], yaw: [-LONG, LONG] })
+  return p && isFree(p.x, p.z) ? p : { ...SPAWN }
+}
+
+/** Reads a stored save. Returns null when there is nothing trustworthy to continue from. */
+export function parseSave(raw: string): SaveData | null {
+  let data: unknown
+  try {
+    data = JSON.parse(raw)
+  } catch {
+    return null
+  }
+  // Older versions would be upgraded here, one step at a time. Version 1 is the first.
+  if (!isDict(data) || data.version !== SAVE_VERSION) return null
+  const progress = readProgress(data.progress)
+  if (!progress) return null
+  return { progress, hand: readHand(data.hand), brewery: readBrewery(data.brewery), player: readPlayer(data.player) }
+}
+
+export function loadSave(store: Storage | null): SaveData | null {
+  try {
+    const raw = store?.getItem(SAVE_KEY)
+    if (raw == null) return null
+    const save = parseSave(raw)
+    if (!save) store?.setItem(`${SAVE_KEY}.damaged`, raw)
+    return save
+  } catch {
+    return null
+  }
+}
+
+/** Returns false when the browser would not store it (private window, full disk). */
+export function storeSave(store: Storage | null, save: SaveData): boolean {
+  try {
+    if (!store) return false
+    store.setItem(SAVE_KEY, JSON.stringify({ version: SAVE_VERSION, ...save }))
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function clearSave(store: Storage | null): void {
+  try {
+    store?.removeItem(SAVE_KEY)
+  } catch {
+    // Nothing was stored, so there is nothing to clear.
+  }
+}
+
+export function loadSettings(store: Storage | null, fallback: Settings = DEFAULT_SETTINGS): Settings {
+  let v: unknown
+  try {
+    v = JSON.parse(store?.getItem(SETTINGS_KEY) ?? 'null')
+  } catch {
+    v = null
+  }
+  if (!isDict(v)) return { ...fallback }
+  return {
+    quality: QUALITIES.includes(v.quality as Quality) ? (v.quality as Quality) : fallback.quality,
+    sensitivity: isNumber(v.sensitivity, SENSITIVITY.min, SENSITIVITY.max) ? v.sensitivity : fallback.sensitivity,
+    textSize: TEXT_SIZES.includes(v.textSize as TextSize) ? (v.textSize as TextSize) : fallback.textSize,
+    reducedMotion: typeof v.reducedMotion === 'boolean' ? v.reducedMotion : fallback.reducedMotion,
+  }
+}
+
+export function storeSettings(store: Storage | null, settings: Settings): void {
+  try {
+    store?.setItem(SETTINGS_KEY, JSON.stringify(settings))
+  } catch {
+    // Settings then last only until the page is closed.
+  }
+}
+
+/** The browser's storage, or null where even asking for it is forbidden. */
+export function browserStorage(): Storage | null {
+  try {
+    return window.localStorage
+  } catch {
+    return null
+  }
+}
