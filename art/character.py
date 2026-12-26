@@ -331,7 +331,7 @@ def cap(s, t):
     base = (FORE + NAPE) / 2 + (FORE - NAPE) / 2 * math.cos(a)
     pleat = math.sin(a * 15 + 2.2 * math.sin(a * 2 + 1)) * .5 + mnoise.noise(Vector((math.cos(a) * 3, math.sin(a) * 3, 2)))
     slump = (.5 + .5 * math.cos(a - 2.2)) ** 1.4      # it falls back and to one side
-    r0 = max(rim_r(a, 0), rim_r(a, 1)) + .006
+    r0 = max(rim_r(a, 0), rim_r(a, 1)) + .002
     if t < .2:                                         # the rolled band
         u = t / .2 * math.pi * 1.2 - .4
         k = r0 + .009 * max(0, math.sin(u)) + .002

@@ -18,9 +18,10 @@ const PAINT: Record<string, [name: string, more?: THREE.MeshStandardMaterialPara
   'body/head': ['skin'],
   'body/hands': ['skin'],
   'body/eyes': ['eye', { roughness: 0.12, envMapIntensity: 1.6 }],
-  'body/hair': ['hair', { roughness: 0.95, envMapIntensity: 0.4, alphaTest: 0.4, side: THREE.DoubleSide }],
-  'body/brows': ['hair', { roughness: 1, envMapIntensity: 0.3, alphaTest: 0.3, side: THREE.DoubleSide }],
-  'body/lashes': ['hair', { roughness: 0.8, alphaTest: 0.3, side: THREE.DoubleSide }],
+  // Hair is cut out softly, brows and lashes lie over the skin like ink.
+  'body/hair': ['hair', { roughness: 0.95, envMapIntensity: 0.4, alphaTest: 0.35, alphaToCoverage: true, side: THREE.DoubleSide }],
+  'body/brows': ['hair', { roughness: 1, envMapIntensity: 0.3, transparent: true, depthWrite: false, opacity: 0.9, side: THREE.DoubleSide }],
+  'body/lashes': ['hair', { roughness: 1, envMapIntensity: 0.3, transparent: true, depthWrite: false, opacity: 0.85, side: THREE.DoubleSide }],
   'body/spectacles': ['copper', { color: '#d9c08a' }],
   'hat/cap': ['wool', { roughness: 1, envMapIntensity: 0.4 }],
   'gloves/leather': ['leather'],

@@ -37,10 +37,14 @@ def relief(c, strength):
 
 skin = load(f'{PERSON}/skin.png', 1024)
 g = (skin @ LUMA)[..., None]
-skin = np.clip((g + (skin - g) * 1.12) * [.93, .86, .80], 0, 1)      # someone who works by a fire
-save('skin.colour', skin); save('skin.normal', relief(skin, 2.2))
+r = np.random.default_rng(3)
+pores = np.asarray(Image.fromarray((r.random((1024, 1024)) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.1)), float) / 255
+blotch = np.asarray(Image.fromarray((r.random((40, 40)) * 255).astype(np.uint8)).resize((1024, 1024), Image.BICUBIC).filter(ImageFilter.GaussianBlur(9)), float) / 255
+# Someone who works by a fire: pores, a little redness, a little unevenness.
+skin = np.clip((g + (skin - g) * 1.1) * [.90, .82, .76] * (1 + (pores - .5) * .22)[..., None] * (1 + (blotch - .5)[..., None] * [.10, -.06, -.08]), 0, 1)
+save('skin.colour', skin); save('skin.normal', relief(skin, 3.0))
 oily = np.clip((skin @ LUMA) * .22, 0, .2)
-save('skin.surface', np.dstack([np.ones_like(oily), .62 - oily, np.zeros_like(oily)]))
+save('skin.surface', np.dstack([np.ones_like(oily), .66 - oily + (pores - .5) * .3, np.zeros_like(oily)]))
 
 robe = load(one('suits02/clothes/donitz_monk_robe/robe_brown__diffuse.png'), 1024)
 save('robe.colour', dye(robe, (40, 63, 64), 1.25, .45))

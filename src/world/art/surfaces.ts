@@ -23,7 +23,7 @@ const LOOKS: Record<string, Look> = {
   bark: { relief: 1.5 },
   leather: { rough: 0.8 },
   sackcloth: { relief: 0.4 },
-  skin: { relief: 0.3 },
+  skin: { relief: 0.45 },
   robe: { relief: 0.8 },
 }
 
@@ -184,7 +184,7 @@ export function bakedMaterial(name: string, mapped: boolean, level: Level): THRE
 export function movingMaterial(name: string, level: Level, more: THREE.MeshStandardMaterialParameters = {}, embers?: THREE.IUniform<number>): THREE.Material {
   const { map, normalMap, surface } = pictures(name)
   const look = LOOKS[name] ?? {}
-  if (level === 'low') return new THREE.MeshLambertMaterial({ map, vertexColors: true, ...(more.alphaTest ? { alphaTest: more.alphaTest } : {}), side: more.side ?? THREE.FrontSide })
+  if (level === 'low') return new THREE.MeshLambertMaterial({ map, vertexColors: true, ...(more.alphaTest ? { alphaTest: more.alphaTest } : {}), ...(more.transparent ? { transparent: true, depthWrite: false } : {}), side: more.side ?? THREE.FrontSide })
   const m = new THREE.MeshStandardMaterial({ map, normalMap, vertexColors: true, roughness: look.rough ?? 1, metalness: 0, ...more })
   m.normalScale.setScalar(look.relief ?? 1)
   if (surface) {
