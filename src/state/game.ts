@@ -1,0 +1,297 @@
+import { create } from 'zustand'
+import type { IngredientId } from '../data/balance'
+import { BALANCE } from '../data/balance'
+import * as alembic from '../sim/alembic'
+import { newBrewery, stepBrewery, type Brewery } from '../sim/brewery'
+import * as cauldron from '../sim/cauldron'
+import { scoreBrew, type BrewReport } from '../sim/scoring'
+import { browserStorage, clearSave, loadSave, storeSave, type SaveData } from '../save/save'
+import { SPAWN, type StationId } from '../world/layout'
+import { placePlayer, player, pulse } from '../world/runtime'
+import type { Hand } from './hand'
+import { deliver, newProgress, noteBrew, readRequests, type Progress, type Reply } from './progress'
+
+export type Phase = 'title' | 'intro' | 'play'
+export type LedgerPage = 'recipes' | 'requests' | 'notes'
+
+export interface GameState {
+  phase: Phase
+  /** True when there is a save to continue from. */
+  canContinue: boolean
+  /** False once the browser has refused to store the game. */
+  saving: boolean
+
+  /** The station within reach, and the one in use. */
+  near: StationId | null
+  station: StationId | null
+
+  ledger: LedgerPage | null
+  settingsOpen: boolean
+
+  progress: Progress
+  hand: Hand
+  brewery: Brewery
+
+  /** Cards that wait for the player: the bottled result, the letter back, the closing. */
+  result: { report: BrewReport; best: boolean } | null
+  reply: Reply | null
+  closing: 'no' | 'due' | 'showing'
+}
+
+const store = browserStorage()
+
+const fresh = (): Pick<GameState, 'progress' | 'hand' | 'brewery' | 'result' | 'reply' | 'closing' | 'near' | 'station' | 'ledger'> => ({
+  progress: newProgress(),
+  hand: null,
+  brewery: newBrewery(),
+  result: null,
+  reply: null,
+  closing: 'no',
+  near: null,
+  station: null,
+  ledger: null,
+})
+
+export const useGame = create<GameState>()(() => ({
+  phase: 'title',
+  canContinue: loadSave(store) !== null,
+  saving: true,
+  settingsOpen: false,
+  ...fresh(),
+}))
+
+const { getState: get, setState: set } = useGame
+
+/** Time stands still while the player is reading. */
+export const isPaused = (s: GameState): boolean =>
+  s.phase !== 'play' || s.ledger !== null || s.settingsOpen || s.result !== null || s.reply !== null || s.closing === 'showing'
+
+/** True when walking and looking around are allowed. */
+export const canWalk = (s: GameState): boolean => !isPaused(s) && s.station === null
+
+/* Saving */
+
+const snapshot = (s: GameState): SaveData => ({
+  progress: s.progress,
+  hand: s.hand,
+  brewery: s.brewery,
+  player: { x: player.x, z: player.z, yaw: player.yaw },
+})
+
+export function saveNow(): void {
+  const s = get()
+  if (s.phase !== 'play') return
+  const saving = storeSave(store, snapshot(s))
+  if (saving !== s.saving || !s.canContinue) set({ saving, canContinue: saving })
+}
+
+/* Beginning and ending a session */
+
+export function startNewGame(): void {
+  clearSave(store)
+  placePlayer(SPAWN)
+  set({ ...fresh(), phase: 'intro', canContinue: false })
+}
+
+export function finishIntro(): void {
+  if (get().phase !== 'intro') return
+  set({ phase: 'play' })
+  saveNow()
+}
+
+export function continueGame(): void {
+  const save = loadSave(store)
+  if (!save) return set({ canContinue: false })
+  placePlayer(save.player)
+  set({ ...fresh(), progress: save.progress, hand: save.hand, brewery: save.brewery, phase: 'play' })
+}
+
+export function returnToTitle(): void {
+  saveNow()
+  set({ phase: 'title', station: null, near: null, ledger: null, settingsOpen: false, result: null, reply: null })
+}
+
+/* Moving between stations, the Ledger and the settings */
+
+export function useStation(id: StationId): void {
+  if (!canWalk(get())) return
+  pulse('reach')
+  if (id === 'desk') return openLedger('requests')
+  set({ station: id })
+}
+
+export const leaveStation = (): void => set({ station: null })
+
+export function openLedger(page?: LedgerPage): void {
+  const s = get()
+  if (s.phase !== 'play' || s.settingsOpen || s.result || s.reply || s.closing === 'showing') return
+  set({ ledger: page ?? 'recipes' })
+  if (page === 'requests') turnTo('requests')
+}
+
+export function turnTo(page: LedgerPage): void {
+  set((s) => ({ ledger: page, progress: page === 'requests' ? readRequests(s.progress) : s.progress }))
+}
+
+export function closeLedger(): void {
+  set({ ledger: null })
+  saveNow()
+}
+
+export const setSettingsOpen = (open: boolean): void => set({ settingsOpen: open })
+
+/* Ingredients */
+
+export function takeIngredient(ingredient: IngredientId, measures: number): void {
+  if (get().hand) return
+  pulse('scoop')
+  set({ hand: { kind: 'ingredient', portion: { ingredient, measures, fineness: 0 } } })
+}
+
+export function emptyHands(): void {
+  pulse('tip')
+  set({ hand: null })
+}
+
+/* Mortar */
+
+export function tipIntoMortar(): void {
+  const { hand, brewery } = get()
+  if (hand?.kind !== 'ingredient' || brewery.mortar || BALANCE.ingredients[hand.portion.ingredient].liquid) return
+  pulse('tip')
+  set({ hand: null, brewery: { ...brewery, mortar: hand.portion } })
+}
+
+export function scoopFromMortar(): void {
+  const { hand, brewery } = get()
+  if (hand || !brewery.mortar) return
+  pulse('scoop')
+  set({ hand: { kind: 'ingredient', portion: brewery.mortar }, brewery: { ...brewery, mortar: null } })
+}
+
+/* Cauldron */
+
+const pot = (change: (c: Brewery['cauldron']) => Brewery['cauldron']): void =>
+  set((s) => ({ brewery: { ...s.brewery, cauldron: change(s.brewery.cauldron) } }))
+
+export function potAddWater(): void {
+  pulse('splash')
+  pot(cauldron.addWater)
+}
+
+export function potAddCharge(): void {
+  const { hand, brewery } = get()
+  if (hand?.kind !== 'ingredient' || brewery.cauldron.charge) return
+  pulse('tip')
+  set({ hand: null })
+  pot((c) => cauldron.addCharge(c, hand.portion))
+}
+
+export function potAddLog(): void {
+  pulse('log')
+  pot(cauldron.addLog)
+}
+
+export function potRemoveLog(): void {
+  pulse('unlog')
+  pot(cauldron.removeLog)
+}
+
+export function potPump(): void {
+  pulse('pump')
+  pot(cauldron.pumpBellows)
+}
+
+export function potTake(): void {
+  const { hand, brewery } = get()
+  if (hand) return
+  const { brew, state } = cauldron.takeBrew(brewery.cauldron)
+  if (!brew) return
+  pulse('ladle')
+  set({ hand: { kind: 'brew', brew }, brewery: { ...brewery, cauldron: state } })
+}
+
+export function potEmpty(): void {
+  pulse('tip')
+  pot(cauldron.emptyPot)
+}
+
+/* Alembic */
+
+const still = (change: (a: Brewery['alembic']) => Brewery['alembic']): void =>
+  set((s) => ({ brewery: { ...s.brewery, alembic: change(s.brewery.alembic) } }))
+
+export function stillAddWater(): void {
+  pulse('splash')
+  still(alembic.addWater)
+}
+
+export function stillAddCharge(): void {
+  const { hand, brewery } = get()
+  if (hand?.kind !== 'ingredient' || brewery.alembic.charge) return
+  pulse('tip')
+  set({ hand: null })
+  still((a) => alembic.addCharge(a, hand.portion))
+}
+
+export function stillTurnFlame(steps: number): void {
+  still((a) => alembic.setFlame(a, a.flame + steps / BALANCE.alembic.flameSteps))
+}
+
+export function stillTake(): void {
+  const { hand, brewery } = get()
+  if (hand) return
+  const { brew, state } = alembic.takeBrew(brewery.alembic)
+  if (!brew) return
+  pulse('ladle')
+  set({ hand: { kind: 'brew', brew }, brewery: { ...brewery, alembic: state } })
+}
+
+export function stillEmpty(): void {
+  pulse('tip')
+  still(alembic.emptyStill)
+}
+
+/* Bottling, delivery, and the letters back */
+
+export function corkBottle(): void {
+  const { hand, progress } = get()
+  if (hand?.kind !== 'brew') return
+  const report = scoreBrew(hand.brew)
+  const best = report.quality > progress.notes[report.potion].best && progress.notes[report.potion].brewed > 0
+  pulse('cork')
+  set({ hand: { kind: 'bottle', brew: hand.brew, report }, progress: noteBrew(progress, report), result: { report, best } })
+  saveNow()
+}
+
+export function closeResult(keep: boolean): void {
+  set((s) => ({ result: null, hand: keep ? s.hand : null, station: null }))
+  saveNow()
+}
+
+export function sendBottle(): void {
+  const { hand, progress } = get()
+  if (hand?.kind !== 'bottle') return
+  const sent = deliver(progress, hand.report)
+  pulse('post')
+  set({ hand: null, progress: sent.progress, reply: sent.reply, ...(sent.closing ? { closing: 'due' } : {}) })
+  saveNow()
+}
+
+export function closeReply(): void {
+  set((s) => ({ reply: null, station: null, closing: s.closing === 'due' ? 'showing' : s.closing }))
+}
+
+export function finishClosing(): void {
+  set({ closing: 'no' })
+  saveNow()
+}
+
+/* The clock */
+
+export function advanceBrewery(steps: number, pestle: number): void {
+  if (steps === 0) return
+  let { brewery } = get()
+  for (let i = 0; i < steps; i++) brewery = stepBrewery(brewery, pestle, BALANCE.clock.step)
+  set({ brewery })
+}

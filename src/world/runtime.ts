@@ -1,0 +1,51 @@
+/**
+ * Values that change every frame. They live outside React so that moving
+ * around the room never re-renders the interface.
+ */
+import { SPAWN, type StationId } from './layout'
+
+export const player = {
+  x: SPAWN.x,
+  z: SPAWN.z,
+  yaw: SPAWN.yaw,
+  /** Metres per second right now. */
+  speed: 0,
+}
+
+export const view = {
+  yaw: SPAWN.yaw,
+  pitch: 0.24,
+  /** Seconds since the player last turned the camera. */
+  sinceLook: 99,
+}
+
+/** What the player is asking for right now, from keys, mouse or touch. */
+export const controls = {
+  forward: 0,
+  side: 0,
+  /** Pestle effort: a held button, or the speed of dragging around the bowl. */
+  hold: false,
+  stir: 0,
+}
+
+/** Direction of the pestle, so the drag and the animation agree. */
+export const pestle = { angle: 0 }
+
+export type Pulse = 'pump' | 'splash' | 'log' | 'unlog' | 'tip' | 'ladle' | 'cork' | 'post' | 'scoop' | 'reach'
+const pulses = new Map<Pulse, number>()
+
+/** Marks that something just happened, so the 3D world can react to it. */
+export const pulse = (what: Pulse): void => void pulses.set(what, performance.now())
+/** Seconds since it last happened. */
+export const since = (what: Pulse): number => (performance.now() - (pulses.get(what) ?? -1e9)) / 1000
+
+export function placePlayer(spot: { x: number; z: number; yaw: number }): void {
+  player.x = spot.x
+  player.z = spot.z
+  player.yaw = spot.yaw
+  player.speed = 0
+  view.yaw = spot.yaw
+  view.pitch = 0.24
+}
+
+export const closeUp = { station: null as StationId | null }

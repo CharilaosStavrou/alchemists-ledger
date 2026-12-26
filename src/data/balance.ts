@@ -103,6 +103,8 @@ export const BALANCE = {
     boilPower: 1.5,
     /** How fast dust clouds the liquid. */
     cloudSeconds: 14,
+    /** Where the thermometer changes word: warm, simmer, boil, scorch. */
+    zones: [40, 72, 93, 102.8] as const,
   },
 
   alembic: {
@@ -126,6 +128,8 @@ export const BALANCE = {
     /** After this share has come over, the dregs follow. */
     tailsAfter: 0.78,
     tailsStrength: 5,
+    /** Where the thermometer changes word: warm, dripping, running, rushing. */
+    zones: [40, 87.5, 98.5, 101] as const,
   },
 
   ingredients: {

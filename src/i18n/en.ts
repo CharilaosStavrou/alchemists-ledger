@@ -1,0 +1,390 @@
+/**
+ * Every word the player can read. To add Greek, copy this file to `el.ts`,
+ * translate the values, and register it in `index.ts`. TypeScript will point
+ * out anything that is missing.
+ */
+
+import type { Grade, IngredientId, PotionId } from '../data/balance'
+import type { GrindWord } from '../sim/mortar'
+import type { ProportionReason, PurityReason, StrengthReason } from '../sim/scoring'
+import type { HintId } from '../state/guide'
+import type { StationId } from '../world/layout'
+
+type PerPotion = Record<PotionId, string>
+const same = (text: string): PerPotion => ({ feverDraught: text, fieldTonic: text, rustRemover: text })
+
+/** "3 handfuls", "1 handful" */
+const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
+
+const measureOf = {
+  willowBark: (n: number) => count(n, 'handful', 'handfuls'),
+  woodAsh: (n: number) => count(n, 'scoop', 'scoops'),
+  vinegar: (n: number) => count(n, 'jug', 'jugs'),
+} satisfies Record<IngredientId, (n: number) => string>
+
+export const en = {
+  title: "The Alchemist's Ledger",
+  titleLines: ['The', "Alchemist's", 'Ledger'],
+  language: 'en',
+
+  menu: {
+    newGame: 'New game',
+    continue: 'Continue',
+    settings: 'Settings',
+    loading: 'Lighting the candles',
+    confirmTitle: 'Start a new Ledger?',
+    confirmText: 'Your saved game will be written over. This cannot be undone.',
+    confirmYes: 'Start again',
+    confirmNo: 'Keep my game',
+    noWebgl: 'This game needs 3D graphics (WebGL 2), and this browser has them turned off or does not support them. Try another browser, or turn on hardware acceleration in the settings.',
+  },
+
+  intro: {
+    lines: [
+      'The old alchemist has gone travelling. They left you the workshop, the key, and this Ledger.',
+      'The villagers will write to you with their troubles. Brew with care: heat, time, grind and measure decide everything.',
+      'Three letters are already waiting on the desk.',
+    ],
+    next: 'Turn the page',
+    begin: 'Begin',
+    skip: 'Skip',
+  },
+
+  ingredients: {
+    willowBark: { name: 'Willow bark', about: 'Dry strips, bitter to the tongue.', measure: measureOf.willowBark },
+    woodAsh: { name: 'Wood ash', about: 'Grey ash with lumps of charcoal.', measure: measureOf.woodAsh },
+    vinegar: { name: 'Vinegar', about: 'Sour and brown, full of sediment.', measure: measureOf.vinegar },
+  } satisfies Record<IngredientId, { name: string; about: string; measure: (n: number) => string }>,
+
+  water: (n: number) => count(n, 'ladle', 'ladles') + ' of water',
+
+  potions: {
+    feverDraught: {
+      name: 'Fever Draught',
+      use: 'Cools a hot forehead by morning.',
+      steps: [
+        'Grind the bark fine, like flour. Stop before it turns to dust.',
+        'Build a good fire, then take wood away as it warms.',
+        'Hold a gentle simmer. If it boils, it spoils.',
+      ],
+      ready: 'Ready when it is the colour of dark honey.',
+      short: ['Grind it fine', 'Gentle simmer', 'Never let it boil'],
+    },
+    fieldTonic: {
+      name: 'Field Tonic',
+      use: 'Feeds tired soil and pale crops.',
+      steps: [
+        'Crush the ash only a little. Leave it coarse, like gravel.',
+        'Feed the fire well. This one wants a strong, rolling boil.',
+        'Keep it boiling. Leave the bellows alone once it does, or it scorches.',
+      ],
+      ready: 'Ready when it is the green of an old bottle.',
+      short: ['Crush it coarse', 'Strong rolling boil', 'Do not scorch it'],
+    },
+    rustRemover: {
+      name: 'Rust Remover',
+      use: 'Lifts rust from iron without harming it.',
+      steps: [
+        'Do not grind anything. Pour the vinegar into the alembic.',
+        'Warm it with a strong flame, then turn the flame low.',
+        'Let it fall drop by drop. A running stream carries the dirt over.',
+      ],
+      ready: 'Stop when the flask is about two thirds full. The dregs come last.',
+      short: ['No grinding', 'Drop by drop', 'Stop before the dregs'],
+    },
+  } satisfies Record<PotionId, { name: string; use: string; steps: string[]; ready: string; short: string[] }>,
+
+  requests: {
+    feverDraught: {
+      from: 'Marta',
+      role: 'innkeeper',
+      letter:
+        'A carter came in last night, shaking and hot as an oven. He sleeps by my kitchen fire now. The old alchemist used to make a Fever Draught from willow bark. Could you? He has a long road home and three children at the end of it.',
+    },
+    fieldTonic: {
+      from: 'Elsa',
+      role: 'herbalist',
+      letter:
+        'My herb beds have gone pale. The soil is tired, and so am I. A Field Tonic boiled from good wood ash would wake them up before the frost. Send me a flask and I will save you the first sage of spring.',
+    },
+    rustRemover: {
+      from: 'Bram',
+      role: 'blacksmith',
+      letter:
+        'The roof leaked on my best tools. They are red with rust and I am red with shame. I need Rust Remover, the clean kind, distilled slow from vinegar. Cloudy stuff only makes it worse. I will owe you one.',
+    },
+  } satisfies Record<PotionId, { from: string; role: string; letter: string }>,
+
+  replies: {
+    feverDraught: {
+      poor: 'He drank it, made a face, and is still burning. I do not think it did much. Would you try once more?',
+      fair: 'The fever came down a little. He managed some soup. It will do, and thank you.',
+      good: 'He slept through the night and asked for breakfast. That is a good sign in any man.',
+      fine: 'By morning his forehead was cool. He is packing his cart and whistling. The whole inn thanks you.',
+      masterful: 'I have never seen a fever leave so fast. He kissed my hand, the cook and the horse. You have a gift.',
+    },
+    fieldTonic: {
+      poor: 'I gave it to one corner first, luckily. Nothing woke up. Could you boil me another?',
+      fair: 'A little green is showing at the edges. Not a miracle, but the beds are breathing again.',
+      good: 'The thyme stood up straight in two days. Good, honest tonic.',
+      fine: 'You should see the beds. Even the parsley looks proud of itself. Thank you.',
+      masterful: 'Everything is growing at once. I had to tell the mint to calm down. This is wonderful work.',
+    },
+    rustRemover: {
+      poor: 'It left brown streaks and the rust is laughing at me. Can you make a cleaner one?',
+      fair: 'Took some scrubbing, but the rust came off. My arms ache. My tools live.',
+      good: 'The hammer heads are clean. I can read my own mark on them again.',
+      fine: 'Wiped it on, wiped it off, and there was bright iron. Clear as spring water, that stuff.',
+      masterful: 'I could shave in the shine on this anvil. I will not, but I could. Best I have ever used.',
+    },
+  } satisfies Record<PotionId, Record<Grade, string>>,
+
+  replyExtra: 'You did not have to send another. It went on the good shelf, next to the first.',
+  replyFulfilled: 'Request fulfilled',
+  replyOpen: 'The request is still open. You can brew it again.',
+  replyClose: 'Put the letter away',
+
+  grades: { poor: 'Poor', fair: 'Fair', good: 'Good', fine: 'Fine', masterful: 'Masterful' } satisfies Record<Grade, string>,
+
+  stations: {
+    desk: { name: 'Desk', prompt: 'Read the Ledger' },
+    shelf: { name: 'Ingredient shelf', prompt: 'Choose an ingredient' },
+    mortar: { name: 'Mortar', prompt: 'Use the mortar' },
+    cauldron: { name: 'Cauldron', prompt: 'Tend the cauldron' },
+    alembic: { name: 'Alembic', prompt: 'Use the alembic' },
+    bottling: { name: 'Bottling table', prompt: 'Bottle a brew' },
+    delivery: { name: 'Delivery box', prompt: 'Send a potion' },
+  } satisfies Record<StationId, { name: string; prompt: string }>,
+
+  hints: {
+    readRequests: same('Three letters are waiting on the desk. Go and read them.'),
+    takeIngredient: {
+      feverDraught: 'Marta needs a Fever Draught. Take 3 handfuls of willow bark from the shelf.',
+      fieldTonic: 'Elsa needs a Field Tonic. Take 4 scoops of wood ash from the shelf.',
+      rustRemover: 'Bram needs Rust Remover. Take 4 jugs of vinegar from the shelf.',
+    },
+    goGrind: {
+      feverDraught: 'Whole bark gives up its goodness slowly. Grind it at the mortar first.',
+      fieldTonic: 'Crush the lumps in the mortar, just a little.',
+      rustRemover: 'Vinegar needs no grinding.',
+    },
+    keepGrinding: {
+      feverDraught: 'Keep the pestle turning until the bark looks like flour.',
+      fieldTonic: 'A few turns are enough. Leave it coarse.',
+      rustRemover: 'Vinegar needs no grinding.',
+    },
+    groundEnough: same('That looks right. Scoop it out before it goes further.'),
+    groundTooFine: same('That is very fine now. It will cloud the brew. You can still use it, or start with fresh.'),
+    goCauldron: same('Take it to the cauldron over the hearth.'),
+    addWater: { feverDraught: 'Add water: 4 ladles for 3 handfuls of bark.', fieldTonic: 'Add water: 3 ladles for 4 scoops of ash.', rustRemover: 'Add water.' },
+    lightFire: {
+      feverDraught: 'Put logs on the fire. Three or four will warm it quickly.',
+      fieldTonic: 'Put plenty of logs on the fire. This one has to boil.',
+      rustRemover: 'Put logs on the fire.',
+    },
+    tendPot: {
+      feverDraught: 'Heat arrives late and leaves late. Take wood away before it boils, and hold a simmer.',
+      fieldTonic: 'Keep it at a strong boil. Add a log when it slows down.',
+      rustRemover: 'Watch the pot.',
+    },
+    potTooHot: {
+      feverDraught: 'Too hot, it is spoiling! Take wood away, or add a ladle of cold water.',
+      fieldTonic: 'Too fierce, it is scorching! Take a log away.',
+      rustRemover: 'Too hot! Take wood away.',
+    },
+    potReady: same('The colour is right. Ladle it out before it turns bitter.'),
+    goAlembic: same('Vinegar goes straight into the alembic, on the bench to the right of the hearth.'),
+    stillWater: same('Add 1 ladle of water, so the still does not run dry.'),
+    lightFlame: same('Light the flame. Start strong to warm it, then turn it down.'),
+    tendStill: same('Wait for the drops. One at a time is perfect.'),
+    stillTooFast: same('It is running too fast and carrying dirt with it. Turn the flame down.'),
+    stillReady: same('The flask is full enough. Collect it before the dregs come over.'),
+    wrongVessel: {
+      feverDraught: 'Bark gives little in an alembic. It wants the cauldron.',
+      fieldTonic: 'Ash gives nothing in an alembic. It wants the cauldron.',
+      rustRemover: 'A pot cannot clean vinegar. It wants the alembic.',
+    },
+    goBottle: same('Carry it to the bottling table, on the east wall.'),
+    goDeliver: same('Put the bottle in the delivery box by the door.'),
+  } satisfies Record<HintId, PerPotion>,
+
+  hud: {
+    openLedger: 'Ledger',
+    openSettings: 'Settings',
+    lookHint: 'Click the room to look around with the mouse. Move with W A S D or the arrows.',
+    touchHint: 'Left thumb to walk. Drag on the right to look around.',
+    handLabel: 'In your hands',
+    use: 'Use',
+    saveFailed: 'This browser is not letting the game save. You can still play, but progress will be lost when you close the page.',
+  },
+
+  hand: {
+    ingredient: (measure: string, name: string) => `${measure} of ${name.toLowerCase()}`,
+    ground: { whole: 'whole', coarse: 'coarse', medium: 'half ground', fine: 'finely ground', dust: 'ground to dust' } satisfies Record<GrindWord, string>,
+    brew: (potion: string) => `A warm brew of ${potion}`,
+    bottle: (potion: string, grade: string) => `${potion}, ${grade.toLowerCase()}`,
+  },
+
+  station: {
+    back: 'Step back',
+    recipe: 'From the Ledger',
+    handsFull: 'Your hands are full.',
+    putBack: 'Put it back',
+    pourAway: 'Pour it away',
+
+    shelf: {
+      measures: 'How much?',
+      less: 'Less',
+      more: 'More',
+      take: (what: string) => `Take ${what}`,
+    },
+
+    mortar: {
+      empty: 'The mortar is empty. Bring bark or ash from the shelf.',
+      liquid: 'Vinegar is a liquid. There is nothing to grind.',
+      pour: 'Tip it in',
+      grind: 'Hold to grind',
+      howTo: 'Hold the button, or drag the pestle around the bowl.',
+      scoop: 'Scoop it out',
+      grains: { whole: 'Whole', coarse: 'Coarse', medium: 'Medium', fine: 'Fine', dust: 'Dust' } satisfies Record<GrindWord, string>,
+      grainLabel: 'How fine it is',
+    },
+
+    cauldron: {
+      water: 'Add water',
+      charge: 'Tip in',
+      addLog: 'Add a log',
+      removeLog: 'Take a log out',
+      bellows: 'Bellows',
+      take: 'Ladle it out',
+      empty: 'Tip the pot out',
+      contents: (measure: string, name: string, water: string) => `${measure} of ${name.toLowerCase()}, ${water}`,
+      onlyWater: (water: string) => water,
+      emptyPot: 'The pot is empty.',
+    },
+
+    alembic: {
+      water: 'Add water',
+      charge: 'Pour in',
+      raise: 'Flame up',
+      lower: 'Flame down',
+      take: 'Collect the flask',
+      empty: 'Empty the still',
+      emptyStill: 'The still is empty.',
+    },
+
+    thermometer: {
+      label: 'Thermometer',
+      pot: { cold: 'Cold', warm: 'Warm', simmer: 'Simmer', boil: 'Boil', fierce: 'Scorch' },
+      still: { cold: 'Cold', warm: 'Warm', simmer: 'Dripping', boil: 'Running', fierce: 'Rushing' },
+    },
+    colour: { now: 'Now', wanted: 'Ready' },
+
+    bottling: {
+      empty: 'Nothing to bottle yet. Bring a brew from the cauldron or the alembic.',
+      pour: 'Hold to pour',
+      already: 'This one is corked and labelled. It is ready for the delivery box.',
+    },
+
+    delivery: {
+      empty: 'Bring a bottled potion here, and it will find its way.',
+      send: (name: string) => `Send it to ${name}`,
+      wants: (from: string, potion: string) => `${from} asked for ${potion}.`,
+    },
+  },
+
+  result: {
+    title: (grade: string, potion: string) => `${grade} ${potion}`,
+    outOf: 'out of 100',
+    strength: 'Strength',
+    purity: 'Purity',
+    proportions: 'Proportions',
+    keep: 'Keep the bottle',
+    pourAway: 'Pour it away',
+    best: 'Your best so far.',
+    went: 'What went well',
+    change: 'What to change',
+    perfect: 'Nothing to change. Write this one down.',
+  },
+
+  notes: {
+    strength: {
+      right: (_: IngredientId) => 'It is strong. You gave it the time and heat it needed.',
+      short: (i: IngredientId) => (i === 'vinegar' ? 'It is weak. You stopped early. Let more of it drip over.' : 'It is weak. Leave it on the fire a little longer, until the colour is full.'),
+      cool: (i: IngredientId) => (i === 'woodAsh' ? 'It is weak. The pot never truly boiled, and ash needs a strong boil. Use more wood.' : 'It is weak. The pot stayed too cool. Use more wood, and hold it hotter.'),
+      coarse: (i: IngredientId) => (i === 'woodAsh' ? 'It is weak. The lumps were whole. Crush them a little first.' : 'It is weak. The pieces were too big. Grind the bark finer, like flour.'),
+      vessel: (i: IngredientId) => (i === 'woodAsh' ? 'It is almost plain water. Ash does not rise with the steam. Boil it in the cauldron.' : 'It is weak. Little of the bark rises with the steam. Simmer it in the cauldron.'),
+    } satisfies Record<StrengthReason, (i: IngredientId) => string>,
+    purity: {
+      right: (_: IngredientId) => 'It is clean and clear.',
+      hot: (i: IngredientId) => (i === 'woodAsh' ? 'It scorched. The boil was too fierce. Go easy on the bellows.' : 'It got too hot and spoiled. Take wood away earlier, because the pot keeps warming for a while.'),
+      cloudy: (i: IngredientId) => (i === 'woodAsh' ? 'It is cloudy. The ash was too fine. Crush it less, and leave it coarse.' : 'It is cloudy with dust. Stop grinding a little sooner.'),
+      long: (_: IngredientId) => 'It turned bitter. It sat on the fire too long. Take it off once the colour is right.',
+      rushed: (_: IngredientId) => 'It is dirty. The still ran too fast. Turn the flame down until it falls drop by drop.',
+      dregs: (_: IngredientId) => 'The dregs came over at the end. Collect the flask a little sooner.',
+      vessel: (_: IngredientId) => 'All the sediment is still in it. A pot cannot clean vinegar. Use the alembic.',
+    } satisfies Record<PurityReason, (i: IngredientId) => string>,
+    proportions: {
+      right: (_: string) => 'You measured well.',
+      thin: (recipe: string) => `Too much water. The Ledger says ${recipe}.`,
+      thick: (recipe: string) => `Too little water. The Ledger says ${recipe}.`,
+    } satisfies Record<ProportionReason, (recipe: string) => string>,
+  },
+
+  ledger: {
+    label: 'The Ledger',
+    recipes: 'Recipes',
+    requests: 'Requests',
+    notes: 'Notes',
+    close: 'Close the Ledger',
+    recipeMix: (measure: string, name: string, water: string) => `${measure} of ${name.toLowerCase()} to ${water}`,
+    open: 'Waiting',
+    fulfilled: 'Fulfilled',
+    signed: (from: string, role: string) => `${from}, ${role}`,
+    wants: (potion: string) => `Wants: ${potion}`,
+    best: 'Best so far',
+    neverBrewed: 'Not brewed yet.',
+    brewed: (n: number) => (n === 1 ? 'Brewed once' : `Brewed ${n} times`),
+    notesIntro: 'My own notes. The best I have managed, and room to do better.',
+    previous: 'Previous page',
+    next: 'Next page',
+  },
+
+  closing: {
+    lines: ['The lamps are going out in the village, one by one.', 'A carter is on his way home. The herb beds are green. A hammer rings clean on the anvil.', 'The fire is warm, and the Ledger has room for more.'],
+    keep: 'Keep brewing',
+  },
+
+  settings: {
+    title: 'Settings',
+    quality: 'Graphics',
+    qualities: { auto: 'Automatic', low: 'Low', medium: 'Medium', high: 'High' },
+    qualityNote: 'Automatic lowers the detail by itself if the game runs slowly.',
+    sensitivity: 'Camera speed',
+    textSize: 'Text size',
+    textSizes: { small: 'Small', normal: 'Normal', large: 'Large', huge: 'Largest' },
+    reducedMotion: 'Reduce motion',
+    reducedMotionNote: 'Calmer camera, and no page turning.',
+    on: 'On',
+    off: 'Off',
+    controls: 'Controls',
+    controlList: [
+      ['W A S D or arrows', 'Walk'],
+      ['Mouse', 'Look around (click the room first, or drag)'],
+      ['E', 'Use what is in front of you'],
+      ['Tab', 'Open the Ledger'],
+      ['Esc', 'Step back or close'],
+    ],
+    credits: 'Credits',
+    creditLines: [
+      'Designed by Harris Stavrou.',
+      'These are game recipes. They are not real medical advice.',
+      'Typefaces: Almendra by Ana Sanfelippo, Alegreya by Juan Pablo del Peral, both under the SIL Open Font License.',
+      'Every model, texture and drawing was made in code for this game.',
+    ],
+    toTitle: 'Save and return to the title',
+    close: 'Done',
+  },
+}
+
+export type Strings = typeof en
