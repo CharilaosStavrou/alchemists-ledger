@@ -12,6 +12,7 @@ import { Ledger } from './ui/Ledger'
 import { makePaper } from './ui/paper'
 import { SettingsSheet } from './ui/Settings'
 import { ReplySheet, ResultSheet } from './ui/Sheets'
+import { LoadingBar } from './ui/Loading'
 import { TitleScreen, Words } from './ui/Title'
 
 const AUTOSAVE_SECONDS = 5
@@ -92,7 +93,7 @@ export function App() {
       <SettingsSheet />
       <div className={`loading${ready && !failed ? ' is-done' : ''}`} aria-hidden={ready && !failed}>
         <p className="name">{t.title}</p>
-        {webgl && !failed ? <p className="what">{t.menu.loading}</p> : <p className="message">{webgl ? t.menu.failed : t.menu.noWebgl}</p>}
+        {webgl && !failed ? <LoadingBar /> : <p className="message">{webgl ? t.menu.failed : t.menu.noWebgl}</p>}
       </div>
     </div>
   )
