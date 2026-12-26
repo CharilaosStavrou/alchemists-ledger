@@ -71,7 +71,7 @@ export function nearestStation(x: number, z: number): StationId | null {
   let best: StationId | null = null
   let bestGap = STATION_REACH
   for (const s of Object.values(STATIONS)) {
-    const gap = Math.hypot(x - s.stand.x, z - s.stand.z)
+    const gap = Math.hypot(x - s.zone.x, z - s.zone.z)
     if (gap < bestGap) {
       best = s.id
       bestGap = gap

@@ -2,7 +2,7 @@
  * Values that change every frame. They live outside React so that moving
  * around the room never re-renders the interface.
  */
-import { SPAWN, type StationId } from './layout'
+import { SPAWN } from './layout'
 
 export const player = {
   x: SPAWN.x,
@@ -48,4 +48,5 @@ export function placePlayer(spot: { x: number; z: number; yaw: number }): void {
   view.pitch = 0.24
 }
 
-export const closeUp = { station: null as StationId | null }
+/** How full the bottle is while pouring, 0 to 1. */
+export const pouring = { share: 0, active: false }

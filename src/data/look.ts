@@ -12,7 +12,7 @@ export const INGREDIENT_LOOK: Record<IngredientId, { whole: string; dust: string
 export const BREW_COLOUR: Record<IngredientId, string> = {
   willowBark: '#b8650f',
   woodAsh: '#3f7a3c',
-  vinegar: '#d9e6c8',
+  vinegar: '#86bfae',
 }
 
 const WATER = [122, 160, 170] as const

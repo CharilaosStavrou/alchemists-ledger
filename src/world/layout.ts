@@ -42,7 +42,9 @@ export type StationId = 'desk' | 'shelf' | 'mortar' | 'cauldron' | 'alembic' | '
 
 export interface Station {
   id: StationId
-  /** Where the alchemist stands to use it, and which way they face. */
+  /** Be near this spot and the prompt appears. */
+  zone: { x: number; z: number }
+  /** Where the alchemist steps to while using it, out of the camera's way, and which way they face. */
   stand: { x: number; z: number; yaw: number }
   /** Where the prompt floats. */
   prompt: readonly [number, number, number]
@@ -57,47 +59,54 @@ const SOUTH = Math.PI
 export const STATIONS: Readonly<Record<StationId, Station>> = {
   desk: {
     id: 'desk',
+    zone: { x: -3.95, z: 2.35 },
     stand: { x: -3.95, z: 2.35, yaw: WEST },
-    prompt: [-4.9, 1.45, 2.35],
+    prompt: [-4.9, 1.35, 2.35],
     camera: { from: [-3.75, 1.75, 2.35], to: [-5, 0.85, 2.35] },
   },
   shelf: {
     id: 'shelf',
-    stand: { x: -4.35, z: -0.8, yaw: WEST },
-    prompt: [-5, 1.95, -0.8],
-    camera: { from: [-3.05, 1.62, -0.8], to: [-5.2, 1.22, -0.8] },
+    zone: { x: -4.35, z: -0.7 },
+    stand: { x: -4.4, z: 0.42, yaw: WEST - 0.7 },
+    prompt: [-5, 1.6, -0.8],
+    camera: { from: [-3.2, 1.66, -0.98], to: [-5.2, 1.2, -0.86] },
   },
   mortar: {
     id: 'mortar',
-    stand: { x: -4.1, z: -2.85, yaw: NORTH },
-    prompt: [-4.1, 1.6, -3.7],
-    camera: { from: [-3.45, 1.85, -2.75], to: [-4.02, 1.0, -3.72] },
+    zone: { x: -4.1, z: -2.85 },
+    stand: { x: -4.5, z: -2.92, yaw: NORTH - 0.35 },
+    prompt: [-4.1, 1.45, -3.7],
+    camera: { from: [-3.32, 1.74, -2.78], to: [-4.0, 1.0, -3.72] },
   },
   cauldron: {
     id: 'cauldron',
-    stand: { x: -0.75, z: -2.08, yaw: NORTH },
-    prompt: [0, 1.65, -3],
+    zone: { x: 0, z: -2.05 },
+    stand: { x: -0.78, z: -2.08, yaw: NORTH - 0.4 },
+    prompt: [0, 1.45, -3],
     camera: { from: [0.75, 2.12, -1.35], to: [0, 0.72, -3.1] },
   },
   alembic: {
     id: 'alembic',
-    stand: { x: 4.05, z: -2.85, yaw: NORTH },
-    prompt: [4.05, 1.85, -3.7],
-    camera: { from: [3.55, 1.72, -2.2], to: [4.1, 1.2, -3.75] },
+    zone: { x: 4.05, z: -2.85 },
+    stand: { x: 3.12, z: -2.9, yaw: NORTH - 0.45 },
+    prompt: [4.2, 1.7, -3.7],
+    camera: { from: [4.32, 1.62, -2.28], to: [4.06, 1.3, -3.76] },
   },
   bottling: {
     id: 'bottling',
-    stand: { x: 4.05, z: -0.5, yaw: EAST },
-    prompt: [5, 1.65, -0.5],
-    camera: { from: [3.85, 1.62, -0.05], to: [5, 1.08, -0.52] },
+    zone: { x: 4.05, z: -0.5 },
+    stand: { x: 4.1, z: -1.38, yaw: EAST - 0.55 },
+    prompt: [4.95, 1.5, -0.5],
+    camera: { from: [3.72, 1.58, -0.36], to: [5, 1.12, -0.44] },
   },
   delivery: {
     id: 'delivery',
-    stand: { x: 3.2, z: 3.08, yaw: SOUTH },
-    prompt: [3.2, 1.55, 3.8],
-    camera: { from: [2.55, 1.85, 2.35], to: [3.2, 0.95, 3.85] },
+    zone: { x: 3.2, z: 3.08 },
+    stand: { x: 4.12, z: 3.1, yaw: SOUTH - 0.55 },
+    prompt: [3.2, 1.35, 3.8],
+    camera: { from: [2.72, 1.84, 2.2], to: [3.26, 0.82, 3.84] },
   },
 }
 
-/** How close to the standing spot you must be for the prompt to show. */
+/** How close to the zone you must be for the prompt to show. */
 export const STATION_REACH = 0.95
