@@ -1,0 +1,98 @@
+import { BALANCE, type Grade, type IngredientId, type PotionId } from '../data/balance'
+import { clamp, ramp } from './maths'
+import type { Brew } from './types'
+
+const S = BALANCE.scoring
+
+export type Topic = 'strength' | 'purity' | 'proportions'
+export type StrengthReason = 'right' | 'short' | 'cool' | 'coarse' | 'vessel'
+export type PurityReason = 'right' | 'hot' | 'cloudy' | 'long' | 'rushed' | 'dregs' | 'vessel'
+export type ProportionReason = 'right' | 'thin' | 'thick'
+
+export type BrewNote =
+  | { about: 'strength'; good: boolean; reason: StrengthReason }
+  | { about: 'purity'; good: boolean; reason: PurityReason }
+  | { about: 'proportions'; good: boolean; reason: ProportionReason }
+
+export interface BrewReport {
+  potion: PotionId
+  ingredient: IngredientId
+  quality: number
+  strength: number
+  purity: number
+  proportions: number
+  /** One remark for each of the three parts, in a fixed order. */
+  notes: BrewNote[]
+}
+
+export function gradeOf(quality: number): Grade {
+  const { fair, good, fine, masterful } = BALANCE.grades
+  if (quality >= masterful) return 'masterful'
+  if (quality >= fine) return 'fine'
+  if (quality >= good) return 'good'
+  if (quality >= fair) return 'fair'
+  return 'poor'
+}
+
+/** Natural log of how far the mix is from the recipe. Positive means too thick. */
+function ratioError(b: Brew): number {
+  const recipe = BALANCE.potions[BALANCE.ingredients[b.ingredient].potion]
+  const mixed = b.measures / Math.max(b.water, S.minWater)
+  return Math.log(mixed / (recipe.measures / recipe.water))
+}
+
+function strengthReason(b: Brew): StrengthReason {
+  const { idealGrind, potion } = BALANCE.ingredients[b.ingredient]
+  const recipe = BALANCE.potions[potion]
+  if (b.vessel !== recipe.vessel) return 'vessel'
+  if (b.vessel === 'cauldron' && b.fineness < idealGrind[0] - 0.08) return 'coarse'
+  // A pot that never came near its working heat is too cool. One that did just needed longer.
+  if (b.record.peak < recipe.idealTemp[0] - 3) return 'cool'
+  return 'short'
+}
+
+function purityReason(b: Brew): PurityReason {
+  if (b.vessel === 'alembic') return b.collected > BALANCE.alembic.tailsAfter + 0.06 && b.carried < 0.35 ? 'dregs' : 'rushed'
+  const { residue } = BALANCE.ingredients[b.ingredient].cauldron
+  const causes: [PurityReason, number][] = [
+    ['hot', b.scorched],
+    ['cloudy', b.cloud],
+    ['long', b.bitter],
+    ['vessel', residue],
+  ]
+  return causes.reduce((worst, c) => (c[1] > worst[1] ? c : worst))[0]
+}
+
+export function scoreBrew(b: Brew): BrewReport {
+  const { cauldron, potion } = BALANCE.ingredients[b.ingredient]
+  const window = b.vessel === 'cauldron' ? S.potStrength : S.stillStrength
+  const strength = ramp(b.extracted, window[0], window[1])
+
+  const residue = b.vessel === 'cauldron' ? cauldron.residue : 0
+  const clean = (1 - b.bitter) * (1 - b.scorched) * (1 - b.cloud) * (1 - b.carried) * (1 - residue)
+  const purity = ramp(clean, S.purity[0], S.purity[1])
+
+  const error = ratioError(b)
+  const beyond = Math.max(0, Math.abs(error) - S.ratioFree)
+  const proportions = Math.max(S.ratioFloor, Math.exp(-((beyond / S.ratioWidth) ** 2)))
+
+  // A weighted geometric mean: one part that failed cannot be hidden by the other two.
+  const { weights: w } = S
+  const quality = strength ** w.strength * purity ** w.purity * proportions ** w.proportions
+
+  const whole = (x: number): number => Math.round(clamp(x) * 100)
+  const praised = (x: number): boolean => whole(x) >= S.praiseFrom
+  return {
+    potion,
+    ingredient: b.ingredient,
+    quality: whole(quality),
+    strength: whole(strength),
+    purity: whole(purity),
+    proportions: whole(proportions),
+    notes: [
+      { about: 'strength', good: praised(strength), reason: praised(strength) ? 'right' : strengthReason(b) },
+      { about: 'purity', good: praised(purity), reason: praised(purity) ? 'right' : purityReason(b) },
+      { about: 'proportions', good: praised(proportions), reason: praised(proportions) ? 'right' : error > 0 ? 'thick' : 'thin' },
+    ],
+  }
+}
