@@ -48,7 +48,7 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 
 Every push to `main` puts a new version online through Vercel. It is a plain Vite site, so it needs no settings. There is no backend, no account, no key and no tracking.
 
-To see the frame rate on your own machine, add `?fps` to the address.
+To see the frame rate, texture memory and download size on your own machine, add `?fps` to the address. `?corner&fps` always starts at the same spot by the lit hearth, and saves nothing.
 
 ## How a brew works
 
@@ -72,6 +72,8 @@ Every balance value is in [`src/data/balance.ts`](src/data/balance.ts). A test t
 | `src/world` | The 3D workshop, character and camera |
 | `src/ui` | Title, HUD, station tools and the Ledger |
 | `src/i18n` | All text, in one file per language |
+| `src/world/art` | Loading, materials and light for the models in `public/art` |
+| `art` | Scripts that build those models in Blender. See [art/README.md](art/README.md) |
 
 ## Credits
 

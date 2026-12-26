@@ -283,7 +283,7 @@ ALL['outfit/apron'] = (apron, 'leather')
 # The robe steps back under the apron, where nobody sees it, so a long step does not push it through.
 q = robe.p.v
 a_r = np.abs(np.arctan2(q[:, 0], q[:, 2] - axis_z))
-under = np.clip((np.array([half_angle(y) for y in q[:, 1]]) - .1 - a_r) / .12, 0, 1) * np.clip((q[:, 1] - bottom - .02) / .05, 0, 1) * np.clip((top_ - .03 - q[:, 1]) / .05, 0, 1) * (q[:, 2] > .02)
+under = np.clip((np.array([half_angle(y) for y in q[:, 1]]) - .1 - a_r) / .12, 0, 1) * np.clip((q[:, 1] - bottom + .05) / .05, 0, 1) * np.clip((top_ - .03 - q[:, 1]) / .05, 0, 1) * (q[:, 2] > .02)
 q[:, [0, 2]] -= (q[:, [0, 2]] - [0, axis_z]) * (under * .016 / np.maximum(np.hypot(q[:, 0], q[:, 2] - axis_z), .05))[:, None]
 # The cord goes round the apron, not under it.
 c = cord.p.v
@@ -549,6 +549,17 @@ def bring(path, wanted, rename=lambda n: n):
                 pb.keyframe_insert('rotation_quaternion', frame=f - f0)
             at_ = np.array(src.matrix_world @ src.pose.bones[names['pelvis']].head)
             step = (at_ - s_head[names['pelvis']]) * scale_
+            if new == 'idle':
+                # The library stands ready to fight. An alchemist just stands: straighter legs, loose arms, open hands.
+                step = step * [.5, .3, .3]
+                for n in ORDER:
+                    calm_ = .28 if n.startswith(('thigh', 'calf', 'foot', 'ball')) else .5 if n.startswith(('lowerarm', 'spine', 'pelvis')) else .35 if re.match('index|middle|ring|pinky|thumb', n) else None
+                    if calm_:
+                        q_ = Quaternion().slerp(rig.pose.bones[n].rotation_quaternion, calm_)
+                        if n.startswith(('thigh', 'calf')):
+                            q_ = Quaternion().slerp(rig.pose.bones[n].rotation_quaternion, calm_ + (.12 if n.endswith('_r') else 0))
+                        rig.pose.bones[n].rotation_quaternion = q_
+                        rig.pose.bones[n].keyframe_insert('rotation_quaternion', frame=f - f0)
             pb = rig.pose.bones['pelvis']
             pb.location = Vector(T_REST['pelvis'].T @ step)
             pb.keyframe_insert('location', frame=f - f0)

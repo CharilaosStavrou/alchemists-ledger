@@ -56,9 +56,9 @@ if (what === 'mesh') {
       const place = p.getAttribute('POSITION')
       const points = new Float32Array(place.getCount() * 3)
       for (let i = 0, el = []; i < place.getCount(); i++) points.set(place.getElement(i, el), i * 3)
-      const want = Math.floor((corners.length * (corners.length < 3000 ? 0.6 : 0.22)) / 3) * 3
+      const want = Math.floor((corners.length * (corners.length < 3000 ? 0.6 : 0.14)) / 3) * 3
       // The shape may move by a few millimetres, no more. A person needs more care than a wall.
-      const [kept] = MeshoptSimplifier.simplify(corners, points, 3, want, (node.getSkin() ? 0.002 : 0.007) / node.getScale()[0], ['ErrorAbsolute'])
+      const [kept] = MeshoptSimplifier.simplify(corners, points, 3, want, (node.getSkin() ? 0.0035 : 0.01) / node.getScale()[0], ['ErrorAbsolute'])
       few += kept.length / 3
       const q = p.clone().setIndices(doc.createAccessor().setType('SCALAR').setArray(points.length / 3 > 65535 ? kept : new Uint16Array(kept)).setBuffer(place.getBuffer()))
       light.addPrimitive(q)
