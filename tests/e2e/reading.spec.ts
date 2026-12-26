@@ -106,6 +106,53 @@ for (const [name, viewport] of sizes) {
   })
 }
 
+for (const [name, viewport, textSize] of [
+  ['laptop', { width: 1280, height: 720 }, 'normal'],
+  ['laptop, largest text', { width: 1280, height: 720 }, 'huge'],
+  ['phone, upright', { width: 390, height: 844 }, 'normal'],
+  ['small phone, upright', { width: 360, height: 640 }, 'small'],
+  ['phone, on its side', { width: 844, height: 390 }, 'normal'],
+] as const) {
+  test.describe(`${name}, at the stations`, () => {
+    test.use({ viewport, hasTouch: viewport.width < 1000, isMobile: viewport.width < 1000 })
+
+    test('the panels never cover one another', async ({ page }) => {
+      const player = new Player(page)
+      await player.open({ settings: { textSize, reducedMotion: true } })
+      const brewing = await page.evaluate(() => {
+        const { brewery } = (window as unknown as { ledger: Ledger }).ledger.useGame.getState() as { brewery: { cauldron: object; alembic: object } }
+        return {
+          mortar: { ingredient: 'willowBark', measures: 3, fineness: 0.3 },
+          cauldron: { ...brewery.cauldron, water: 4, charge: { ingredient: 'willowBark', measures: 3, fineness: 0.8 }, fuel: 3, fire: 0.7, temp: 82, extracted: 0.5 },
+          alembic: { ...brewery.alembic, water: 1, charge: { ingredient: 'vinegar', measures: 4, fineness: 0 }, flame: 0.5, heat: 0.5, temp: 95, collected: 0.4 },
+        }
+      })
+      const read = (r: { read: boolean; fulfilled: boolean }) => ({ ...r, read: true })
+      const progress = { requests: { feverDraught: read({ read: true, fulfilled: false }), fieldTonic: read({ read: true, fulfilled: false }), rustRemover: read({ read: true, fulfilled: false }) }, notes: { feverDraught: { best: 0, brewed: 0 }, fieldTonic: { best: 0, brewed: 0 }, rustRemover: { best: 0, brewed: 0 } } }
+      for (const station of ['shelf', 'mortar', 'cauldron', 'alembic']) {
+        await setGame(page, { ...quiet, progress, brewery: brewing, station })
+        await page.waitForTimeout(400)
+        const clashes = await page.evaluate(() => {
+          const parts = [...document.querySelectorAll('.hint, .corner, .reading, .slip, .says, .gauge, .grains, .jars, .tools')]
+            .map((e) => ({ name: e.className, box: e.getBoundingClientRect() }))
+            .filter(({ box }) => box.width > 0 && box.height > 0)
+          const out: string[] = []
+          parts.forEach((a, i) => {
+            if (a.box.left < -1 || a.box.right > innerWidth + 1 || a.box.top < -1 || a.box.bottom > innerHeight + 1) out.push(`${a.name} leaves the screen`)
+            parts.slice(i + 1).forEach((b) => {
+              const wide = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left)
+              const tall = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top)
+              if (wide > 2 && tall > 2) out.push(`${a.name} and ${b.name} by ${Math.round(wide)} x ${Math.round(tall)}`)
+            })
+          })
+          return out
+        })
+        expect(clashes, station).toEqual([])
+      }
+    })
+  })
+}
+
 test('the intro and the closing can never share the screen, even if the game says both', async ({ page }) => {
   const player = new Player(page)
   await player.open({ settings: { reducedMotion: true } })

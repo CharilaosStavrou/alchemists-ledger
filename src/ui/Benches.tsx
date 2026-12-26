@@ -78,13 +78,18 @@ function ToolButton({ tool }: { tool: Tool }) {
 function Bench({ says, tools, children }: { says?: string | null; tools: Tool[]; children?: ReactNode }) {
   useStationActions(tools)
   const panel = useRef<HTMLDivElement>(null)
-  // The camera makes room for the panel, whatever its height on this screen.
+  // The camera and the side panels make room for this one, whatever its height on this screen.
   useLayoutEffect(() => {
-    const watcher = new ResizeObserver(([entry]) => void (onScreen.panel = entry?.borderBoxSize[0]?.blockSize ?? 0))
+    const measure = (height: number) => {
+      onScreen.panel = height
+      // The thermometer and the recipe slip stand on the panel, so they can never slide under it.
+      document.documentElement.style.setProperty('--panel', `${height}px`)
+    }
+    const watcher = new ResizeObserver(([entry]) => measure(entry?.borderBoxSize[0]?.blockSize ?? 0))
     watcher.observe(panel.current!)
     return () => {
       watcher.disconnect()
-      onScreen.panel = 0
+      measure(0)
     }
   }, [])
   return (

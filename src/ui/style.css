@@ -20,6 +20,9 @@
   --soot: #1b110a;
   --body: 'Ledger Numerals', 'Uncial Antiqua', Georgia, serif;
   --edge: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  --panel: 0px;
+  --panel-fade: 3.5rem;
+  --above-panel: calc(var(--panel) - var(--panel-fade) + 0.5rem);
   --hand-cut: 9px 13px 8px 14px / 12px 8px 13px 9px;
 }
 
@@ -346,7 +349,7 @@ ul, ol { list-style: none; }
   display: grid;
   justify-items: center;
   gap: 0.6rem;
-  padding: 3.5rem 1rem max(1rem, env(safe-area-inset-bottom));
+  padding: var(--panel-fade) 1rem max(1rem, env(safe-area-inset-bottom));
   background: linear-gradient(transparent, rgb(20 9 3 / 0.62) 55%);
   pointer-events: none !important;
 }
@@ -368,8 +371,7 @@ ul, ol { list-style: none; }
 .reading {
   position: absolute;
   left: var(--edge);
-  top: 50%;
-  translate: 0 -50%;
+  bottom: var(--above-panel);
   height: 12.5rem;
   padding: 0.6rem 0.9rem 0.6rem 0.4rem;
   border-radius: 9px 12px 8px 13px;
@@ -386,8 +388,7 @@ ul, ol { list-style: none; }
 .slip {
   position: absolute;
   right: var(--edge);
-  top: 50%;
-  translate: 0 -55%;
+  bottom: var(--above-panel);
   width: 13.8rem;
   padding: 1rem 1.15rem 1.05rem;
   background: var(--paper-image) center / 480px, var(--vellum);
@@ -596,7 +597,8 @@ input[type='range']::-moz-range-thumb { width: 1.35rem; height: 1.35rem; border:
   html[data-text='huge'] { font-size: 25px; }
   .round { width: 48px; height: 48px; }
   .hint { max-width: min(29rem, calc(100vw - 9rem)); padding: 0.35rem 0.75rem 0.4rem; line-height: 1.2; font-size: 1rem; }
-  .bench { padding: 1.6rem 0.5rem max(0.5rem, env(safe-area-inset-bottom)); gap: 0.35rem; }
+  :root { --panel-fade: 1.6rem; }
+  .bench { padding: var(--panel-fade) 0.5rem max(0.5rem, env(safe-area-inset-bottom)); gap: 0.35rem; }
   .bench .says { padding: 0.15rem 0.7rem 0.2rem; line-height: 1.25; }
   .tools { gap: 0.35rem; }
   .board { min-height: 44px; padding: 0.25rem 0.65rem; }
@@ -640,9 +642,9 @@ input[type='range']::-moz-range-thumb { width: 1.35rem; height: 1.35rem; border:
   .page .drawing { width: min(14rem, 100%); }
   .hint-wrap { position: absolute; inset: 96px 0.7rem auto; }
   .hint { position: static; max-width: none; }
-  .slip { top: 11.2rem; translate: 0 0; right: 0.7rem; }
+  .slip { right: 0.7rem; }
   /* The thermometer lies down in the free corner, bulb to the left, so it hides nothing. */
-  .reading { top: 0.5rem; left: 0.7rem; translate: 0 0; width: 206px; height: 80px; padding: 5px; }
+  .reading { top: 0.5rem; bottom: auto; left: 0.7rem; width: 206px; height: 80px; padding: 5px; }
   .reading svg { position: absolute; left: 5px; top: 5px; width: 44px; height: 196px; transform-origin: 0 0; transform: rotate(90deg) translateY(-100%); }
   .zones { margin-top: auto; width: 100%; }
   .spoons { flex-direction: column; gap: 0.35rem; }
@@ -654,11 +656,21 @@ input[type='range']::-moz-range-thumb { width: 1.35rem; height: 1.35rem; border:
   .grains { gap: 0; padding: 0.4rem 0.3rem; max-width: 100%; flex-wrap: wrap; justify-content: center; }
 }
 
+/* Short upright phone: the two spoons side by side. */
+@media (max-width: 820px) and (min-height: 541px) and (max-height: 760px) {
+  .spoons { flex-direction: row; }
+}
+
+/* With the largest text, a laptop has room for the colours or the list, not both. */
+@media (min-width: 821px) and (min-height: 541px) and (max-height: 850px) {
+  html[data-text='huge'] .slip ul { display: none; }
+  html[data-text='huge'] .reading { height: 9.2rem; }
+}
+
 /* Phone on its side: little height, so everything lies in rows. */
 @media (max-height: 540px) {
-  .slip { translate: 0 0; top: 4rem; }
-  .reading { translate: 0 0; top: 4rem; height: 7.4rem; }
-  .reading svg { height: 5.6rem; }
+  .reading { height: 6.6rem; }
+  .reading svg { height: 4.8rem; }
   .facts:has(.grains) .says { display: none; }
   .title-menu { right: 2rem; bottom: 1.4rem; }
   .stick { width: 7rem; height: 7rem; }
