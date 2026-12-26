@@ -47,6 +47,18 @@ describe('guide', () => {
     expect(at(0.3, 97)).toBe('potTooHot')
   })
 
+  it('never praises a spoiled brew', () => {
+    const cauldron = { ...potWith(portion('willowBark', 3, 0.8), 4, 3), temp: 80, extracted: 0.95 }
+    const pot = (over: object) => nextHint({ ...read, brewery: { ...read.brewery, cauldron: { ...cauldron, ...over } } })?.id
+    expect(pot({ scorched: 0.45 })).toBe('potSpoiled')
+    expect(pot({ bitter: 0.45 })).toBe('potSpoiled')
+    expect(pot({ scorched: 0.05, bitter: 0.05 })).toBe('potReady')
+    const alembic = { ...stillWith(portion('vinegar', 4), 1, 0.5), collected: 0.65 }
+    const still = (impurity: number) => nextHint({ ...read, brewery: { ...read.brewery, alembic: { ...alembic, impurity } } })?.id
+    expect(still(0.4)).toBe('stillSpoiled')
+    expect(still(0.01)).toBe('stillReady')
+  })
+
   it('sends vinegar straight to the alembic, without the mortar', () => {
     expect(nextHint({ ...read, hand: { kind: 'ingredient', portion: portion('vinegar', 4) } })).toMatchObject({ id: 'goAlembic', station: 'alembic' })
   })

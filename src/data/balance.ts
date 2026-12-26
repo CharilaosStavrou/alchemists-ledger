@@ -217,6 +217,8 @@ export const BALANCE = {
     ratioFloor: 0.08,
     /** With no water at all, count this much. */
     minWater: 0.25,
+    /** Once this share is dirty or spoiled, the hints suggest starting again. */
+    spoiledFrom: 0.35,
     /** A part of the score at or above this is praised instead of corrected. */
     praiseFrom: 88,
   },

@@ -8,8 +8,8 @@ export const ROOM = { minX: -5.5, maxX: 5.5, minZ: -4.25, maxZ: 4.25, height: 3.
 export const PLAYER_RADIUS = 0.3
 export const EYE_HEIGHT = 1.4
 
-/** Where the player starts. `yaw` 0 looks north, toward the hearth. */
-export const SPAWN: Readonly<{ x: number; z: number; yaw: number }> = { x: -0.7, z: 1.1, yaw: 0 }
+/** Where the player starts: both the desk and the hearth are in view. `yaw` 0 looks north. */
+export const SPAWN: Readonly<{ x: number; z: number; yaw: number }> = { x: 1.4, z: 1.5, yaw: 1.1 }
 
 export interface Obstacle {
   name: string

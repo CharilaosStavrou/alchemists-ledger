@@ -7,7 +7,7 @@ import { controls, onScreen } from '../world/runtime'
 import { describeHand } from './Benches'
 import { BookIcon, GearIcon } from './icons'
 
-const ALARMS: readonly HintId[] = ['potTooHot', 'stillTooFast']
+const ALARMS: readonly HintId[] = ['potTooHot', 'potSpoiled', 'stillTooFast', 'stillSpoiled']
 
 /** The current hint as one string, so the interface only redraws when it changes. */
 const hintKey = (s: ReturnType<typeof useGame.getState>): string => {

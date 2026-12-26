@@ -12,6 +12,9 @@ export const DETAIL: Record<Level, { pixels: number; shadows: number; motes: num
   high: { pixels: 2, shadows: 2048, motes: 80 },
 }
 
+/** Below this, "Automatic" lowers the detail. A fixed number, because a slow machine cannot tell its own refresh rate. */
+const ENOUGH_FPS = 50
+
 const LOWER: Record<Level, Level> = { high: 'medium', medium: 'low', low: 'low' }
 
 /** What "Automatic" has settled on so far. It only ever steps down, so the picture does not flicker. */
@@ -36,5 +39,5 @@ export function QualityControl() {
   }, [level, setDpr])
 
   // A new level starts a new monitor, so the pause while shaders compile is not judged twice.
-  return auto && level !== 'low' ? <PerformanceMonitor key={level} ms={400} iterations={8} threshold={0.75} bounds={(refresh) => [Math.min(50, refresh * 0.8), 1000]} onDecline={stepDown} /> : null
+  return auto && level !== 'low' ? <PerformanceMonitor key={level} ms={400} iterations={8} threshold={0.75} bounds={() => [ENOUGH_FPS, Infinity]} onDecline={stepDown} /> : null
 }

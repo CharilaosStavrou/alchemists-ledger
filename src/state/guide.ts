@@ -17,12 +17,14 @@ export type HintId =
   | 'tendPot'
   | 'potTooHot'
   | 'potReady'
+  | 'potSpoiled'
   | 'goAlembic'
   | 'stillWater'
   | 'lightFlame'
   | 'tendStill'
   | 'stillTooFast'
   | 'stillReady'
+  | 'stillSpoiled'
   | 'wrongVessel'
   | 'goBottle'
   | 'goDeliver'
@@ -57,6 +59,7 @@ export function nextHint({ progress, hand, brewery }: GuideContext): Hint | null
     const potion = potionOf(pot.charge.ingredient)
     const recipe = BALANCE.potions[potion]
     if (recipe.vessel !== 'cauldron') return hint('wrongVessel', 'cauldron', potion)
+    if (1 - (1 - pot.scorched) * (1 - pot.bitter) > BALANCE.scoring.spoiledFrom) return hint('potSpoiled', 'cauldron', potion)
     if (pot.extracted >= BALANCE.scoring.potStrength[1]) return hint('potReady', 'cauldron', potion)
     if (pot.water < recipe.water) return hint('addWater', 'cauldron', potion)
     if (pot.temp > BALANCE.ingredients[pot.charge.ingredient].cauldron.spoilAbove) return hint('potTooHot', 'cauldron', potion)
@@ -68,6 +71,7 @@ export function nextHint({ progress, hand, brewery }: GuideContext): Hint | null
     const potion = potionOf(still.charge.ingredient)
     const recipe = BALANCE.potions[potion]
     if (recipe.vessel !== 'alembic') return hint('wrongVessel', 'alembic', potion)
+    if (still.impurity > BALANCE.scoring.spoiledFrom * still.collected && still.collected > 0.15) return hint('stillSpoiled', 'alembic', potion)
     if (still.collected >= BALANCE.scoring.stillStrength[1]) return hint('stillReady', 'alembic', potion)
     if (still.water < recipe.water && still.collected === 0) return hint('stillWater', 'alembic', potion)
     if (still.vapour > 1.35) return hint('stillTooFast', 'alembic', potion)

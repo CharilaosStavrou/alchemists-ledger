@@ -1,0 +1,61 @@
+// Takes the pictures for the README from a running preview (npm run preview -- --port 4173).
+// Usage: node scripts/screenshots.mjs <folder> [name ...]
+import { existsSync, mkdirSync } from 'node:fs'
+import { chromium } from '@playwright/test'
+
+const [folder = 'docs', ...only] = process.argv.slice(2)
+mkdirSync(folder, { recursive: true })
+
+const record = { seconds: 40, hotSeconds: 0, peak: 86, heatSum: 3200 }
+const brew = { vessel: 'cauldron', ingredient: 'willowBark', measures: 3, water: 4, fineness: 0.8, extracted: 0.92, bitter: 0.02, scorched: 0, cloud: 0, carried: 0, collected: 1, record }
+const report = { potion: 'feverDraught', ingredient: 'willowBark', quality: 67, strength: 92, purity: 44, proportions: 100, notes: [{ about: 'strength', good: true, reason: 'right' }, { about: 'purity', good: false, reason: 'hot' }, { about: 'proportions', good: true, reason: 'right' }] }
+const pot = (over) => ({ cauldron: { water: 4, charge: { ingredient: 'willowBark', measures: 3, fineness: 0.8 }, fuel: 3, air: 0, fire: 0.75, temp: 82, ironTemp: 112, extracted: 0.6, bitter: 0, scorched: 0, cloud: 0, record, ...over } })
+const still = (over) => ({ alembic: { water: 1, charge: { ingredient: 'vinegar', measures: 4, fineness: 0 }, flame: 0.5, heat: 0.5, temp: 97, vapour: 0.8, collected: 0.4, impurity: 0.004, record, ...over } })
+const ledger = { station: null, ledger: 'recipes' }
+
+const scenes = {
+  title: { phase: 'title' },
+  workshop: { brewery: { ...pot({ temp: 90, fire: 0.9 }), ...still() } },
+  shelf: { station: 'shelf' },
+  mortar: { station: 'mortar', brewery: { mortar: { ingredient: 'willowBark', measures: 3, fineness: 0.3 } } },
+  cauldron: { station: 'cauldron', brewery: pot({}) },
+  boiling: { station: 'cauldron', brewery: pot({ water: 3, charge: { ingredient: 'woodAsh', measures: 4, fineness: 0.3 }, fuel: 4.4, fire: 1.05, temp: 101, ironTemp: 170, extracted: 0.7 }) },
+  spoiled: { station: 'cauldron', brewery: pot({ fuel: 4.6, fire: 1.1, temp: 99, ironTemp: 170, scorched: 0.42, extracted: 0.95, bitter: 0.12 }) },
+  alembic: { station: 'alembic', brewery: still({}) },
+  rushed: { station: 'alembic', brewery: still({ flame: 1, heat: 1, temp: 105, vapour: 4, impurity: 0.22 }) },
+  bottling: { station: 'bottling', hand: { kind: 'brew', brew } },
+  delivery: { station: 'delivery', hand: { kind: 'bottle', brew, report } },
+  result: { result: { best: true, report } },
+  letter: { reply: { potion: 'feverDraught', grade: 'fine', quality: 88, accepted: true, extra: false } },
+  recipes: ledger,
+  requests: { ...ledger, ledger: 'requests' },
+  notes: { ...ledger, ledger: 'notes', progress: { notes: { feverDraught: { best: 91, brewed: 2 }, fieldTonic: { best: 54, brewed: 1 }, rustRemover: { best: 0, brewed: 0 } } } },
+  closing: { closing: 'showing', brewery: pot({ temp: 60, fire: 0.6 }) },
+}
+
+const own = '/opt/pw-browsers/chromium'
+const browser = await chromium.launch({ ...(existsSync(own) ? { executablePath: own } : {}), args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] })
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: Number(process.env.SCALE ?? 1) })
+page.on('pageerror', (e) => console.log('page error:', e.message))
+await page.addInitScript(() => localStorage.setItem('alchemists-ledger/settings', JSON.stringify({ quality: 'high', sensitivity: 1, textSize: 'normal', reducedMotion: true })))
+await page.goto('http://localhost:4173/?debug')
+await page.locator('.loading.is-done').waitFor({ state: 'attached', timeout: 60_000 })
+const start = await page.evaluate(() => JSON.stringify(window.ledger.useGame.getState()))
+for (const [name, scene] of Object.entries(scenes)) {
+  if (only.length && !only.includes(name)) continue
+  await page.evaluate(
+    ([start, scene]) => {
+      const { useGame, player, view, STATIONS } = window.ledger
+      const clean = JSON.parse(start)
+      for (const r of Object.values(clean.progress.requests)) r.read = true
+      const s = scene.station ? STATIONS[scene.station].stand : { x: 1.4, z: 1.5, yaw: 0.62 }
+      Object.assign(player, s)
+      Object.assign(view, { yaw: s.yaw, pitch: 0.24, sinceLook: 0 })
+      useGame.setState({ ...clean, phase: 'play', ...scene, brewery: { ...clean.brewery, ...scene.brewery }, progress: { ...clean.progress, ...scene.progress } })
+    },
+    [start, scene],
+  )
+  await page.waitForTimeout(name === 'closing' ? 7500 : 1500 * Number(process.env.SCALE ?? 1))
+  await page.screenshot({ path: `${folder}/${name}.jpg`, type: 'jpeg', quality: 86 })
+}
+await browser.close()

@@ -72,3 +72,17 @@ test('Escape and Tab open and close things in the right order', async ({ page })
   await page.keyboard.press('Escape')
   await expect(page.locator('.jars')).toHaveCount(0)
 })
+
+test('Automatic graphics lowers the detail on a machine that is too slow', async ({ page }) => {
+  const player = new Player(page)
+  await player.open({ settings: { quality: 'auto' } })
+  const context = await page.evaluate(() => {
+    const gl = document.createElement('canvas').getContext('webgl2')!
+    const info = gl.getExtension('WEBGL_debug_renderer_info')
+    return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
+  })
+  test.skip(!context.includes('SwiftShader'), 'needs a slow machine to show it')
+  const width = () => page.locator('canvas').evaluate((c) => (c as HTMLCanvasElement).width)
+  expect(await width()).toBe(1000)
+  await expect.poll(width, { timeout: 60_000 }).toBeLessThan(1000)
+})
