@@ -69,9 +69,16 @@ export function listenToPointer(canvas: HTMLElement): () => void {
     if (e.pointerId === dragging) dragging = null
   }
 
-  // The pointer must come back whenever there is something to click.
+  // The pointer comes back whenever there is something to click, and goes again afterwards.
+  let released = false
   const stop = useGame.subscribe((s) => {
-    if (!canWalk(s) && locked()) document.exitPointerLock()
+    if (!canWalk(s) && locked()) {
+      released = true
+      document.exitPointerLock()
+    } else if (canWalk(s) && released) {
+      released = false
+      void lock()
+    } else if (s.phase === 'title') released = false
   })
   const changed = () => canvas.closest('.game')?.classList.toggle('is-looking', locked())
 

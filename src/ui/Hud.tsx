@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
 import { useTouch } from '../input/touch'
-import { canWalk, openLedger, setSettingsOpen, useGame, useStation } from '../state/game'
+import { canWalk, openLedger, setSettingsOpen, useGame, enterStation } from '../state/game'
 import { nextHint, type HintId } from '../state/guide'
 import { controls, onScreen } from '../world/runtime'
 import { describeHand } from './Benches'
@@ -38,7 +38,7 @@ function Prompt() {
   if (!near) return null
   return (
     <div className="prompt" ref={tag}>
-      <button type="button" className="board main" onMouseDown={(e) => e.preventDefault()} onClick={() => useStation(near)}>
+      <button type="button" className="board main" onMouseDown={(e) => e.preventDefault()} onClick={() => enterStation(near)}>
         <span className="key">E</span>
         {t.stations[near].prompt}
       </button>
@@ -111,7 +111,7 @@ export function Hud() {
           {touch && (
             <>
               <Stick />
-              <button type="button" className="act" disabled={!near} onClick={() => near && useStation(near)}>
+              <button type="button" className="act" disabled={!near} onClick={() => near && enterStation(near)}>
                 {t.hud.use}
               </button>
             </>

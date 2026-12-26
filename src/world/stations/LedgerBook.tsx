@@ -5,8 +5,9 @@ import { t } from '../../i18n'
 import { useGame } from '../../state/game'
 import { useSettings } from '../../state/settings'
 import { shiny } from '../materials'
-import { Kit, seeded } from '../models/kit'
+import { Kit } from '../models/kit'
 import { C } from '../models/palette'
+import { seeded } from '../models/random'
 import { DESK_TOP } from '../models/room'
 
 /** Size of the closed book, in metres: width, thickness, length. */

@@ -1,5 +1,5 @@
 /** Paints one sheet of old paper and hands it to the stylesheet as --paper-image. */
-import { seeded } from '../world/models/kit'
+import { seeded } from '../world/models/random'
 
 export function makePaper(): void {
   const size = 620

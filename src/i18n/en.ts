@@ -36,6 +36,7 @@ export const en = {
     confirmText: 'Your saved game will be written over. This cannot be undone.',
     confirmYes: 'Start again',
     confirmNo: 'Keep my game',
+    failed: 'The workshop could not be loaded. Check your connection, then reload the page. Your saved game is safe.',
     noWebgl: 'This game needs 3D graphics (WebGL 2), and this browser has them turned off or does not support them. Try another browser, or turn on hardware acceleration in the settings.',
   },
 
@@ -256,6 +257,7 @@ export const en = {
       addLog: 'Add log',
       removeLog: 'Remove log',
       bellows: 'Bellows',
+      logs: 'Wood on the fire',
       take: 'Ladle out',
       empty: 'Empty pot',
       contents: (measure: string, name: string, water: string) => `${measure} of ${name.toLowerCase()}, ${water}`,

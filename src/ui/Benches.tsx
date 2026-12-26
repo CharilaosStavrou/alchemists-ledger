@@ -224,8 +224,32 @@ function CauldronBench() {
           { key: 'E', label: text.take, run: potTake, disabled: !charge || s.water === 0 || hand !== null, main: done },
           { key: 'X', label: hand && charge ? t.station.pourAway : text.empty, run: hand && charge ? emptyHands : potEmpty, disabled: s.water === 0 && !charge },
         ]}
-      />
+      >
+        <Logs fuel={s.fuel} />
+      </Bench>
     </>
+  )
+}
+
+/** The wood on the fire. Each log shrinks as it burns, so it is clear when to add one. */
+function Logs({ fuel }: { fuel: number }) {
+  const { maxLogs } = BALANCE.cauldron
+  return (
+    <div role="meter" aria-label={t.station.cauldron.logs} aria-valuemin={0} aria-valuemax={maxLogs} aria-valuenow={Math.round(fuel * 10) / 10}>
+      <svg width="250" height="24" viewBox="0 0 250 24" aria-hidden="true">
+        {Array.from({ length: maxLogs }, (_, i) => {
+          const left = Math.max(0, Math.min(1, fuel - i))
+          return (
+            <g key={i} transform={`translate(${i * 50 + 3} 4)`}>
+              <rect width="44" height="16" rx="8" fill="rgb(255 226 170 / 0.2)" />
+              {left > 0.04 && <rect width={Math.max(12, 44 * left)} height="16" rx="8" fill="#b97a45" />}
+              {left > 0.04 && <ellipse cx={Math.max(12, 44 * left) - 6} cy="8" rx="4.500" ry="6.500" fill="#f2cd8c" />}
+              {left > 0.04 && <path d={`M7 5.500h${Math.max(2, 44 * left - 22)}M9 11h${Math.max(1, 44 * left - 26)}`} stroke="#7c4c28" strokeWidth="1.600" strokeLinecap="round" />}
+            </g>
+          )
+        })}
+      </svg>
+    </div>
   )
 }
 

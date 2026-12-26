@@ -74,7 +74,10 @@ describe('walking', () => {
 
 describe('stations', () => {
   it('offers the station you stand at, and only that one', () => {
-    for (const s of Object.values(STATIONS)) expect(nearestStation(s.zone.x, s.zone.z)).toBe(s.id)
+    for (const s of Object.values(STATIONS)) {
+      expect(nearestStation(s.zone.x, s.zone.z)).toBe(s.id)
+      expect(nearestStation(s.stand.x, s.stand.z)).toBe(s.id)
+    }
   })
 
   it('offers nothing in the middle of the room', () => {

@@ -1,0 +1,187 @@
+import { expect, type Page } from '@playwright/test'
+
+/** Plays the game the way a person does: real keys, and only what the screen shows. */
+export class Player {
+  readonly page: Page
+  private readonly down = new Set<string>()
+
+  constructor(page: Page) {
+    this.page = page
+  }
+
+  async open({ save = null as string | null, settings = {} } = {}) {
+    await this.page.addInitScript(
+      ([saved, chosen]) => {
+        if (sessionStorage.getItem('prepared')) return
+        sessionStorage.setItem('prepared', 'yes')
+        localStorage.setItem('alchemists-ledger/settings', chosen!)
+        if (saved) localStorage.setItem('alchemists-ledger/save', saved)
+      },
+      [save, JSON.stringify({ quality: 'low', sensitivity: 1, textSize: 'normal', reducedMotion: false, ...settings })] as const,
+    )
+    // ?debug only lets the test read where the player stands, to steer by.
+    await this.page.goto('/?debug')
+    await expect(this.page.locator('.loading')).toHaveClass(/is-done/, { timeout: 60_000 })
+  }
+
+  async newGame() {
+    await this.page.getByRole('button', { name: 'New game' }).click()
+    await this.page.getByRole('button', { name: 'Turn the page' }).click()
+    await this.page.getByRole('button', { name: 'Turn the page' }).click()
+    await this.page.getByRole('button', { name: 'Begin' }).click()
+    await expect(this.page.locator('.game')).toHaveAttribute('data-phase', 'play')
+  }
+
+  private where() {
+    return this.page.evaluate(() => {
+      const { player, view, useGame } = (window as unknown as { ledger: { player: { x: number; z: number }; view: { yaw: number }; useGame: { getState(): { near: string | null } } } }).ledger
+      return { x: player.x, z: player.z, yaw: view.yaw, near: useGame.getState().near }
+    })
+  }
+
+  private async press(keys: string[]) {
+    for (const k of this.down) if (!keys.includes(k)) {
+      await this.page.keyboard.up(k)
+      this.down.delete(k)
+    }
+    for (const k of keys) if (!this.down.has(k)) {
+      await this.page.keyboard.down(k)
+      this.down.add(k)
+    }
+  }
+
+  /** Holds the keys that point most nearly at the goal, and corrects on the way. */
+  private async walk(goal: { x: number; z: number }, near: string | null, close: number) {
+    for (let i = 0; i < 700; i++) {
+      const p = await this.where()
+      const dx = goal.x - p.x
+      const dz = goal.z - p.z
+      if (Math.hypot(dx, dz) < close || (near && p.near === near && Math.hypot(dx, dz) < 0.75)) {
+        await this.press([])
+        return
+      }
+      const forward = -dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw)
+      const side = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw)
+      const reach = Math.hypot(forward, side)
+      const keys: string[] = []
+      if (forward / reach > 0.38) keys.push('w')
+      if (forward / reach < -0.38) keys.push('s')
+      if (side / reach > 0.38) keys.push('d')
+      if (side / reach < -0.38) keys.push('a')
+      await this.press(keys)
+      await this.page.waitForTimeout(40)
+    }
+    throw new Error(`never reached ${JSON.stringify(goal)}`)
+  }
+
+  async goTo(station: string) {
+    const goal = await this.page.evaluate((id) => (window as unknown as { ledger: { STATIONS: Record<string, { zone: { x: number; z: number } }> } }).ledger.STATIONS[id]!.zone, station)
+    const from = await this.where()
+    if (Math.hypot(goal.x - from.x, goal.z - from.z) > 3.2) await this.walk({ x: 0, z: 0 }, null, 0.6)
+    await this.walk(goal, station, 0.3)
+    await expect(this.page.locator('.prompt')).toBeVisible()
+    await this.page.keyboard.press('e')
+  }
+
+  key = (k: string) => this.page.keyboard.press(k)
+  stepBack = async () => {
+    await this.key('Escape')
+    await expect(this.page.locator('.bench')).toHaveCount(0)
+  }
+  tool = (name: string | RegExp) => this.page.locator('.tools').getByRole('button', { name })
+  temperature = async () => Number(await this.page.locator('.reading').getAttribute('aria-valuenow'))
+
+  async readLetters() {
+    await this.goTo('desk')
+    await expect(this.page.getByRole('dialog', { name: 'The Ledger' })).toContainText('Marta, innkeeper')
+    await this.key('Tab')
+  }
+
+  async take(jar: 1 | 2 | 3, measures: number) {
+    await this.goTo('shelf')
+    await expect(this.page.locator('.jars')).toBeVisible()
+    await this.key(String(jar))
+    for (let n = 3; n < measures; n++) await this.key('ArrowRight')
+    await this.key('e')
+    await expect(this.page.locator('.bench .says')).toContainText('Your hands are full')
+    await this.stepBack()
+  }
+
+  async grindTo(fineness: number) {
+    await this.goTo('mortar')
+    await this.tool('Tip it in').waitFor()
+    await this.key('e')
+    const grains = this.page.locator('.grains')
+    await expect(grains).toBeVisible()
+    await this.page.keyboard.down('Space')
+    await expect.poll(async () => Number(await grains.getAttribute('data-fineness')), { intervals: [50], timeout: 60_000 }).toBeGreaterThan(fineness)
+    await this.page.keyboard.up('Space')
+    await this.key('e')
+    await this.stepBack()
+  }
+
+  /** Big fire first, then just enough wood to stay between the two marks. */
+  async simmer(water: number, low: number, high: number) {
+    await this.goTo('cauldron')
+    await this.tool('Tip in').waitFor()
+    await this.key('2')
+    for (let i = 0; i < water; i++) await this.key('1')
+    const ready = this.page.locator('.tools .board.main', { hasText: 'Ladle out' })
+    const wood = this.page.getByRole('meter', { name: 'Wood on the fire' })
+    const holding = high > 95 ? 3.2 : 2
+    for (let i = 0; i < 240 && !(await ready.count()); i++) {
+      const temp = await this.temperature()
+      const logs = Number(await wood.getAttribute('aria-valuenow'))
+      const wanted = temp < low - 14 ? 5 : temp < low ? holding + 0.8 : temp > high ? holding - 1 : holding
+      if (logs < wanted - 0.5) await this.key('3')
+      else if (logs > wanted + 0.5) await this.key('4')
+      else await this.page.waitForTimeout(300)
+    }
+    await expect(ready).toHaveCount(1)
+    await this.key('e')
+    await this.stepBack()
+  }
+
+  /** Strong flame to warm up, low flame to drip, stop at the red thread. */
+  async distil() {
+    await this.goTo('alembic')
+    await this.tool('Pour in').waitFor()
+    await this.key('2')
+    await this.key('1')
+    for (let i = 0; i < 10; i++) await this.key('ArrowUp')
+    let flame = 10
+    const ready = this.page.locator('.tools .board.main', { hasText: 'Collect flask' })
+    for (let i = 0; i < 400 && !(await ready.count()); i++) {
+      const temp = await this.temperature()
+      const wanted = temp < 84 ? 10 : temp > 99 ? 3 : temp > 97 ? 5 : 6
+      for (; flame > wanted; flame--) await this.key('ArrowDown')
+      for (; flame < wanted; flame++) await this.key('ArrowUp')
+      await this.page.waitForTimeout(400)
+    }
+    await expect(ready).toHaveCount(1)
+    await this.key('e')
+    await this.stepBack()
+  }
+
+  /** Returns the quality written on the label. */
+  async bottle(): Promise<number> {
+    await this.goTo('bottling')
+    await this.tool('Hold to pour').waitFor()
+    await this.page.keyboard.down('e')
+    const score = this.page.locator('[data-quality]')
+    await score.waitFor({ timeout: 60_000 })
+    await this.page.keyboard.up('e')
+    const quality = Number(await score.getAttribute('data-quality'))
+    await this.page.getByRole('button', { name: 'Keep the bottle' }).click()
+    return quality
+  }
+
+  async deliver(signature: string) {
+    await this.goTo('delivery')
+    await this.tool(/Send it to/).waitFor()
+    await this.key('e')
+    const letter = this.page.getByRole('dialog', { name: signature })
+    await expect(letter).toContainText('Request fulfilled')
+    await letter.getByRole('button').click()
+  }
+}

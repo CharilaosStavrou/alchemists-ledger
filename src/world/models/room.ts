@@ -1,8 +1,9 @@
 /** The fixed parts of the workshop: shell, hearth and furniture, merged into one mesh. */
 import * as THREE from 'three'
 import { OBSTACLES, ROOM } from '../layout'
-import { bakeShade, Kit, seeded, type Occluder } from './kit'
+import { bakeShade, Kit, type Occluder } from './kit'
 import { C } from './palette'
+import { seeded } from './random'
 
 const { minX, maxX, minZ, maxZ, height: H } = ROOM
 const pick = <T>(list: readonly T[], r: number): T => list[Math.floor(r * list.length) % list.length]!

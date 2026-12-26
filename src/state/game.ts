@@ -113,7 +113,7 @@ export function returnToTitle(): void {
 
 /* Moving between stations, the Ledger and the settings */
 
-export function useStation(id: StationId): void {
+export function enterStation(id: StationId): void {
   if (!canWalk(get())) return
   pulse('reach')
   if (id === 'desk') return openLedger('requests')

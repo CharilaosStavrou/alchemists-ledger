@@ -3,6 +3,7 @@
  * flat-shaded mesh with vertex colours, so a whole room costs one draw call.
  */
 import * as THREE from 'three'
+import { seeded } from './random'
 
 type V3 = readonly [number, number, number]
 
@@ -15,17 +16,6 @@ export interface PartOptions {
   scale?: V3
   /** Extra darkness toward the bottom of the part, 0 to 1. */
   sootBelow?: number
-}
-
-/** Seeded random numbers, so the workshop looks the same every time. */
-export function seeded(seed: number): () => number {
-  let a = seed
-  return () => {
-    a = (a + 0x6d2b79f5) | 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
 }
 
 const colour = new THREE.Color()

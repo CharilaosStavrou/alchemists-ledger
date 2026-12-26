@@ -5,8 +5,9 @@ import { brewRgb } from '../../data/look'
 import type { Brew } from '../../sim/types'
 import { useGame } from '../../state/game'
 import { glass, matte, shiny } from '../materials'
-import { Kit, seeded } from '../models/kit'
+import { Kit } from '../models/kit'
 import { C } from '../models/palette'
+import { seeded } from '../models/random'
 import { pouring, since } from '../runtime'
 
 const AT = [4.86, 0.93, -0.52] as const

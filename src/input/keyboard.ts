@@ -1,4 +1,4 @@
-import { canWalk, closeLedger, leaveStation, openLedger, setSettingsOpen, useGame, useStation } from '../state/game'
+import { canWalk, closeLedger, leaveStation, openLedger, setSettingsOpen, useGame, enterStation } from '../state/game'
 import { controls, view } from '../world/runtime'
 import { actionFor, type StationAction } from './actions'
 
@@ -76,7 +76,7 @@ function onKeyDown(e: KeyboardEvent): void {
   if (e.code === 'KeyE' || e.code === 'Enter') {
     if (!e.repeat && s.near && canWalk(s)) {
       letGo()
-      useStation(s.near)
+      enterStation(s.near)
     }
     return
   }

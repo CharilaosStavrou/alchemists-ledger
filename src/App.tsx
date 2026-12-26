@@ -4,11 +4,9 @@ import '@fontsource/alegreya/latin-400.css'
 import '@fontsource/alegreya/latin-400-italic.css'
 import '@fontsource/alegreya/latin-700.css'
 import './ui/style.css'
-import { Canvas, useFrame } from '@react-three/fiber'
-import { useEffect, useRef, useState } from 'react'
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { t } from './i18n'
 import { listenToKeys } from './input/keyboard'
-import { listenToPointer } from './input/pointer'
 import { useTouch } from './input/touch'
 import { saveNow, useGame } from './state/game'
 import { useSettings } from './state/settings'
@@ -19,7 +17,6 @@ import { makePaper } from './ui/paper'
 import { SettingsSheet } from './ui/Settings'
 import { ReplySheet, ResultSheet } from './ui/Sheets'
 import { Closing, Intro, TitleScreen } from './ui/Title'
-import { World } from './world/World'
 
 const AUTOSAVE_SECONDS = 5
 
@@ -31,19 +28,24 @@ function hasWebgl(): boolean {
   }
 }
 
-/** Reports once the first frames are really on screen. */
-function FirstFrames({ done }: { done: () => void }) {
-  const seen = useRef(0)
-  useFrame(() => {
-    if (++seen.current === 3) done()
-  })
-  return null
+/** If the 3D part cannot be fetched or breaks, say so instead of showing an empty page. */
+class Safely extends Component<{ children: ReactNode; failed: () => void }, { broken: boolean }> {
+  override state = { broken: false }
+  static getDerivedStateFromError = () => ({ broken: true })
+  override componentDidCatch() {
+    this.props.failed()
+  }
+  override render() {
+    return this.state.broken ? null : this.props.children
+  }
 }
+
+const Stage = lazy(() => import('./world/Stage'))
 
 export function App() {
   const [webgl] = useState(hasWebgl)
   const [ready, setReady] = useState(false)
-  const game = useRef<HTMLDivElement>(null)
+  const [failed, setFailed] = useState(false)
   const phase = useGame((s) => s.phase)
   const settings = useSettings()
   const { touch } = useTouch()
@@ -73,17 +75,13 @@ export function App() {
   }, [settings.textSize, settings.reducedMotion])
 
   return (
-    <div className={`game${touch ? ' is-touch' : ''}`} ref={game} data-phase={phase}>
+    <div className={`game${touch ? ' is-touch' : ''}`} data-phase={phase}>
       {webgl && (
-        <Canvas
-          shadows="percentage"
-          camera={{ fov: 40, near: 0.05, far: 40 }}
-          gl={{ antialias: true, powerPreference: 'high-performance' }}
-          onCreated={({ gl }) => void listenToPointer(gl.domElement)}
-        >
-          <World />
-          <FirstFrames done={() => setReady(true)} />
-        </Canvas>
+        <Safely failed={() => setFailed(true)}>
+          <Suspense fallback={null}>
+            <Stage ready={() => setReady(true)} />
+          </Suspense>
+        </Safely>
       )}
       <div className="dusk" />
       <StationBench />
@@ -95,9 +93,9 @@ export function App() {
       <ResultSheet />
       <ReplySheet />
       <SettingsSheet />
-      <div className={`loading${ready ? ' is-done' : ''}`} aria-hidden={ready}>
+      <div className={`loading${ready && !failed ? ' is-done' : ''}`} aria-hidden={ready && !failed}>
         <p className="name">{t.title}</p>
-        {webgl ? <p className="what">{t.menu.loading}</p> : <p className="message">{t.menu.noWebgl}</p>}
+        {webgl && !failed ? <p className="what">{t.menu.loading}</p> : <p className="message">{webgl ? t.menu.failed : t.menu.noWebgl}</p>}
       </div>
     </div>
   )

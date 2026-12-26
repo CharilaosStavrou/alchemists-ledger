@@ -2,8 +2,9 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import { INGREDIENT_LOOK } from '../../data/look'
 import { glass, matte } from '../materials'
-import { Kit, seeded } from '../models/kit'
+import { Kit } from '../models/kit'
 import { C } from '../models/palette'
+import { seeded } from '../models/random'
 import { SHELF_Y } from '../models/room'
 
 /** Where each ingredient stands on the shelf, from left to right as the player sees it. */
