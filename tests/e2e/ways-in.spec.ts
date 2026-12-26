@@ -86,3 +86,14 @@ test('Automatic graphics lowers the detail on a machine that is too slow', async
   expect(await width()).toBe(1000)
   await expect.poll(width, { timeout: 60_000 }).toBeLessThan(1000)
 })
+
+test('low graphics keep drawing fewer pixels after moving through the menus', async ({ page }) => {
+  const player = new Player(page)
+  await player.open({ save: saved })
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.keyboard.press('Escape')
+  await page.getByRole('radio', { name: 'Large', exact: true }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await page.waitForTimeout(500)
+  expect(await page.locator('canvas').evaluate((c) => (c as HTMLCanvasElement).width)).toBe(850)
+})

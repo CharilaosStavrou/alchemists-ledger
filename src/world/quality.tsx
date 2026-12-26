@@ -1,6 +1,4 @@
 import { PerformanceMonitor } from '@react-three/drei'
-import { useThree } from '@react-three/fiber'
-import { useEffect } from 'react'
 import { create } from 'zustand'
 import { useSettings } from '../state/settings'
 
@@ -27,16 +25,16 @@ export function useLevel(): Level {
   return chosen === 'auto' ? auto : chosen
 }
 
-/** Applies the pixel density, and lowers the detail when "Automatic" runs too slowly. */
+/** How many real pixels to draw for each pixel of the page. */
+export function pixelDensity(level: Level): number {
+  const { pixels } = DETAIL[level]
+  return pixels < 1 ? pixels : Math.min(window.devicePixelRatio || 1, pixels)
+}
+
+/** Lowers the detail when "Automatic" runs too slowly. */
 export function QualityControl() {
   const level = useLevel()
   const auto = useSettings((s) => s.quality === 'auto')
-  const setDpr = useThree((s) => s.setDpr)
-
-  useEffect(() => {
-    const { pixels } = DETAIL[level]
-    setDpr(pixels < 1 ? pixels : Math.min(window.devicePixelRatio || 1, pixels))
-  }, [level, setDpr])
 
   // A new level starts a new monitor, so the pause while shaders compile is not judged twice.
   return auto && level !== 'low' ? <PerformanceMonitor key={level} ms={400} iterations={8} threshold={0.75} bounds={() => [ENOUGH_FPS, Infinity]} onDecline={stepDown} /> : null
