@@ -5,7 +5,7 @@ import { t } from '../i18n'
 import { gradeOf } from '../sim/scoring'
 import { closeLedger, turnTo, useGame, type LedgerPage } from '../state/game'
 import { nextOpenRequest } from '../state/progress'
-import { RecipeDrawing, TurnIcon } from './icons'
+import { Key, RecipeDrawing, TurnIcon } from './icons'
 
 const PAGES: readonly LedgerPage[] = ['recipes', 'requests', 'notes']
 
@@ -117,7 +117,12 @@ function OpenLedger({ page }: { page: LedgerPage }) {
   const [turn, setTurn] = useState<{ id: number; back: boolean } | null>(null)
   const book = useRef<HTMLDivElement>(null)
 
-  useEffect(() => book.current?.focus(), [])
+  useEffect(() => book.current?.focus({ preventScroll: true }), [])
+
+  // The braces matter: scrollTo may return a promise, which React must not see.
+  useEffect(() => {
+    book.current?.parentElement?.scrollTo(0, 0)
+  }, [page, recipe])
 
   const flip = (back: boolean) => setTurn((old) => ({ id: (old?.id ?? 0) + 1, back }))
   const go = (next: LedgerPage) => {
@@ -136,30 +141,34 @@ function OpenLedger({ page }: { page: LedgerPage }) {
   const [left, right] = page === 'recipes' ? Recipes({ potion }) : page === 'requests' ? Requests() : Notes()
   return (
     <div className="veil tome-veil" onPointerDown={(e) => e.target === e.currentTarget && closeLedger()}>
-      <div className="tome" role="dialog" aria-modal="true" aria-label={t.ledger.label} ref={book} tabIndex={-1} style={{ outline: 'none' }}>
-        <div className="ribbons" role="tablist">
-          {PAGES.map((p) => (
-            <button key={p} type="button" role="tab" aria-selected={p === page} className="ribbon" onClick={() => go(p)}>
-              {t.ledger[p]}
-            </button>
-          ))}
+      <div className="tome" role="dialog" aria-modal="true" aria-label={t.ledger.label} ref={book} tabIndex={-1}>
+        <div className="tome-bar">
+          <div className="ribbons" role="tablist">
+            {PAGES.map((p) => (
+              <button key={p} type="button" role="tab" aria-selected={p === page} className="ribbon" onClick={() => go(p)}>
+                {t.ledger[p]}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="board tome-close" onClick={closeLedger}>
+            <Key name="Tab" />
+            {t.ledger.close}
+          </button>
         </div>
-        <button type="button" className="board tome-close" onClick={closeLedger}>
-          <span className="key">Tab</span>
-          {t.ledger.close}
-        </button>
-        <section className="page left">{left}</section>
-        <section className="page right">{right}</section>
-        {turn && <div key={turn.id} className={`leaf${turn.back ? ' back' : ''}`} onAnimationEnd={() => setTurn(null)} />}
+        <div className="spread">
+          <section className="page left">{left}</section>
+          <section className="page right">{right}</section>
+          {turn && <div key={turn.id} className={`leaf${turn.back ? ' back' : ''}`} onAnimationEnd={() => setTurn(null)} />}
+        </div>
         {page === 'recipes' && (
-          <>
-            <button type="button" className="turner previous" aria-label={t.ledger.previous} disabled={recipe === 0} onClick={() => leafThrough(-1)}>
+          <div className="turners">
+            <button type="button" className="turner" aria-label={t.ledger.previous} disabled={recipe === 0} onClick={() => leafThrough(-1)}>
               <TurnIcon back />
             </button>
-            <button type="button" className="turner next" aria-label={t.ledger.next} disabled={recipe === POTION_IDS.length - 1} onClick={() => leafThrough(1)}>
+            <button type="button" className="turner" aria-label={t.ledger.next} disabled={recipe === POTION_IDS.length - 1} onClick={() => leafThrough(1)}>
               <TurnIcon />
             </button>
-          </>
+          </div>
         )}
       </div>
     </div>

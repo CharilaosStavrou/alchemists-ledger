@@ -19,6 +19,23 @@ export const GearIcon = () => (
   </svg>
 )
 
+/** The name of a key. The typeface has no arrows, so those are drawn. */
+const ARROWS: Record<string, number> = { '←': 180, '→': 0, '↑': -90, '↓': 90 }
+export function Key({ name }: { name: string }) {
+  const turn = ARROWS[name]
+  return (
+    <span className="key">
+      {turn === undefined ? (
+        name
+      ) : (
+        <svg viewBox="0 0 20 20" aria-hidden="true" {...line} strokeWidth="2.400" style={{ rotate: `${turn}deg` }}>
+          <path d="M3 10h13M11 5l5 5-5 5" />
+        </svg>
+      )}
+    </span>
+  )
+}
+
 export const TurnIcon = ({ back = false }) => (
   <svg viewBox="0 0 38 22" aria-hidden="true" {...line} strokeWidth="2.4" style={back ? { scale: '-1 1' } : undefined}>
     <path d="M3 12c7-5 17-6 30-2M25 3c2 3 5 5 9 7-4 1.500-7 4-9 8" />

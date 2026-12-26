@@ -4,12 +4,14 @@
 
 The recipes in this game are game recipes. They are not real medical advice.
 
-## Typefaces
+## Typeface
 
 | Typeface | Author | Licence | Source |
 |---|---|---|---|
-| Almendra | Ana Sanfelippo | SIL Open Font License 1.1 | npm package `@fontsource/almendra` |
-| Alegreya | Juan Pablo del Peral and The Alegreya Project Authors | SIL Open Font License 1.1 | npm package `@fontsource/alegreya` |
+| Uncial Antiqua | Brian J. Bonislawsky, Astigmatic (AOETI) | SIL Open Font License 1.1 | npm package `@fontsource/uncial-antiqua` |
+| Ledger Numerals | Adapted from Uncial Antiqua for this game | SIL Open Font License 1.1 | `src/fonts/ledger-numerals.woff2`, made by `scripts/numerals.py` |
+
+Uncial Antiqua has old-style digits that are hard to read at text size: "10" looks like "io". Ledger Numerals holds the same ten digits, stretched to one height. The licence asks for a new name when a font is changed. Its full text is in [`src/fonts/OFL.txt`](src/fonts/OFL.txt).
 
 ## Models, textures and drawings
 

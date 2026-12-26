@@ -1,8 +1,4 @@
-import '@fontsource/almendra/latin-400.css'
-import '@fontsource/almendra/latin-700.css'
-import '@fontsource/alegreya/latin-400.css'
-import '@fontsource/alegreya/latin-400-italic.css'
-import '@fontsource/alegreya/latin-700.css'
+import '@fontsource/uncial-antiqua/latin-400.css'
 import './ui/style.css'
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { t } from './i18n'
@@ -16,7 +12,7 @@ import { Ledger } from './ui/Ledger'
 import { makePaper } from './ui/paper'
 import { SettingsSheet } from './ui/Settings'
 import { ReplySheet, ResultSheet } from './ui/Sheets'
-import { Closing, Intro, TitleScreen } from './ui/Title'
+import { TitleScreen, Words } from './ui/Title'
 
 const AUTOSAVE_SECONDS = 5
 
@@ -52,6 +48,8 @@ export function App() {
 
   useEffect(() => {
     makePaper()
+    // Fetched before the first number is shown, so no digit changes shape on screen.
+    void document.fonts.load("20px 'Ledger Numerals'", '0')
     document.title = t.title
     document.documentElement.lang = t.language
     const stopKeys = listenToKeys()
@@ -87,8 +85,7 @@ export function App() {
       <StationBench />
       <Hud />
       <TitleScreen />
-      <Intro />
-      <Closing />
+      <Words />
       <Ledger />
       <ResultSheet />
       <ReplySheet />

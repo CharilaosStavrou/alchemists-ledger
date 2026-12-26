@@ -8,7 +8,7 @@ import { figure } from './character/Alchemist'
 import { EYE_HEIGHT, STATIONS } from './layout'
 import { DESK_TOP } from './models/room'
 import { clampCamera, movePlayer, nearestStation } from './navigation'
-import { controls, player, pouring, view } from './runtime'
+import { controls, onScreen, player, pouring, view } from './runtime'
 import { BOOK } from './stations/LedgerBook'
 
 const WALK_SPEED = 2.7
@@ -93,6 +93,7 @@ export function Director() {
       to: TITLE.to.clone(),
       focus: new THREE.Vector3(player.x, EYE_HEIGHT, player.z),
       reach: REACH,
+      lift: 0,
     }),
     [],
   )
@@ -175,11 +176,20 @@ export function Director() {
     lens.lookAt(rig.to)
 
     // On a tall screen, widen the lens so the sides are not cut off.
-    const level = Math.tan((fov * Math.PI) / 360) * (aspect < 1.25 ? Math.min(1.75, 1.25 / aspect) : 1)
+    const widest = s.station === 'shelf' ? 2.5 : 1.75
+    // The close-ups were framed with a fifth of the screen under the tool panel. A taller panel lifts and shrinks the view.
+    const covered = s.station ? Math.max(0, onScreen.panel / size.height - 0.2) : 0
+    const level = (Math.tan((fov * Math.PI) / 360) * (aspect < 1.25 ? Math.min(widest, 1.25 / aspect) : 1)) / (1 - covered * 0.55)
     const target = (Math.atan(level) * 360) / Math.PI
     const next = rig.length === 0 || lens.fov === 0 ? target : THREE.MathUtils.damp(lens.fov, target, 6, dt)
-    if (Math.abs(next - lens.fov) > 0.01) {
+    // On a low screen the hint takes a real share of the top, so lift less.
+    const up = Math.max(0, covered - Math.max(0, 84 / size.height - 0.12)) / 2
+    const lift = calm ? up : THREE.MathUtils.damp(rig.lift, up, 6, dt)
+    if (Math.abs(next - lens.fov) > 0.01 || Math.abs(lift - rig.lift) > 1e-5) {
       lens.fov = next
+      rig.lift = lift
+      if (lift > 0.0005) lens.setViewOffset(size.width, size.height, 0, lift * size.height, size.width, size.height)
+      else lens.clearViewOffset()
       lens.updateProjectionMatrix()
     }
 

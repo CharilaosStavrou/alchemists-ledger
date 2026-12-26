@@ -5,7 +5,7 @@ import { canWalk, openLedger, setSettingsOpen, useGame, enterStation } from '../
 import { nextHint, type HintId } from '../state/guide'
 import { controls, onScreen } from '../world/runtime'
 import { describeHand } from './Benches'
-import { BookIcon, GearIcon } from './icons'
+import { BookIcon, GearIcon, Key } from './icons'
 
 const ALARMS: readonly HintId[] = ['potTooHot', 'potSpoiled', 'stillTooFast', 'stillSpoiled']
 
@@ -40,7 +40,7 @@ function Prompt() {
   return (
     <div className="prompt" ref={tag}>
       <button type="button" className="board main" onMouseDown={(e) => e.preventDefault()} onClick={() => enterStation(near)}>
-        <span className="key">E</span>
+        <Key name="E" />
         {t.stations[near].prompt}
       </button>
     </div>

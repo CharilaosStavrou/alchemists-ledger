@@ -1,5 +1,6 @@
 // Takes the pictures for the README from a running preview (npm run preview -- --port 4173).
-// Usage: node scripts/screenshots.mjs <folder> [name ...]
+// Usage: [SIZE=390x844] [SCALE=2] node scripts/screenshots.mjs <folder> [name ...]
+// A SIZE narrower than a laptop is shown as a phone.
 import { existsSync, mkdirSync } from 'node:fs'
 import { chromium } from '@playwright/test'
 
@@ -15,6 +16,7 @@ const ledger = { station: null, ledger: 'recipes' }
 
 const scenes = {
   title: { phase: 'title' },
+  intro: { phase: 'intro' },
   workshop: { brewery: { ...pot({ temp: 90, fire: 0.9 }), ...still() } },
   shelf: { station: 'shelf' },
   mortar: { station: 'mortar', brewery: { mortar: { ingredient: 'willowBark', measures: 3, fineness: 0.3 } } },
@@ -35,7 +37,9 @@ const scenes = {
 
 const own = '/opt/pw-browsers/chromium'
 const browser = await chromium.launch({ ...(existsSync(own) ? { executablePath: own } : {}), args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] })
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: Number(process.env.SCALE ?? 1) })
+const [width, height] = (process.env.SIZE ?? '1280x720').split('x').map(Number)
+const phone = width < 1000
+const page = await browser.newPage({ viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: Number(process.env.SCALE ?? 1) })
 page.on('pageerror', (e) => console.log('page error:', e.message))
 await page.addInitScript(() => localStorage.setItem('alchemists-ledger/settings', JSON.stringify({ quality: 'high', sensitivity: 1, textSize: 'normal', reducedMotion: true })))
 await page.goto('http://localhost:4173/?debug')

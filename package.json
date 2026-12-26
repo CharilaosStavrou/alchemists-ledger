@@ -3,7 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -14,8 +16,7 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@fontsource/alegreya": "^6.0.0",
-    "@fontsource/almendra": "^6.0.0",
+    "@fontsource/uncial-antiqua": "^6.0.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "react": "^19.3.1",

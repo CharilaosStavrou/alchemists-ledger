@@ -1,5 +1,5 @@
 /** The tools that appear at the bottom of the screen while a station is in use. */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { BALANCE, INGREDIENT_IDS, type IngredientId, type PotionId } from '../data/balance'
 import { BREW_COLOUR, brewRgb, cssRgb } from '../data/look'
 import { t } from '../i18n'
@@ -30,8 +30,8 @@ import {
 } from '../state/game'
 import { nextOpenRequest } from '../state/progress'
 import type { StationId } from '../world/layout'
-import { controls } from '../world/runtime'
-import { GrainIcon } from './icons'
+import { controls, onScreen } from '../world/runtime'
+import { GrainIcon, Key } from './icons'
 import { Thermometer } from './Thermometer'
 
 const potionOf = (i: IngredientId): PotionId => BALANCE.ingredients[i].potion
@@ -69,7 +69,7 @@ function ToolButton({ tool }: { tool: Tool }) {
       onPointerCancel={release}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <span className="key">{tool.key}</span>
+      <Key name={tool.key} />
       {tool.label}
     </button>
   )
@@ -77,14 +77,26 @@ function ToolButton({ tool }: { tool: Tool }) {
 
 function Bench({ says, tools, children }: { says?: string | null; tools: Tool[]; children?: ReactNode }) {
   useStationActions(tools)
+  const panel = useRef<HTMLDivElement>(null)
+  // The camera makes room for the panel, whatever its height on this screen.
+  useLayoutEffect(() => {
+    const watcher = new ResizeObserver(([entry]) => void (onScreen.panel = entry?.borderBoxSize[0]?.blockSize ?? 0))
+    watcher.observe(panel.current!)
+    return () => {
+      watcher.disconnect()
+      onScreen.panel = 0
+    }
+  }, [])
   return (
-    <div className="bench">
-      {says && <p className="says">{says}</p>}
-      {children}
+    <div className="bench" ref={panel}>
+      <div className="facts">
+        {says && <p className="says">{says}</p>}
+        {children}
+      </div>
       <div className="tools">
         {tools.map((tool) => !tool.silent && <ToolButton key={tool.key} tool={tool} />)}
         <button type="button" className="board plain" onMouseDown={(e) => e.preventDefault()} onClick={leaveStation}>
-          <span className="key">Esc</span>
+          <Key name="Esc" />
           {t.station.back}
         </button>
       </div>
@@ -96,7 +108,7 @@ function Bench({ says, tools, children }: { says?: string | null; tools: Tool[];
 function Slip({ potion, now }: { potion: PotionId; now?: string }) {
   const p = t.potions[potion]
   return (
-    <aside className="slip" aria-label={t.station.recipe}>
+    <aside className={`slip${now ? '' : ' no-colour'}`} aria-label={t.station.recipe}>
       <h2>{p.name}</h2>
       <ul>
         {p.short.map((line) => (
@@ -145,7 +157,7 @@ function ShelfBench() {
           <button key={id} type="button" role="radio" aria-checked={picked === id} className={`jar${picked === id ? ' is-picked' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => setPicked(id)}>
             <strong>
               {t.ingredients[id].name}
-              <span className="key">{i + 1}</span>
+              <Key name={String(i + 1)} />
             </strong>
             <span>{t.ingredients[id].about}</span>
           </button>
@@ -235,7 +247,7 @@ function CauldronBench() {
 function Logs({ fuel }: { fuel: number }) {
   const { maxLogs } = BALANCE.cauldron
   return (
-    <div role="meter" aria-label={t.station.cauldron.logs} aria-valuemin={0} aria-valuemax={maxLogs} aria-valuenow={Math.round(fuel * 10) / 10}>
+    <div className="gauge" role="meter" aria-label={t.station.cauldron.logs} aria-valuemin={0} aria-valuemax={maxLogs} aria-valuenow={Math.round(fuel * 10) / 10}>
       <svg width="250" height="24" viewBox="0 0 250 24" aria-hidden="true">
         {Array.from({ length: maxLogs }, (_, i) => {
           const left = Math.max(0, Math.min(1, fuel - i))
@@ -292,7 +304,7 @@ function Flame({ level }: { level: number }) {
   const { flameSteps } = BALANCE.alembic
   const lit = Math.round(level * flameSteps)
   return (
-    <div role="meter" aria-label={t.station.alembic.raise} aria-valuemin={0} aria-valuemax={flameSteps} aria-valuenow={lit}>
+    <div className="gauge" role="meter" aria-label={t.station.alembic.raise} aria-valuemin={0} aria-valuemax={flameSteps} aria-valuenow={lit}>
       <svg width="250" height="26" viewBox="0 0 250 26" aria-hidden="true">
         {Array.from({ length: flameSteps }, (_, i) => (
           <path key={i} transform={`translate(${i * 25 + 12} 24) scale(${0.72 + i * 0.05})`} d="M0-24C6-16 8-12 8-7a8 8 0 0 1-16 0c0-4 4-7 8-17z" fill={i < lit ? (i < 6 ? '#ffb23e' : '#f0632a') : 'rgb(255 226 170 / 0.2)'} />

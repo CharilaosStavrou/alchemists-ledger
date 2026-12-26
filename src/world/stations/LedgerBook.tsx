@@ -66,10 +66,10 @@ function paintCover(): { colour: THREE.CanvasTexture; metal: THREE.CanvasTexture
     c.textAlign = 'center'
     c.textBaseline = 'alphabetic'
     const line = (text: string, y: number, size: number) => {
-      c.font = `700 ${size}px Almendra, serif`
+      c.font = `${size}px 'Uncial Antiqua', serif`
       const room = w - 320
       const wide = c.measureText(text).width
-      if (wide > room) c.font = `700 ${(size * room) / wide}px Almendra, serif`
+      if (wide > room) c.font = `${(size * room) / wide}px 'Uncial Antiqua', serif`
       if (edge) {
         c.fillStyle = edge
         c.fillText(text, w / 2 + 2, y + 4)
@@ -227,7 +227,7 @@ export function LedgerBook() {
 
   useEffect(() => {
     // The gold letters need their typeface before they can be painted.
-    void document.fonts.load('700 100px Almendra').finally(() => setCover(paintCover()))
+    void document.fonts.load("100px 'Uncial Antiqua'").finally(() => setCover(paintCover()))
   }, [])
 
   useFrame((_, dt) => {

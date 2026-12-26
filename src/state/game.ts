@@ -69,6 +69,15 @@ export const isPaused = (s: GameState): boolean =>
 /** True when walking and looking around are allowed. */
 export const canWalk = (s: GameState): boolean => !isPaused(s) && s.station === null
 
+/**
+ * Which words fill the whole screen, if any. The intro and the closing are drawn
+ * by one component from this one answer, so they can never appear together.
+ */
+export function wordsShowing(s: GameState): 'intro' | 'closing' | null {
+  if (s.phase === 'intro') return 'intro'
+  return s.phase === 'play' && s.closing === 'showing' ? 'closing' : null
+}
+
 /* Saving */
 
 const snapshot = (s: GameState): SaveData => ({
@@ -108,7 +117,7 @@ export function continueGame(): void {
 
 export function returnToTitle(): void {
   saveNow()
-  set({ phase: 'title', station: null, near: null, ledger: null, settingsOpen: false, result: null, reply: null })
+  set({ phase: 'title', station: null, near: null, ledger: null, settingsOpen: false, result: null, reply: null, closing: 'no' })
 }
 
 /* Moving between stations, the Ledger and the settings */

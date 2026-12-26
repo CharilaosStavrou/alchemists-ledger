@@ -1,7 +1,8 @@
 /**
  * Every word the player can read. To add Greek, copy this file to `el.ts`,
  * translate the values, and register it in `index.ts`. TypeScript will point
- * out anything that is missing.
+ * out anything that is missing. Uncial Antiqua has no Greek letters, so Greek will
+ * also need a second typeface.
  */
 
 import type { Grade, IngredientId, PotionId } from '../data/balance'
@@ -383,7 +384,7 @@ export const en = {
     creditLines: [
       'Designed by Harris Stavrou.',
       'These are game recipes. They are not real medical advice.',
-      'Typefaces: Almendra by Ana Sanfelippo, Alegreya by Juan Pablo del Peral, both under the SIL Open Font License.',
+      'Typeface: Uncial Antiqua by Astigmatic (Brian J. Bonislawsky), under the SIL Open Font License. The numerals are adapted from it.',
       'Every model, texture and drawing was made in code for this game.',
     ],
     toTitle: 'Save and return to the title',

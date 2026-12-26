@@ -54,6 +54,8 @@ export const pouring = { share: 0, active: false }
 /** Where things in the room appear on the page, in CSS pixels. Updated every frame. */
 export const onScreen = {
   mortar: { x: 0, y: 0 },
+  /** Height of the tool panel at the bottom, 0 when there is none. */
+  panel: 0,
   /** The floating prompt, moved directly so React does not have to. */
   prompt: null as HTMLElement | null,
 }

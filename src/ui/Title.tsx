@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { t } from '../i18n'
-import { continueGame, finishClosing, finishIntro, setSettingsOpen, startNewGame, useGame } from '../state/game'
+import { continueGame, finishClosing, finishIntro, setSettingsOpen, startNewGame, useGame, wordsShowing } from '../state/game'
 import { Sheet } from './Sheets'
 
 export function TitleScreen() {
@@ -50,36 +50,39 @@ export function TitleScreen() {
   )
 }
 
-export function Intro() {
-  const phase = useGame((s) => s.phase)
-  return phase === 'intro' ? <IntroWords /> : null
+/** The words that fill the screen: the intro, or the closing. Never both. */
+export function Words() {
+  const showing = useGame(wordsShowing)
+  if (showing === 'intro') return <Intro />
+  return showing === 'closing' ? <Closing /> : null
 }
 
-function IntroWords() {
+/** Written on a loose sheet that is laid over the open book. */
+function Intro() {
   const [at, setAt] = useState(0)
   const { lines, next, begin, skip } = t.intro
   const last = at === lines.length - 1
   return (
-    <div className="words" style={{ animation: 'ink 1s ease 1.1s both' }}>
-      <p key={at}>{lines[at]}</p>
-      <div className="turns on-paper">
-        <button type="button" className="board main" autoFocus onClick={() => (last ? finishIntro() : setAt(at + 1))}>
-          {last ? begin : next}
-        </button>
-        {!last && (
-          <button type="button" className="board plain" onClick={finishIntro}>
-            {skip}
+    <div className="words intro">
+      <div className="leaflet on-paper">
+        <p key={at}>{lines[at]}</p>
+        <div className="turns">
+          <button type="button" className="board main" autoFocus onClick={() => (last ? finishIntro() : setAt(at + 1))}>
+            {last ? begin : next}
           </button>
-        )}
+          {!last && (
+            <button type="button" className="board plain" onClick={finishIntro}>
+              {skip}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   )
 }
 
 /** A quiet moment after the third delivery. */
-export function Closing() {
-  const closing = useGame((s) => s.closing)
-  if (closing !== 'showing') return null
+function Closing() {
   return (
     <div className="words closing">
       {t.closing.lines.map((line, i) => (
