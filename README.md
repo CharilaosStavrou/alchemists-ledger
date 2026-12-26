@@ -2,7 +2,11 @@
 
 A peaceful 3D medieval game that runs in the browser. You look after a small workshop, and the villagers bring you their troubles. You brew potions for them, and the quality depends on heat, time, grinding and proportions. There is no combat, no enemies and no game over.
 
-![The workshop](docs/workshop.png)
+![The workshop](docs/screenshots/workshop.jpg)
+
+| The title | The cauldron | The Ledger |
+|---|---|---|
+| ![Title](docs/screenshots/title.jpg) | ![Cauldron](docs/screenshots/cauldron.jpg) | ![Ledger](docs/screenshots/recipes.jpg) |
 
 This is Phase 1: one workshop, three ingredients, three potions, playable from start to end.
 

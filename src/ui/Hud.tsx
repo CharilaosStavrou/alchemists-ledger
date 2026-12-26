@@ -12,7 +12,8 @@ const ALARMS: readonly HintId[] = ['potTooHot', 'potSpoiled', 'stillTooFast', 's
 /** The current hint as one string, so the interface only redraws when it changes. */
 const hintKey = (s: ReturnType<typeof useGame.getState>): string => {
   const h = nextHint(s)
-  return h ? `${h.id} ${h.potion}` : ''
+  // "Go there" is no help to someone who is already there.
+  return h && !(h.id.startsWith('go') && h.station === s.station) ? `${h.id} ${h.potion}` : ''
 }
 
 function HintNote() {

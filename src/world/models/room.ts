@@ -325,8 +325,11 @@ function alembicBench(k: Kit): void {
   for (const [i, a] of [-0.6, -0.25, 0.15].entries()) jar(k, [x + a, 0.32, z], 0.13 - i * 0.012, 0.36 - i * 0.05, [C.clay, C.clayDark, C.cream][i]!)
   // A copper pan and a coil on the wall.
   k.cylinder(0.2, 0.18, 0.05, [x + 0.68, 1.75, -4.14], C.copper, { rot: [Math.PI / 2, 0, 0], sides: 14 })
+  k.cylinder(0.15, 0.16, 0.012, [x + 0.68, 1.75, -4.112], C.copperDark, { rot: [Math.PI / 2, 0, 0], sides: 14, vary: 0.16 })
+  k.ring(0.195, 0.014, [x + 0.68, 1.75, -4.116], '#d98a55', { sides: 14 })
   k.box([0.035, 0.32, 0.02], [x + 0.68, 2.08, -4.14], C.copperDark)
   k.cylinder(0.14, 0.12, 0.05, [x + 0.28, 1.8, -4.14], C.copper, { rot: [Math.PI / 2, 0, 0], sides: 12 })
+  k.ring(0.135, 0.012, [x + 0.28, 1.8, -4.116], '#d98a55', { sides: 12 })
   k.box([0.03, 0.26, 0.02], [x + 0.28, 2.05, -4.14], C.copperDark)
   k.box([1.3, 0.05, 0.06], [x + 0.42, 2.23, -4.14], C.timber)
   jar(k, [x - 0.82, 0.93, z - 0.2], 0.09, 0.2, C.teal)
