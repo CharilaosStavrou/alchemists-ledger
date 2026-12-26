@@ -2,6 +2,8 @@
 
 A peaceful 3D medieval game that runs in the browser. You look after a small workshop, and the villagers bring you their troubles. You brew potions for them, and the quality depends on heat, time, grinding and proportions. There is no combat, no enemies and no game over.
 
+**Play it here: [alchemists-ledger.vercel.app](https://alchemists-ledger.vercel.app)**
+
 ![The workshop](docs/screenshots/workshop.jpg)
 
 | The title | The cauldron | The Ledger |
@@ -44,7 +46,7 @@ npm run dev
 
 The browser tests need Chromium once: `npx playwright install chromium`.
 
-To deploy on Vercel, import the repository. It is a plain Vite site, so no settings are needed. There is no backend, no account, no key and no tracking.
+Every push to `main` puts a new version online through Vercel. It is a plain Vite site, so it needs no settings. There is no backend, no account, no key and no tracking.
 
 To see the frame rate on your own machine, add `?fps` to the address.
 
