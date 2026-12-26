@@ -2,7 +2,9 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 
-if (new URLSearchParams(location.search).has('debug')) void import('./debug')
+const wanted = new URLSearchParams(location.search)
+if (wanted.has('debug')) void import('./debug')
+if (wanted.has('corner')) void import('./measure')
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

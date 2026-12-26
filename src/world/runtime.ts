@@ -19,6 +19,9 @@ export const view = {
   sinceLook: 99,
 }
 
+/** Set only from ?debug, to look closely at one thing for a picture. */
+export const closeUp: { at: { eye: [number, number, number]; to: [number, number, number]; fov: number } | null } = { at: null }
+
 /** What the player is asking for right now, from keys, mouse or touch. */
 export const controls = {
   forward: 0,

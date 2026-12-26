@@ -8,7 +8,7 @@ import { figure } from './character/Alchemist'
 import { EYE_HEIGHT, STATIONS } from './layout'
 import { DESK_TOP } from './models/room'
 import { clampCamera, movePlayer, nearestStation } from './navigation'
-import { controls, onScreen, player, pouring, view } from './runtime'
+import { closeUp, controls, onScreen, player, pouring, view } from './runtime'
 import { BOOK } from './stations/LedgerBook'
 
 const WALK_SPEED = 2.7
@@ -174,6 +174,14 @@ export function Director() {
     rig.to.lerpVectors(rig.from.to, want.to, e)
     lens.position.copy(rig.eye)
     lens.lookAt(rig.to)
+    if (closeUp.at) {
+      lens.position.set(...closeUp.at.eye)
+      lens.lookAt(...closeUp.at.to)
+      lens.fov = closeUp.at.fov
+      lens.updateProjectionMatrix()
+      figure.shown = true
+      return
+    }
 
     // On a tall screen, widen the lens so the sides are not cut off.
     const widest = s.station === 'shelf' ? 2.5 : 1.75
