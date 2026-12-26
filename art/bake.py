@@ -1,14 +1,17 @@
 """
 Bakes the light of the hearth corner and exports it. usage: bake.py -- <out folder> <map size> <samples>
+With REUSE=<folder of an earlier bake> the light map is kept, and only the light on the vertices is baked again.
 
 Light is kept in three separate channels: red for the fire, green for the window, blue for the candles.
 The game multiplies each with its own colour and flicker, so the baked light still moves.
 Large surfaces share one light map. Small, dense things carry their light on their vertices.
 """
-import json, math, os, sys, time
+import json, math, os, shutil, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bmesh
 import bpy
 import numpy as np
+from mathutils.kdtree import KDTree
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.preferences.addon_enable(module='io_scene_gltf2')
 import corner, kit, stage
@@ -24,6 +27,21 @@ for d in loose.values():
     for o in d.values():
         o.hide_render = True
 scene = bpy.context.scene
+REUSE = os.environ.get('REUSE')
+
+
+def finer(mesh, limit):
+    """Splits long edges, so that light carried on vertices has somewhere to sit."""
+    bm = bmesh.new(); bm.from_mesh(mesh)
+    for _ in range(4):
+        long_ = [e for e in bm.edges if e.calc_length() > limit]
+        if not long_:
+            break
+        bmesh.ops.subdivide_edges(bm, edges=long_, cuts=1, use_grid_fill=True)
+    bm.to_mesh(mesh); bm.free()
+
+
+finer(fixed['props'].data, .055)
 
 
 def corners(mesh):
@@ -215,15 +233,47 @@ for n in small:
     fixed[n].data.color_attributes.active_color = layer
 
 maps, points = {}, {n: {} for n in small}
+known = json.load(open(f'{REUSE}/light.json')) if REUSE else None
+
+
+def mended(name, light):
+    """Points hidden inside other things are black, and a few catch a stray flash. Both take the light of their neighbours."""
+    mesh = fixed[name].data
+    n = len(mesh.vertices)
+    co, no = np.empty(n * 3), np.empty(n * 3)
+    mesh.vertices.foreach_get('co', co); mesh.vertices.foreach_get('normal', no)
+    co, no = co.reshape(-1, 3), no.reshape(-1, 3)
+    tree = KDTree(n)
+    for i, v in enumerate(co):
+        tree.insert(v, i)
+    tree.balance()
+    for _ in range(3):
+        out = light.copy()
+        for i in range(n):
+            near = [j for _, j, d in tree.find_n(co[i], 18) if d < .09 and no[j] @ no[i] > .55 and j != i]
+            if len(near) < 3:
+                continue
+            usual = np.percentile(light[near], 70)
+            if light[i] < usual * .45:
+                out[i] = usual * .8
+            elif light[i] > usual * 3 + 1e-4:
+                out[i] = usual * 1.5
+        light = out
+    return light
+
+
 for g in groups:
     only(g)
     c.samples = SAMPLES
     bake.target = 'IMAGE_TEXTURES'
-    choose(MAPPED)
-    bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, use_clear=True)
-    a = np.empty(SIZE * SIZE * 4, np.float32); target.pixels.foreach_get(a)
-    maps[g] = denoise(np.nan_to_num(a.reshape(SIZE, SIZE, 4)[..., :3].mean(2)))
-    say(g, 'map done, brightest', float(maps[g].max()))
+    if REUSE:
+        maps[g] = None
+    else:
+        choose(MAPPED)
+        bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, use_clear=True)
+        a = np.empty(SIZE * SIZE * 4, np.float32); target.pixels.foreach_get(a)
+        maps[g] = denoise(np.nan_to_num(a.reshape(SIZE, SIZE, 4)[..., :3].mean(2)))
+        say(g, 'map done, brightest', float(maps[g].max()))
     c.samples = SAMPLES * 2
     bake.target = 'VERTEX_COLORS'
     solid = [n for n in small if n not in ('glass', 'pane', 'web')]
@@ -237,7 +287,7 @@ for g in groups:
     for n in small:
         d = fixed[n].data.color_attributes['Baked'].data
         a = np.empty(len(d) * 4, np.float32); d.foreach_get('color', a)
-        points[n][g] = np.nan_to_num(a.reshape(-1, 4)[:, :3].mean(1))
+        points[n][g] = mended(n, np.nan_to_num(a.reshape(-1, 4)[:, :3].mean(1)))
     say(g, 'vertices done')
 
 def look_round():
@@ -289,21 +339,28 @@ def look_round():
 
 
 # One byte per channel, on a cube-root scale so that the dark end keeps its steps.
-top = {}
-for g in groups:
-    every = np.concatenate([maps[g].ravel()] + [points[n][g] for n in small])
-    lit = every[every > 1e-4]
-    top[g] = float(np.percentile(lit, 99.7))
 code = lambda a, g: np.cbrt(np.clip(a / top[g], 0, 1))
-out = np.dstack([code(maps[g], g) for g in ('fire', 'window', 'candles')] + [np.ones((SIZE, SIZE))]).astype(np.float32)
-im = bpy.data.images.new('png', SIZE, SIZE, alpha=False); im.colorspace_settings.name = 'Non-Color'
-im.pixels.foreach_set(out.ravel()); im.filepath_raw = f'{OUT}/light.png'; im.file_format = 'PNG'; im.save()
+if REUSE:
+    top, peak = known['top'], known['probe']
+    for f in ('light.png', 'probe.png'):
+        if os.path.abspath(REUSE) != os.path.abspath(OUT):
+            shutil.copy(f'{REUSE}/{f}', f'{OUT}/{f}')
+else:
+    top = {}
+    for g in groups:
+        every = np.concatenate([maps[g].ravel()] + [points[n][g] for n in small])
+        lit = every[every > 1e-4]
+        top[g] = float(np.percentile(lit, 99.7))
+    out = np.dstack([code(maps[g], g) for g in ('fire', 'window', 'candles')] + [np.ones((SIZE, SIZE))]).astype(np.float32)
+    im = bpy.data.images.new('png', SIZE, SIZE, alpha=False); im.colorspace_settings.name = 'Non-Color'
+    im.pixels.foreach_set(out.ravel()); im.filepath_raw = f'{OUT}/light.png'; im.file_format = 'PNG'; im.save()
 for n in small:
     mesh = fixed[n].data
     mesh.color_attributes.remove(mesh.color_attributes['Baked'])
     at = mesh.attributes.new('_LIGHT', 'FLOAT_VECTOR', 'POINT')
     at.data.foreach_set('vector', np.stack([code(points[n][g], g) for g in ('fire', 'window', 'candles')], 1).ravel())
-peak = look_round()
+if not REUSE:
+    peak = look_round()
 say('seen all round', peak)
 json.dump({'top': top, 'probe': peak}, open(f'{OUT}/light.json', 'w'))
 say('top', top)

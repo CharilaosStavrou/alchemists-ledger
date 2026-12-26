@@ -351,7 +351,7 @@ if hat.normals()[84 * 12][2] * hat.v[84 * 12][2] < 0 and hat.normals()[84 * 12][
     hat.flip()
 q = hat.v
 hat.tint(np.clip(1 + noise3(q, 12, 3, 5) * .28, .7, 1.2)).tint(np.where(np.arange(len(q)) // 84 < 8, .82, 1.0))
-hat.c = hat.c * V([.20, .030, .030]) / .4
+hat.c = hat.c * V([.15, .034, .030]) / .4
 ALL['hat/cap'] = (rigid(hat, 'head'), 'wool')
 
 # ---------------------------------------------------------------- spectacles

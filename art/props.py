@@ -65,7 +65,7 @@ if __name__ == '__main__':
                 surface[..., 1] = 255 * pbr.get('roughnessFactor', .7)
             if pbr.get('metallicFactor', 1) == 0:
                 surface[..., 2] = 0
-            if s is not None and m.get('occlusionTexture', {}).get('index') == pbr['metallicRoughnessTexture']['index']:
+            if s is not None and '_arm_' in g['images'][g['textures'][pbr['metallicRoughnessTexture']['index']]['source']]['uri']:
                 surface[..., 0] = s[..., 0]
             x, y = (k % side) * px, (k // side) * px
             maps['colour'][y:y + px, x:x + px] = np.clip(c, 0, 255)[..., :maps['colour'].shape[2]]
@@ -73,4 +73,6 @@ if __name__ == '__main__':
             maps['surface'][y:y + px, x:x + px] = surface
             print(sheet, k, model, 'alpha' if alpha else '', 'normal' if n is not None else 'NO NORMAL', 'surface' if s is not None else 'no surface map')
         for k, a in maps.items():
-            Image.fromarray(a).save(f'{out}/{sheet}.{k}.png')
+            im = Image.fromarray(a)
+            # Relief and roughness are seen less than colour: half the size is enough.
+            (im if k == 'colour' else im.resize((im.width // 2, im.height // 2), Image.LANCZOS)).save(f'{out}/{sheet}.{k}.png')
