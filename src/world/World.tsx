@@ -21,8 +21,6 @@ import { Desk } from './stations/Desk'
 import { Mortar } from './stations/Mortar'
 
 const dark = new THREE.MeshBasicMaterial({ vertexColors: true })
-/** On the floor beside the slab, where the stone is warm. */
-const CAT: [number, number, number] = [-1.22, 0.0, -0.92]
 
 export function World() {
   const shell = useMemo(buildRoom, [])
@@ -46,7 +44,7 @@ export function World() {
       <Alembic />
       <Bottling />
       <Delivery />
-      <Cat at={CAT} turn={0.75} />
+      <Cat />
       <Alchemist />
       <Moments />
       <GuidingStar />
