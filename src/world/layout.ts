@@ -1,15 +1,16 @@
 /**
- * The floor plan. One unit is one metre, +x is east, +z is south, the hearth is on the north wall.
- * Pure data: the walls you see, the walls you bump into and the camera limits all come from here.
+ * The floor plan. One unit is one metre, +x is east, +z is south, the hearth is on the north wall,
+ * and 0,0 is the middle of the room. Pure data: the walls you see, the walls you bump into and the
+ * camera limits all come from here. art/room.py builds the same plan in Blender.
  */
 
-export const ROOM = { minX: -5.5, maxX: 5.5, minZ: -4.25, maxZ: 4.25, height: 3.5 } as const
+export const ROOM = { minX: -3.75, maxX: 3.75, minZ: -3, maxZ: 3, height: 3.2 } as const
 
 export const PLAYER_RADIUS = 0.3
 export const EYE_HEIGHT = 1.4
 
 /** Where the player starts: both the desk and the hearth are in view. `yaw` 0 looks north. */
-export const SPAWN: Readonly<{ x: number; z: number; yaw: number }> = { x: 1.4, z: 1.5, yaw: 1.1 }
+export const SPAWN: Readonly<{ x: number; z: number; yaw: number }> = { x: 0.25, z: 0.95, yaw: 0.62 }
 
 export interface Obstacle {
   name: string
@@ -24,18 +25,28 @@ export interface Obstacle {
 const box = (name: string, x: number, z: number, w: number, d: number, y1: number, y0 = 0): Obstacle => ({ name, x, z, w, d, y0, y1 })
 
 export const OBSTACLES: readonly Obstacle[] = [
-  box('hearth', 0, -3.35, 3, 1.8, 1.0),
-  box('chimney', 0, -3.65, 3, 1.2, ROOM.height, 1.0),
-  box('log pile', -2, -3.82, 1, 0.86, 0.8),
-  box('water barrel', 2, -3.75, 0.9, 1, 0.95),
-  box('mortar bench', -4.1, -3.78, 1.9, 0.94, 0.95),
-  box('alembic bench', 4.05, -3.78, 2, 0.94, 0.95),
-  box('ingredient shelf', -5.17, -0.8, 0.66, 2.5, 2.35),
-  box('desk', -4.92, 2.35, 1.16, 2.1, 0.85),
-  box('bottling table', 4.98, -0.5, 1.04, 2.1, 0.95),
-  box('cupboard', 5.2, 2.75, 0.6, 1.6, 2.2),
-  box('delivery box', 3.2, 3.86, 1, 0.78, 1.05),
-  box('barrels', -1.75, 3.76, 1.9, 0.98, 1.1),
+  box('hearth', 0, -2.1, 3, 1.8, 1.0),
+  box('chimney', 0, -2.4, 3, 1.2, ROOM.height, 1.0),
+  box('mortar bench', -2.68, -2.55, 2.14, 0.9, 1.05),
+  box('water barrel', 2.05, -2.5, 1, 1, 1.2),
+  box('firewood', 3.16, -2.64, 1.18, 0.72, 0.9),
+  box('ingredient shelf', -3.45, -0.2, 0.6, 2, 2.2),
+  box('desk', -3.2, 1.97, 1.1, 1.94, 0.9),
+  box('alembic bench', 3.28, -1.3, 0.94, 1.94, 1.0),
+  box('bottling table', 3.25, 0.8, 1, 1.86, 1.0),
+  box('letter box', 1.75, 2.58, 1, 0.8, 1.0),
+  box('cupboard', 3.06, 2.56, 1.38, 0.88, 2.1),
+]
+
+/** What hangs on walls and beams. Nobody bumps into it, but the camera must not look through it. */
+export const HANGING: readonly Obstacle[] = [
+  box('mantel', 0, -1.95, 3.42, 0.56, 2.1, 1.55),
+  box('chandelier', 0, 0.35, 1.04, 1.04, 2.64, 2.36),
+  box('lantern', -1.58, 2.78, 0.3, 0.44, 2, 1.2),
+  box('shelf by the door', -2.62, 2.87, 1, 0.26, 2, 1.4),
+  box('cloak', 0.6, 2.9, 0.5, 0.2, 1.95, 0.8),
+  box('pans', 3.66, -1.62, 0.18, 1.9, 2.1, 1.4),
+  box('bottles', 3.6, 0.86, 0.3, 1.8, 2.34, 1.4),
 ]
 
 export type StationId = 'desk' | 'shelf' | 'mortar' | 'cauldron' | 'alembic' | 'bottling' | 'delivery'
@@ -56,55 +67,68 @@ const WEST = Math.PI / 2
 const EAST = -Math.PI / 2
 const SOUTH = Math.PI
 
+/** Height of every working table, and of the desk. */
+export const BENCH_TOP = 0.9
+export const DESK_TOP = 0.82
+
+/** The things the stations are about. The models in art/room.py stand on the same spots. */
+export const MORTAR = [-3.0, BENCH_TOP, -2.46] as const
+export const POT = { x: 0, y: 0.98, z: -1.67, radius: 0.4 } as const
+export const HEARTH_FLOOR = 0.16
+export const STILL = [3.22, BENCH_TOP, -1.03] as const
+export const FUNNEL = [3.13, BENCH_TOP, 0.78] as const
+export const LETTER_BOX = [1.75, 0, 2.58] as const
+export const BOOK = { x: -3.04, z: 2.04 } as const
+
 export const STATIONS: Readonly<Record<StationId, Station>> = {
   desk: {
     id: 'desk',
-    zone: { x: -3.95, z: 2.35 },
-    stand: { x: -3.95, z: 2.35, yaw: WEST },
-    prompt: [-4.9, 1.67, 2.35],
-    camera: { from: [-3.75, 1.75, 2.35], to: [-5, 0.85, 2.35] },
+    zone: { x: -2.23, z: 1.97 },
+    stand: { x: -2.23, z: 1.97, yaw: WEST },
+    prompt: [-3.18, 1.6, 1.97],
+    camera: { from: [-2.03, 1.75, 1.97], to: [-3.28, 0.85, 1.97] },
   },
   shelf: {
     id: 'shelf',
-    zone: { x: -4.35, z: -0.7 },
-    stand: { x: -4.4, z: 0.42, yaw: WEST - 0.7 },
-    prompt: [-5, 1.92, -0.8],
-    camera: { from: [-3.2, 1.66, -0.98], to: [-5.2, 1.2, -0.86] },
+    zone: { x: -2.6, z: -0.15 },
+    stand: { x: -2.64, z: 0.7, yaw: WEST - 0.7 },
+    prompt: [-3.3, 1.85, -0.2],
+    camera: { from: [-1.56, 1.66, -0.34], to: [-3.48, 1.2, -0.25] },
   },
   mortar: {
     id: 'mortar',
-    zone: { x: -4.1, z: -2.85 },
-    stand: { x: -4.5, z: -2.92, yaw: NORTH - 0.35 },
-    prompt: [-4.1, 1.77, -3.7],
-    camera: { from: [-3.32, 1.74, -2.78], to: [-4.0, 1.0, -3.72] },
+    zone: { x: -2.9, z: -1.64 },
+    stand: { x: -3.19, z: -1.79, yaw: NORTH - 0.02 },
+    prompt: [-2.95, 1.72, -2.4],
+    camera: { from: [-2.3, 1.71, -1.56], to: [-2.98, 0.97, -2.5] },
   },
   cauldron: {
     id: 'cauldron',
-    zone: { x: 0, z: -2.05 },
-    stand: { x: -0.78, z: -2.08, yaw: NORTH - 0.4 },
-    prompt: [0, 1.77, -3],
-    camera: { from: [0.75, 2.12, -1.35], to: [0, 0.72, -3.1] },
+    zone: { x: 0, z: -0.8 },
+    stand: { x: -0.78, z: -0.83, yaw: NORTH - 0.4 },
+    prompt: [0, 1.77, -1.75],
+    camera: { from: [0.75, 2.12, -0.1], to: [0, 0.72, -1.85] },
   },
   alembic: {
     id: 'alembic',
-    zone: { x: 4.05, z: -2.85 },
-    stand: { x: 3.12, z: -2.9, yaw: NORTH - 0.45 },
-    prompt: [4.2, 2.02, -3.7],
-    camera: { from: [4.32, 1.62, -2.28], to: [4.06, 1.3, -3.76] },
+    zone: { x: 2.35, z: -1.3 },
+    stand: { x: 2.36, z: -0.28, yaw: EAST + 0.5 },
+    prompt: [3.2, 1.9, -1.15],
+    camera: { from: [1.78, 1.59, -1.03], to: [3.26, 1.27, -1.29] },
   },
   bottling: {
     id: 'bottling',
-    zone: { x: 4.05, z: -0.5 },
-    stand: { x: 4.1, z: -1.38, yaw: EAST - 0.55 },
-    prompt: [4.95, 1.82, -0.5],
-    camera: { from: [3.72, 1.58, -0.36], to: [5, 1.12, -0.44] },
+    zone: { x: 2.32, z: 0.8 },
+    stand: { x: 2.38, z: 1.74, yaw: EAST + 0.55 },
+    prompt: [3.22, 1.79, 0.8],
+    camera: { from: [1.99, 1.55, 0.66], to: [3.27, 1.09, 0.74] },
   },
   delivery: {
     id: 'delivery',
-    zone: { x: 3.2, z: 3.08 },
-    stand: { x: 4.12, z: 3.1, yaw: SOUTH - 0.55 },
-    prompt: [3.2, 1.67, 3.8],
-    camera: { from: [2.72, 1.84, 2.2], to: [3.26, 0.82, 3.84] },
+    zone: { x: 1.75, z: 1.8 },
+    stand: { x: 0.83, z: 1.82, yaw: SOUTH + 0.55 },
+    prompt: [1.75, 1.6, 2.52],
+    camera: { from: [2.23, 1.84, 0.92], to: [1.69, 0.82, 2.56] },
   },
 }
 

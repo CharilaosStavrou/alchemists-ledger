@@ -6,3 +6,4 @@ playwright-report
 .solofounder
 *.local
 .DS_Store
+__pycache__

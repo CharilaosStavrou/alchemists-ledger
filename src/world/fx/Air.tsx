@@ -1,115 +1,98 @@
-import { useThree } from '@react-three/fiber'
+import { useFrame } from '@react-three/fiber'
 import { useMemo } from 'react'
 import * as THREE from 'three'
-import { ROOM } from '../layout'
-import { WINDOW } from '../models/room'
-import { chance, Instances } from './Instances'
+import { chance } from './Instances'
 
-const speck = new THREE.OctahedronGeometry(1, 0)
-const speckMaterial = new THREE.MeshBasicMaterial({ color: '#ffdf9e', transparent: true, opacity: 0.55 })
+type V3 = readonly [number, number, number]
+/** The two windows: their middle, the two edges that span them, and the way their light falls. */
+const WINDOWS: readonly { at: V3; across: V3; down: V3; reach: V3 }[] = [
+  { at: [2.12, 1.74, -3.05], across: [0.56, 0, 0], down: [0, -0.8, 0], reach: [-0.35, -1.35, 2.3] },
+  { at: [-3.8, 1.86, 1.97], across: [0, 0, 1.08], down: [0, -0.92, 0], reach: [2.5, -1.5, -0.35] },
+]
 
-/** Dust drifting through the light of the window. */
+const vectors = (key: 'at' | 'across' | 'down' | 'reach') => ({ value: WINDOWS.map((w) => new THREE.Vector3(...w[key])) })
+
+/** Fine dust, seen only where the cool light of the window passes. */
 export function DustMotes({ count }: { count: number }) {
-  const camera = useThree((s) => s.camera)
-  return (
-    <Instances
-      count={count}
-      geometry={speck}
-      material={speckMaterial}
-      place={({ at: o }, i, time) => {
-        const along = (chance(i, 1) + time * 0.008 * (0.5 + chance(i, 2))) % 1
-        const x = ROOM.minX + 0.3 + along * 3.6
-        const y = WINDOW.y + 0.3 - along * 1.5 + (chance(i, 3) - 0.5) * 1.1 + Math.sin(time * 0.4 + i) * 0.08
-        o.position.set(x, y, WINDOW.z + (chance(i, 4) - 0.5) * 1.3 - along * 0.6 + Math.cos(time * 0.3 + i) * 0.08)
-        // Specks right in front of the lens would look like hail.
-        const near = THREE.MathUtils.smoothstep(o.position.distanceTo(camera.position), 0.9, 2)
-        o.scale.setScalar((0.002 + chance(i, 5) * 0.004) * Math.sin(along * Math.PI) * near + 1e-5)
-        o.rotation.set(0, 0, 0)
-        return true
-      }}
-    />
-  )
+  const { geometry, material } = useMemo(() => {
+    const g = new THREE.BufferGeometry()
+    const at: number[] = []
+    const seed: number[] = []
+    const which: number[] = []
+    for (let i = 0; i < count; i++) {
+      at.push(chance(i, 1), chance(i, 2), chance(i, 3))
+      seed.push(chance(i, 4))
+      which.push(i % 5 < 2 ? 0 : 1)
+    }
+    g.setAttribute('which', new THREE.Float32BufferAttribute(which, 1))
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
+    g.setAttribute('seed', new THREE.Float32BufferAttribute(seed, 1))
+    const m = new THREE.ShaderMaterial({
+      uniforms: { time: { value: 0 }, scale: { value: 1 }, from: vectors('at'), across: vectors('across'), down: vectors('down'), reach: vectors('reach') },
+      vertexShader: /* glsl */ `
+        attribute float seed, which; uniform float time, scale; uniform vec3 from[2], across[2], down[2], reach[2]; varying float vBright;
+        void main() {
+          float along = fract(position.z + time * 0.006 * (0.4 + seed));
+          int w = int(which + 0.5);
+          vec3 p = from[w] + reach[w] * along + (across[w] * (position.x - 0.5) + down[w] * (position.y - 0.5)) * (1.0 + along * 0.35);
+          p += vec3(sin(time * 0.21 + seed * 40.0), sin(time * 0.17 + seed * 70.0) - 0.4, cos(time * 0.19 + seed * 50.0)) * 0.07;
+          vec4 view = modelViewMatrix * vec4(p, 1.0);
+          vBright = sin(along * 3.1416) * (0.5 + 0.5 * sin(time * (0.4 + seed) + seed * 90.0)) * smoothstep(0.5, 1.2, -view.z);
+          gl_PointSize = max(1.0, (0.0012 + seed * 0.0014) * scale / -view.z);
+          gl_Position = projectionMatrix * view;
+        }`,
+      fragmentShader: /* glsl */ `varying float vBright; void main() { gl_FragColor = vec4(vec3(0.55, 0.72, 1.0) * vBright * smoothstep(0.5, 0.1, length(gl_PointCoord - 0.5)) * 0.2, 1.0); }`,
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+    })
+    return { geometry: g, material: m }
+  }, [count])
+  useFrame(({ clock, gl, camera }) => {
+    material.uniforms.time!.value = clock.elapsedTime
+    material.uniforms.scale!.value = gl.domElement.height / (2 * Math.tan(((camera as THREE.PerspectiveCamera).fov * Math.PI) / 360))
+  })
+  return <points geometry={geometry} material={material} frustumCulled={false} />
 }
 
-/** The evening outside, and the beam it throws into the room. */
+/** The pale beams that the dusk throws into the room. */
 export function WindowLight() {
-  const { sky, beam, beamMaterial } = useMemo(() => {
-    const canvas = document.createElement('canvas')
-    canvas.width = 256
-    canvas.height = 220
-    const c = canvas.getContext('2d')!
-    const g = c.createLinearGradient(0, 0, 0, 220)
-    g.addColorStop(0, '#8fb0b8')
-    g.addColorStop(0.45, '#f0cf96')
-    g.addColorStop(0.72, '#ffb768')
-    c.fillStyle = g
-    c.fillRect(0, 0, 256, 220)
-    c.fillStyle = '#c98f5c'
-    c.beginPath()
-    c.moveTo(0, 165)
-    c.quadraticCurveTo(60, 120, 130, 158)
-    c.quadraticCurveTo(200, 128, 256, 150)
-    c.lineTo(256, 220)
-    c.lineTo(0, 220)
-    c.fill()
-    c.fillStyle = '#7d5a41'
-    c.beginPath()
-    c.moveTo(0, 190)
-    c.quadraticCurveTo(90, 160, 256, 186)
-    c.lineTo(256, 220)
-    c.lineTo(0, 220)
-    c.fill()
-    // Two rooftops of the village.
-    for (const [x, w, h] of [[150, 34, 26], [196, 26, 20]] as const) {
-      c.fillRect(x, 178 - h * 0.4, w, h)
-      c.beginPath()
-      c.moveTo(x - 5, 178 - h * 0.4)
-      c.lineTo(x + w / 2, 178 - h * 1.2)
-      c.lineTo(x + w + 5, 178 - h * 0.4)
-      c.fill()
-    }
-    const texture = new THREE.CanvasTexture(canvas)
-    texture.colorSpace = THREE.SRGBColorSpace
-
-    // Three thin sheets, brighter at the window and gone before the floor.
+  const { beam, material } = useMemo(() => {
     const positions: number[] = []
-    const fades: number[] = []
-    const { z, y, width, height } = WINDOW
-    for (const s of [-0.34, 0, 0.34]) {
-      const z0 = z + s * width
-      const run: [number, number, number][] = [
-        [ROOM.minX + 0.05, y + height / 2, z0],
-        [ROOM.minX + 0.05, y - height / 2, z0],
-        [ROOM.minX + 3.5, 0.05, z0 - 0.75],
-        [ROOM.minX + 4.4, 0.85, z0 - 0.95],
-      ]
-      const push = (i: number) => {
-        positions.push(...run[i]!)
-        fades.push(i < 2 ? 1 : 0)
+    const uv: number[] = []
+    // Thin sheets, one behind the other: bright at the window, gone before the floor.
+    const sheets = (corner: THREE.Vector3, across: THREE.Vector3, down: THREE.Vector3, reach: THREE.Vector3, n: number) => {
+      const p = new THREE.Vector3()
+      for (let i = 0; i < n; i++) {
+        const s = (i + 0.5) / n
+        const run = [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]] as const
+        for (const [a, b] of run) {
+          p.copy(corner).addScaledVector(across, s).addScaledVector(down, a).addScaledVector(reach, b)
+          if (b) p.addScaledVector(across, (s - 0.5) * 0.3)
+          positions.push(p.x, p.y, p.z)
+          uv.push(a, b)
+        }
       }
-      for (const i of [0, 1, 2, 0, 2, 3]) push(i)
     }
-    const b = new THREE.BufferGeometry()
-    b.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-    b.setAttribute('fade', new THREE.Float32BufferAttribute(fades, 1))
+    for (const w of WINDOWS) {
+      const [at, across, down, reach] = [w.at, w.across, w.down, w.reach].map((q) => new THREE.Vector3(...q)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3]
+      sheets(at.addScaledVector(across, -0.5).addScaledVector(down, -0.5), across, down, reach, 7)
+    }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
     const m = new THREE.ShaderMaterial({
-      vertexShader: `attribute float fade; varying float f; void main(){ f = fade; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `varying float f; void main(){ gl_FragColor = vec4(vec3(1.0, 0.74, 0.42) * 0.055 * f * f, 1.0); }`,
+      vertexShader: 'varying vec2 v; varying float near; void main() { v = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); near = smoothstep(0.3, 1.4, -p.z); gl_Position = projectionMatrix * p; }',
+      fragmentShader: /* glsl */ `varying vec2 v; varying float near; void main() {
+        // At a smoothed edge v runs a little past 1, and a power of a negative number is no number at all on most graphics cards.
+        vec2 u = clamp(v, 0.0, 1.0);
+        float k = smoothstep(0.0, 0.18, u.x) * smoothstep(1.0, 0.82, u.x) * pow(1.0 - u.y, 1.8) * smoothstep(0.0, 0.16, u.y) * near; gl_FragColor = vec4(vec3(0.26, 0.42, 0.78) * k * 0.030, 1.0); }`,
       blending: THREE.AdditiveBlending,
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
     })
-    return { sky: texture, beam: b, beamMaterial: m }
+    return { beam: g, material: m }
   }, [])
-
-  return (
-    <>
-      <mesh position={[ROOM.minX - 0.12, WINDOW.y, WINDOW.z]} rotation={[0, Math.PI / 2, 0]}>
-        <planeGeometry args={[WINDOW.width, WINDOW.height]} />
-        <meshBasicMaterial map={sky} toneMapped={false} />
-      </mesh>
-      <mesh geometry={beam} material={beamMaterial} frustumCulled={false} />
-    </>
-  )
+  return <mesh geometry={beam} material={material} frustumCulled={false} renderOrder={7} />
 }

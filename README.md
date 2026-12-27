@@ -1,16 +1,20 @@
 # The Alchemist's Ledger
 
-A peaceful 3D medieval game that runs in the browser. You look after a small workshop, and the villagers bring you their troubles. You brew potions for them, and the quality depends on heat, time, grinding and proportions. There is no combat, no enemies and no game over.
+A peaceful 3D medieval game that runs in the browser. You look after a small workshop at dusk, and the villagers bring you their troubles. You brew potions for them, and the quality depends on heat, time, grinding and proportions. There is no combat, no enemies and no game over.
 
 **Play it here: [alchemists-ledger.vercel.app](https://alchemists-ledger.vercel.app)**
 
 ![The workshop](docs/screenshots/workshop.jpg)
 
-| The title | The cauldron | The Ledger |
+| The title | The cauldron | The still |
 |---|---|---|
-| ![Title](docs/screenshots/title.jpg) | ![Cauldron](docs/screenshots/cauldron.jpg) | ![Ledger](docs/screenshots/recipes.jpg) |
+| ![Title](docs/screenshots/title.jpg) | ![Cauldron](docs/screenshots/cauldron.jpg) | ![Still](docs/screenshots/alembic.jpg) |
 
-This is Phase 1: one workshop, three ingredients, three potions, playable from start to end.
+| The ingredient shelf | The mortar | The Ledger |
+|---|---|---|
+| ![Shelf](docs/screenshots/shelf.jpg) | ![Mortar](docs/screenshots/mortar.jpg) | ![Ledger](docs/screenshots/recipes.jpg) |
+
+This is Phase 1: one workshop of 45 m², three ingredients, three potions, playable from start to end.
 
 ## Play
 
@@ -48,7 +52,15 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 
 Every push to `main` puts a new version online through Vercel. It is a plain Vite site, so it needs no settings. There is no backend, no account, no key and no tracking.
 
-To see the frame rate on your own machine, add `?fps` to the address.
+To see the frame rate, texture memory and download size on your own machine, add `?fps` to the address. `?corner&fps` always starts at the same spot by the lit hearth, and `?stand=cauldron&fps` at a station (`desk`, `shelf`, `mortar`, `cauldron`, `alembic`, `bottling`, `delivery`). Both save nothing.
+
+## How it looks
+
+The workshop is built in Blender from CC0 scans and textures and from shapes made by scripts, see [art/README.md](art/README.md).
+
+- **Light** comes only from what you can see: the fire, the dusk in two windows, and the candles. It is baked in three separate layers, so the baked light still flickers with the fire.
+- **Loading** happens in two stages. About 24 MB are needed to play. Finer pictures, another 20 MB, follow while you are already walking around.
+- **Detail** has three levels in the settings. Low runs without shadows and after-effects, and does not fetch the finer pictures.
 
 ## How a brew works
 
@@ -72,6 +84,9 @@ Every balance value is in [`src/data/balance.ts`](src/data/balance.ts). A test t
 | `src/world` | The 3D workshop, character and camera |
 | `src/ui` | Title, HUD, station tools and the Ledger |
 | `src/i18n` | All text, in one file per language |
+| `src/world/art` | Loading, materials and light for the models in `public/art` |
+| `src/world/fx` | Fire, brew, steam, sparks and dust |
+| `art` | Scripts that build those models in Blender. See [art/README.md](art/README.md) |
 
 ## Credits
 

@@ -4,10 +4,24 @@ import { useSettings } from '../state/settings'
 
 export type Level = 'low' | 'medium' | 'high'
 
-export const DETAIL: Record<Level, { pixels: number; shadows: number; motes: number }> = {
-  low: { pixels: 0.85, shadows: 0, motes: 0 },
-  medium: { pixels: 1.25, shadows: 1024, motes: 40 },
-  high: { pixels: 2, shadows: 2048, motes: 80 },
+export interface Detail {
+  /** Real pixels for each pixel of the page, at most. */
+  pixels: number
+  /** 0 is none, 1024 the fire only, 2048 the window too. */
+  shadows: number
+  motes: number
+  /** Drawn through Picture.tsx: glow, filmic tones, colour. Low goes straight to the screen. */
+  picture: boolean
+  /** Smooth edges: samples for each pixel. */
+  samples: number
+  /** Contact shade. */
+  shade: boolean
+}
+
+export const DETAIL: Record<Level, Detail> = {
+  low: { pixels: 0.85, shadows: 0, motes: 0, picture: false, samples: 0, shade: false },
+  medium: { pixels: 1.25, shadows: 1024, motes: 90, picture: true, samples: 2, shade: false },
+  high: { pixels: 1.5, shadows: 2048, motes: 220, picture: true, samples: 4, shade: true },
 }
 
 /** Below this, "Automatic" lowers the detail. A fixed number, because a slow machine cannot tell its own refresh rate. */

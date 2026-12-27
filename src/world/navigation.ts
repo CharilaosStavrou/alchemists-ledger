@@ -1,4 +1,4 @@
-import { OBSTACLES, PLAYER_RADIUS, ROOM, STATION_REACH, STATIONS, type StationId } from './layout'
+import { HANGING, OBSTACLES, PLAYER_RADIUS, ROOM, STATION_REACH, STATIONS, type StationId } from './layout'
 
 export interface Spot {
   x: number
@@ -67,6 +67,18 @@ export function movePlayer(from: Spot, dx: number, dz: number): Spot {
   return p
 }
 
+/** The free spot closest to where someone would stand inside a wall or a table, or null if there is none near. */
+export function settle(x: number, z: number): Spot | null {
+  for (let far = 0; far <= 1.6; far += 0.05)
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * Math.PI * 2
+      const p = { x: x + Math.cos(a) * far, z: z + Math.sin(a) * far }
+      if (isFree(p.x, p.z)) return p
+      if (far === 0) break
+    }
+  return null
+}
+
 export function nearestStation(x: number, z: number): StationId | null {
   let best: StationId | null = null
   let bestGap = STATION_REACH
@@ -113,7 +125,7 @@ export function clampCamera(focus: Point, want: Point): Point {
     if (want[axis] < low) t = Math.min(t, (low - focus[axis]) / run)
     if (want[axis] > high) t = Math.min(t, (high - focus[axis]) / run)
   }
-  for (const o of OBSTACLES) {
+  for (const o of [...OBSTACLES, ...HANGING]) {
     const m = CAMERA_MARGIN
     t = Math.min(
       t,
