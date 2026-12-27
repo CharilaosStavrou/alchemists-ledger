@@ -13,7 +13,8 @@ const PATIENCE = 6
 
 export function Doorway() {
   const gl = useThree((s) => s.gl)
-  const now = useRef({ away: 0, clean: true })
+  // At the start both may be there: the workshop is always drawn once, also for a game that goes on outside.
+  const now = useRef({ away: 0, clean: false })
   useFrame((_, dt) => {
     const { place, squareReady, phase, passing } = useGame.getState()
     if (phase !== 'play' || !squareReady) return

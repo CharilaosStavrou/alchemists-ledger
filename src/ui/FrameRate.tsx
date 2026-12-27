@@ -11,7 +11,8 @@ import { sunBytes } from '../world/square/sun'
 
 export const wantsFrameRate = new URLSearchParams(location.search).has('fps')
 
-const frames = window as unknown as { ledgerFrames?: number }
+/** For scripts/measure.mjs and scripts/cost.mjs. */
+const frames = window as unknown as { ledgerFrames?: number; ledgerScene?: THREE.Scene }
 
 function gpuName(gl: THREE.WebGLRenderer): string {
   const context = gl.getContext()
@@ -72,7 +73,7 @@ function useCardTime(gl: THREE.WebGLRenderer): { before: () => void; after: () =
 
 /** A plain read-out for measuring on a real machine. Only with ?fps in the address. */
 export function FrameRate() {
-  const { gl, size } = useThree()
+  const { gl, size, scene } = useThree()
   const level = useLevel()
   const box = useRef<HTMLPreElement | null>(null)
   const times = useRef<number[]>([])
@@ -84,9 +85,10 @@ export function FrameRate() {
     pre.id = 'fps'
     pre.style.cssText = 'position:fixed;left:8px;bottom:8px;margin:0;padding:6px 10px;z-index:30;background:#000c;color:#fff;font:13px/1.45 monospace;pointer-events:none;white-space:pre-wrap;max-width:46rem'
     document.body.append(pre)
+    frames.ledgerScene = scene
     box.current = pre
     return () => pre.remove()
-  }, [])
+  }, [scene])
 
   // Round everything that is drawn: before the first pass, and after the last one in Picture.tsx.
   // On Low the page draws by itself, and something that runs after it would stop that. There the time is not taken.
