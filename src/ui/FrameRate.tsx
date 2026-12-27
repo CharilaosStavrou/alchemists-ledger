@@ -1,11 +1,13 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import type * as THREE from 'three'
-import { art, DOWNLOAD_BYTES, LATER_BYTES } from '../world/art/load'
+import { art, DOWNLOAD_BYTES, LATER_BYTES, VILLAGE_BYTES } from '../world/art/load'
 import { useLoading } from '../world/art/progress'
 import { picture } from '../world/Picture'
 import { SOUND_BYTES } from '../sound/Sounds'
 import { DETAIL, useLevel } from '../world/quality'
+import { mirrorBytes } from '../world/square/air'
+import { sunBytes } from '../world/square/sun'
 
 export const wantsFrameRate = new URLSearchParams(location.search).has('fps')
 
@@ -104,8 +106,8 @@ export function FrameRate() {
     box.current.textContent = [
       `${((1000 * sorted.length) / total).toFixed(1)} fps, middle frame ${sorted[Math.floor(sorted.length / 2)]!.toFixed(1)} ms, slowest 1% ${slowest.toFixed(1)} ms${work.length ? `, graphics card ${work[Math.floor(work.length / 2)]!.toFixed(2)} ms` : ''}`,
       `${gl.info.render.calls} draw calls, ${Math.round(gl.info.render.triangles / 1000)}k triangles per frame, detail ${level}, ${Math.round(size.width * gl.getPixelRatio())} x ${Math.round(size.height * gl.getPixelRatio())} px`,
-      `textures ${MB(textureBytes(gl))} on the card, screen buffers ${MB(picture.bytes)}`,
-      `download ${MB(downloaded())}: art before the start ${MB(DOWNLOAD_BYTES)}, after it ${MB(useLoading.getState().later)} of ${MB(LATER_BYTES)}, sounds ${MB(SOUND_BYTES)}`,
+      `textures ${MB(textureBytes(gl))} on the card, screen buffers ${MB(picture.bytes)}, shadows and reflections outside ${MB(sunBytes() + mirrorBytes())}`,
+      `download ${MB(downloaded())}: art before the start ${MB(DOWNLOAD_BYTES)}, the square ${MB(useLoading.getState().outside * VILLAGE_BYTES)} of ${MB(VILLAGE_BYTES)}, finer pictures ${MB(useLoading.getState().later)} of ${MB(LATER_BYTES)}, sounds ${MB(SOUND_BYTES)}`,
       gpuName(gl),
     ].join('\n')
     times.current = []

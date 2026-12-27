@@ -1,8 +1,14 @@
 // Draws the village square from above, out of the same numbers the game walks by.
-// Usage: node scripts/plan.mjs [out.png]
-import { readFileSync } from 'node:fs'
+// Usage: node scripts/plan.mjs [out.png], or node scripts/plan.mjs --json plan.json to give Blender the same numbers.
+import { readFileSync, writeFileSync } from 'node:fs'
 import { chromium } from '@playwright/test'
-import { HOUSES, SQUARE, STREETS, TOWER, TREES, WELL } from '../src/world/square/plan.ts'
+import * as plan from '../src/world/square/plan.ts'
+
+if (process.argv[2] === '--json') {
+  writeFileSync(process.argv[3], JSON.stringify(plan, null, 1))
+  process.exit()
+}
+const { HOUSES, SQUARE, STREETS, TOWER, TREES, WELL } = plan
 
 const out = process.argv[2] ?? 'docs/village-plan.png'
 const [X0, X1, Z0, Z1, K] = [-19, 29, -9.5, 39.5, 30]
