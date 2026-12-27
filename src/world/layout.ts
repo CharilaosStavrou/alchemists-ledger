@@ -10,7 +10,7 @@ export const PLAYER_RADIUS = 0.3
 export const EYE_HEIGHT = 1.4
 
 /** Where the player starts: both the desk and the hearth are in view. `yaw` 0 looks north. */
-export const SPAWN: Readonly<{ x: number; z: number; yaw: number }> = { x: 1.15, z: 1.35, yaw: 0.72 }
+export const SPAWN: Readonly<{ x: number; z: number; yaw: number }> = { x: 0.25, z: 0.95, yaw: 0.62 }
 
 export interface Obstacle {
   name: string
@@ -36,6 +36,17 @@ export const OBSTACLES: readonly Obstacle[] = [
   box('bottling table', 3.25, 0.8, 1, 1.86, 1.0),
   box('letter box', 1.75, 2.58, 1, 0.8, 1.0),
   box('cupboard', 3.06, 2.56, 1.38, 0.88, 2.1),
+]
+
+/** What hangs on walls and beams. Nobody bumps into it, but the camera must not look through it. */
+export const HANGING: readonly Obstacle[] = [
+  box('mantel', 0, -1.95, 3.42, 0.56, 2.1, 1.55),
+  box('chandelier', 0, 0.35, 1.04, 1.04, 2.64, 2.36),
+  box('lantern', -1.58, 2.78, 0.3, 0.44, 2, 1.2),
+  box('shelf by the door', -2.62, 2.87, 1, 0.26, 2, 1.4),
+  box('cloak', 0.6, 2.9, 0.5, 0.2, 1.95, 0.8),
+  box('pans', 3.66, -1.62, 0.18, 1.9, 2.1, 1.4),
+  box('bottles', 3.6, 0.86, 0.3, 1.8, 2.34, 1.4),
 ]
 
 export type StationId = 'desk' | 'shelf' | 'mortar' | 'cauldron' | 'alembic' | 'bottling' | 'delivery'

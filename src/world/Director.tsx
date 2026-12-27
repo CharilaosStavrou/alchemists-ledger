@@ -5,18 +5,16 @@ import { createClock } from '../sim/clock'
 import { advanceBrewery, canWalk, corkBottle, isPaused, useGame, type GameState } from '../state/game'
 import { useSettings } from '../state/settings'
 import { figure } from './character/Alchemist'
-import { EYE_HEIGHT, STATIONS } from './layout'
-import { DESK_TOP } from './models/room'
+import { BOOK, DESK_TOP, EYE_HEIGHT, STATIONS } from './layout'
 import { clampCamera, movePlayer, nearestStation } from './navigation'
 import { closeUp, controls, onScreen, player, pouring, view } from './runtime'
-import { BOOK } from './stations/LedgerBook'
 
 const WALK_SPEED = 2.7
 const REACH = 3.1
 const POUR_SECONDS = 1.7
 
 /** The two views of the book: closed on the table, and close over the open page. */
-const TITLE = { from: new THREE.Vector3(-3.72, 1.6, 2.3), to: new THREE.Vector3(-4.98, 0.86, 2.12) }
+const TITLE = { from: new THREE.Vector3(BOOK.x + 1.04, DESK_TOP + 0.74, BOOK.z + 0.10), to: new THREE.Vector3(BOOK.x - 0.24, DESK_TOP + 0.10, BOOK.z - 0.10) }
 const PAGE = { from: new THREE.Vector3(BOOK.x + 0.16, DESK_TOP + 0.62, BOOK.z), to: new THREE.Vector3(BOOK.x - 0.02, DESK_TOP, BOOK.z) }
 
 const turnToward = (from: number, to: number, rate: number, dt: number): number => {
@@ -120,8 +118,8 @@ export function Director() {
       want.eye.copy(TITLE.from)
       want.to.copy(TITLE.to)
       if (aspect < 1) {
-        want.eye.set(-3.75, 1.95, 2.36)
-        want.to.set(-4.86, 0.72, 2.36)
+        want.eye.set(BOOK.x + 1.02, DESK_TOP + 1.12, BOOK.z)
+        want.to.set(BOOK.x - 0.1, DESK_TOP - 0.1, BOOK.z)
       }
       want.eye.x += Math.sin(elapsedTime * 0.23) * 0.03 * sway
       want.eye.z += Math.sin(elapsedTime * 0.17) * 0.05 * sway
@@ -133,9 +131,9 @@ export function Director() {
     } else if (s.closing === 'showing') {
       // The closing looks back over the whole room, drifting a little.
       const drift = calm ? 0 : Math.sin(elapsedTime * 0.11) * 0.35
-      want.eye.set(3.9 + drift * 0.4, 1.95, 3.35 - Math.abs(drift) * 0.3)
-      want.to.set(-1.5 + drift, 1.05, -2.2)
-      fov = 52
+      want.eye.set(2.35 + drift * 0.4, 1.95, 1.75 - Math.abs(drift) * 0.3)
+      want.to.set(-1.3 + drift, 1.05, -1.5)
+      fov = 58
     } else if (s.station) {
       const { from, to } = STATIONS[s.station].camera
       want.eye.set(...from)
