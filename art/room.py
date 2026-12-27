@@ -907,20 +907,20 @@ def ledger_parts():
         if p.normals()[500][1] < 0:
             p.flip()
         q = p.copy().flip(); q.v[:, 1] = -q.v[:, 1]
-        q.uv = V([.5, .5]) + (q.uv - V([.5, .5])) * .06 + V([-.30, .42])
+        q.uv = q.v[[i for f in q.f for i in f]][:, [0, 2]] * 2.4                       # the inside: plain old leather
         rim = [i for i in range(n + 1)] + [(n + 1) * j + n for j in range(1, m + 1)] + [(n + 1) * m + i for i in range(n - 1, -1, -1)] + [(n + 1) * j for j in range(m - 1, 0, -1)]
         k = len(p.v)
         edge = Piece(np.vstack([p.v, q.v]), [(rim[i], rim[i - 1], rim[i - 1] + k, rim[i] + k) for i in range(len(rim))], np.tile([[.02, .02], [.03, .02], [.03, .03], [.02, .03]], (len(rim), 1)))
         c = edge.v[:k].mean(0); f = edge.f[len(rim) // 3]; a_, b_, c_ = (edge.v[f[i]] for i in (0, 1, 2))
         if np.cross(b_ - a_, c_ - a_) @ (a_ - c) < 0:
             edge.flip()
-        out_ = [p, q.tint(.8), edge.tint(.85)]
-        return out_ if up else [piece.move((0, 0, 0), (math.pi, 0, 0)) for piece in out_]
+        out_ = [('ledger', p), ('leather', q.tint(V([.50, .56, .40]))), ('ledger', edge.tint(.85))]
+        return out_ if up else [(name, piece.move((0, 0, 0), (math.pi, 0, 0))) for name, piece in out_]
 
-    for p in board(True):
-        out['board'].add('ledger', p)
-    for p in board(False):
-        out['under'].add('ledger', p)
+    for name, p in board(True):
+        out['board'].add(name, p)
+    for name, p in board(False):
+        out['under'].add(name, p)
     # Brass at the corners, cut like a leaf, with a stud. Two clasps on the edge.
     def corner_plate(sz):
         def at(s, t):
@@ -948,7 +948,7 @@ def ledger_parts():
         band_ = max(0, 1 - abs(((t * 6) % 1) - .5) / .10) if .04 < t < .96 else 0
         r_ = .030 + .0045 * min(1, band_ * 2) - .004 * (t < .02 or t > .98)
         return (.004 - math.sin(a) * r_, math.cos(a) * -(T / 2) * .98, (t - .5) * (L - .004))
-    p = sheet(16, 90, back, lambda s, t: (.06 + s * .03, .03 + t * .94))
+    p = sheet(16, 90, back, lambda s, t: (.148 + s * .022, .03 + t * .94))     # a strip without gold, but for the bands at both ends
     if p.normals()[17 * 40 + 8][0] > 0:
         p.flip()
     out['spine'].add('ledger', p.tint(.85))

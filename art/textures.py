@@ -483,26 +483,43 @@ def ledger():
     n = value_noise(1344, 5, 81, 6)[:h, :w]; fine = value_noise(1344, 60, 82, 4)[:h, :w]; mid = value_noise(1344, 16, 83, 4)[:h, :w]
     src = [np.asarray(Image.open(f'{SRC}/brown_leather/{q}.jpg').convert('RGB').resize((1024, 1024), Image.LANCZOS), float) / 255 for q in ('diff', 'nor')]
     grain = np.tile(src[0] @ LUMA, (2, 1))[:h]; grain = grain / grain.mean()
-    green = np.array([24, 76, 44]) / 255
-    c = green * (1 + (grain[..., None] - 1) * .9) * (.74 + .5 * n)[..., None]
-    # Handled for years: darker in the middle where hands lay, pale and brown at the rubbed edges.
-    rub = np.clip(1 - edge / .035, 0, 1) * (.35 + 1.2 * mid) + np.clip(fine * mid - .42, 0, 1) * 1.6
-    rub = np.clip(rub, 0, 1)
-    c = c * (1 - rub[..., None] * .75) + np.array([108, 92, 60]) / 255 * (rub[..., None] * .62)
+    # Once a rich green. A hundred years of hands and candle smoke have made it dark and brown.
+    green, smoke, raw = (np.array(q) / 255 for q in ([37, 62, 19], [48, 38, 17], [128, 92, 52]))
+    age = np.clip(.18 + .75 * (n - .35) + .35 * np.clip(1 - edge / .20, 0, 1), 0, .8)[..., None]
+    c = (green * (1 - age) + smoke * age) * (1 + (grain[..., None] - 1) * 1.1) * (.70 + .5 * mid)[..., None]
+    # The finish is rubbed off where it was held: ragged along the edges, most of all at the corners and by the clasps.
+    corner = np.hypot(np.minimum(x, w - x), np.minimum(y, h - y)) / w
+    opening = np.clip(1 - (w - x) / w / .05, 0, 1) * np.exp(-((y / h - .5) / .16) ** 2)
+    ragged = .55 * mid + .45 * fine
+    uneven = np.clip((value_noise(1344, 7, 88, 3)[:h, :w] - .32) * 2.6, 0, 1)
+    rub = np.clip((np.clip(1 - edge / .034, 0, 1) * (.22 + .66 * uneven) + np.clip(1 - corner / .15, 0, 1) * .66 + opening * .6 + ragged - .90) * 2.1, 0, 1)
+    rub = np.maximum(rub, np.clip(1 - edge / .008, 0, 1) * (.45 + .5 * uneven))                      # the very edge is nearly bare
+    rub = np.maximum(rub, np.clip(fine * mid - .44, 0, 1) * 1.8)
+    bare = raw * (.62 + .55 * fine)[..., None] * (1 + (grain[..., None] - 1) * .6)
+    c = c * (1 - rub[..., None]) + bare * rub[..., None]
+    # Dirt has settled beside every bare place. One cup too many stood here.
+    halo = np.asarray(Image.fromarray((rub * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(14)), float) / 255
+    c = c * (1 - .28 * np.clip(halo * 1.6 - rub, 0, 1))[..., None]
+    cup = np.hypot(x - w * .73, y - h * .845) / w + (n - .5) * .012
+    c = c * (1 - .30 * np.exp(-((cup - .105) / .006) ** 2) * (.4 + .9 * mid) - .10 * (cup < .105))[..., None]
+    # Dry leather cracks: a fine net, deepest near the spine.
+    net = np.abs(value_noise(1344, 26, 86, 3)[:h, :w] - .5) + .35 * np.abs(value_noise(1344, 70, 87, 2)[:h, :w] - .5)
+    crack = np.clip(1 - net / .030, 0, 1) * np.clip(.25 + np.clip(1 - x / w / .22, 0, 1) + np.clip(1 - edge / .10, 0, 1) * .6 - .5 * n, 0, 1)
+    c = c * (1 - .55 * crack[..., None])
     scratches = Image.new('L', (w, h), 0); sd = ImageDraw.Draw(scratches); r = np.random.default_rng(8)
-    for _ in range(170):
+    for i in range(260):
         px, py, a, L = r.random() * w, r.random() * h, r.uniform(0, math.tau), r.uniform(10, 150)
-        sd.line([px, py, px + math.cos(a) * L, py + math.sin(a) * L], fill=int(r.uniform(30, 130)), width=1)
+        sd.line([px, py, px + math.cos(a) * L, py + math.sin(a) * L], fill=int(r.uniform(30, 130)), width=2 if i % 24 == 0 else 1)
     scratches = np.asarray(scratches.filter(ImageFilter.GaussianBlur(.6)), float) / 255
-    c = c + scratches[..., None] * np.array([.10, .12, .09])
+    c = c + scratches[..., None] * np.array([.12, .10, .07])
     # Gold leaf: full in most places, thin or gone where it was touched most.
-    keep = np.clip((.80 - (fine * .55 + mid * .62) + .10) * 7, 0, 1)
-    keep = np.maximum(keep, .30) * (1 - .55 * rub) * (1 - .6 * scratches)
+    keep = np.clip((.80 - (fine * .55 + mid * .62) + .06) * 6, 0, 1)
+    keep = np.maximum(keep, .34) * (1 - .8 * rub) * (1 - .6 * scratches) * (1 - .5 * crack)
     leaf = g * keep
-    tone = np.array([206, 156, 72]) / 255 * (.80 + .35 * fine)[..., None]
+    tone = np.array([188, 138, 62]) / 255 * (.66 + .46 * fine)[..., None]
     c = c * (1 - .38 * g[..., None]) * (1 - leaf[..., None]) + tone * leaf[..., None]
     press = np.asarray(Image.fromarray((g * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.6)), float) / 255
-    m = normal_of(-press * .95 - scratches * .15, 3.0)
+    m = normal_of(-press * .95 - scratches * .15 - crack * .5 - rub * .25, 3.0)
     nn = np.tile(src[1], (2, 1, 1))[:h] * 2 - 1
     nn[..., :2] = nn[..., :2] * (1 - .6 * leaf[..., None]) * .9 + m[..., :2]
     nn /= np.linalg.norm(nn, axis=2, keepdims=True)
@@ -519,8 +536,9 @@ def pages():
         ink, red = Image.new('L', (w, h), 0), Image.new('L', (w, h), 0)
         d, e = ImageDraw.Draw(ink), ImageDraw.Draw(red)
         r = np.random.default_rng(20 + side)
-        words = (('Willow grows by still water. Take the bark in spring, when it peels in long strips, and dry it above the fire but never in the smoke. Three handfuls are enough for one pot. Grind it neither coarse nor to dust: coarse bark gives little, and dust clouds the brew. Let it simmer and do not let it boil, for what is bitter comes out last. When it has the colour of old honey, take it from the heat. Ash of oak is burned white and sifted twice. Keep it dry, and keep it from children.'),
-                 ('Iron is slow to warm and slow to cool. Whoever takes the wood away when it boils has taken it away too late. Copper is quick and honest, and glass hides nothing. Fill the still no more than half. Light a small flame, and wait. What comes over first is thin, what comes in the middle is good, and what comes last smells of the bottom. Stop at the red thread. A clean flask is worth more than a clever hand. Wash with sand and hot water, dry with linen, and set it upside down.'))[side].split()
+        # As much as the page holds. Where the text ends the page stays empty, it never begins again.
+        words = (('Willow grows by still water. Take the bark in spring, when it peels in long strips, and dry it above the fire but never in the smoke. Three handfuls and four ladles of water make one pot. Grind it like flour, and stop before it turns to dust, for dust clouds the brew. Let it simmer and do not let it boil, because what is bitter comes out last. When it has the colour of dark honey, take it from the heat. Ash must come from clean oak. Burn the wood until it is white, sift it twice, and keep it in a dry pot with a lid. Crush only the largest lumps. Ash is slow to give, so it wants a strong boil and a patient cook.'),
+                 ('Iron is slow to warm and slow to cool. Whoever takes the wood away when it boils has taken it away too late. Copper is quick and honest, and glass hides nothing. Never scrub a black pot bright. The black keeps the rust out. Do not fill the still to the neck, or it will spit. Light a small flame, and wait. One drop at a time is fast enough. What comes first is thin, what comes in the middle is good, and what comes last smells of the bottom. Stop at the red thread. A clean flask is worth more than a clever hand. Wash it with sand and hot water, dry it with linen, and set it upside down. Then let it rest.'))[side].split()
         at_word = 0
         f, big = ImageFont.truetype(FONT, 27), ImageFont.truetype(FONT, 58)
         x0, x1 = (74, w - 96) if side == 0 else (96, w - 74)
@@ -530,12 +548,13 @@ def pages():
         while y < h - 96:
             x = x0; right = x1 if not gap[0] - 20 < y < gap[1] else x0 + (x1 - x0) * .46
             while True:
-                t_ = words[at_word % len(words)]; L = f.getlength(t_)
-                if x + L > right:
+                if at_word == len(words) or x + f.getlength(words[at_word]) > right:
                     break
+                t_ = words[at_word]; L = f.getlength(t_)
                 at_word += 1
                 d.text((x, y + r.uniform(-1.2, 1.2)), t_, font=f, fill=int(r.uniform(150, 225))); x += L + 12
             y += 38
+        print(f'page {side}: {at_word} of {len(words)} words')
         ox, oy = x0 + (x1 - x0) * .74, (gap[0] + gap[1]) / 2
         if side == 0:          # a willow twig
             d.line([(ox - 8, oy + 118), (ox - 2, oy + 30), (ox + 10, oy - 60), (ox + 4, oy - 118)], fill=210, width=4)

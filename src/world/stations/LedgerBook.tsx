@@ -57,7 +57,7 @@ export function LedgerBook() {
   const looks = useMemo(() => {
     const written = art().pictures['page.colour']!
     const paper = (side: THREE.Side) => (level === 'low' ? new THREE.MeshLambertMaterial({ map: written, side }) : new THREE.MeshStandardMaterial({ map: written, roughness: 0.92, envMapIntensity: 0.5, side }))
-    return { ledger: movingMaterial('ledger', level, { envMapIntensity: 0.6 }, undefined, true), copper: movingMaterial('copper', level), paper: movingMaterial('paper', level), page: paper(THREE.FrontSide), sheet: paper(THREE.DoubleSide) } as Record<string, THREE.Material>
+    return { ledger: movingMaterial('ledger', level, { envMapIntensity: 0.3 }, undefined, true), leather: movingMaterial('leather', level, { envMapIntensity: 0.3 }, undefined, true), copper: movingMaterial('copper', level), paper: movingMaterial('paper', level), page: paper(THREE.FrontSide), sheet: paper(THREE.DoubleSide) } as Record<string, THREE.Material>
   }, [level])
   const root = useRef<THREE.Group>(null!)
   const hinge = useRef<THREE.Group>(null!)

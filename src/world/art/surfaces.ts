@@ -255,7 +255,7 @@ export function movingMaterial(name: string, level: Level, more: THREE.MeshStand
     return plain
   }
   const m = new THREE.MeshStandardMaterial({ map, normalMap, vertexColors: true, roughness: look.rough ?? 1, metalness: 0, ...more })
-  // On cloth and leather this weakens only what is mirrored. Light that comes back from the walls arrives in full.
+  // On cloth and leather this weakens only what is mirrored, and never on gold. Light that comes back from the walls arrives in full.
   const mirrored = worn ? m.envMapIntensity : 1
   if (worn) m.envMapIntensity = 1
   m.normalScale.setScalar(look.relief ?? 1)
@@ -266,7 +266,7 @@ export function movingMaterial(name: string, level: Level, more: THREE.MeshStand
       s.fragmentShader = oneSurfaceRead(s.fragmentShader)
         // Rough cloth does not mirror the window at its edges the way glass would.
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90 *= 1.0 - 0.94 * smoothstep(0.3, 0.7, material.roughness);')
-        .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= surfaceTexel.r; reflectedLight.indirectSpecular *= surfaceTexel.r * ${mirrored.toFixed(2)};${worn ? `reflectedLight.directSpecular *= ${mirrored.toFixed(2)};${constant('material.diffuseContribution')}` : ''}`)
+        .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= surfaceTexel.r; reflectedLight.indirectSpecular *= surfaceTexel.r * mix(${mirrored.toFixed(2)}, 1.0, metalnessFactor);${worn ? `reflectedLight.directSpecular *= mix(${mirrored.toFixed(2)}, 1.0, metalnessFactor);${constant('material.diffuseContribution')}` : ''}`)
       if (!embers) return
       // Glowing wood: bright in the cracks of the bark, where the picture is dark.
       s.uniforms.embers = embers
