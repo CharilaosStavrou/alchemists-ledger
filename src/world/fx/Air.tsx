@@ -1,13 +1,16 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo } from 'react'
 import * as THREE from 'three'
-import { art } from '../art/load'
-import { ROOM } from '../layout'
-import { WINDOW } from '../models/room'
 import { chance } from './Instances'
 
-/** The small window beside the hearth, and the way its light falls. */
-const NORTH = { x: 2.12, y: 1.74, z: -4.3, width: 0.56, height: 0.8, reach: [-0.35, -1.35, 2.3] } as const
+type V3 = readonly [number, number, number]
+/** The two windows: their middle, the two edges that span them, and the way their light falls. */
+const WINDOWS: readonly { at: V3; across: V3; down: V3; reach: V3 }[] = [
+  { at: [2.12, 1.74, -3.05], across: [0.56, 0, 0], down: [0, -0.8, 0], reach: [-0.35, -1.35, 2.3] },
+  { at: [-3.8, 1.86, 1.97], across: [0, 0, 1.08], down: [0, -0.92, 0], reach: [2.5, -1.5, -0.35] },
+]
+
+const vectors = (key: 'at' | 'across' | 'down' | 'reach') => ({ value: WINDOWS.map((w) => new THREE.Vector3(...w[key])) })
 
 /** Fine dust, seen only where the cool light of the window passes. */
 export function DustMotes({ count }: { count: number }) {
@@ -15,19 +18,23 @@ export function DustMotes({ count }: { count: number }) {
     const g = new THREE.BufferGeometry()
     const at: number[] = []
     const seed: number[] = []
+    const which: number[] = []
     for (let i = 0; i < count; i++) {
       at.push(chance(i, 1), chance(i, 2), chance(i, 3))
       seed.push(chance(i, 4))
+      which.push(i % 5 < 2 ? 0 : 1)
     }
+    g.setAttribute('which', new THREE.Float32BufferAttribute(which, 1))
     g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
     g.setAttribute('seed', new THREE.Float32BufferAttribute(seed, 1))
     const m = new THREE.ShaderMaterial({
-      uniforms: { time: { value: 0 }, scale: { value: 1 }, from: { value: new THREE.Vector3(NORTH.x, NORTH.y, NORTH.z) }, size: { value: new THREE.Vector2(NORTH.width, NORTH.height) }, reach: { value: new THREE.Vector3(...NORTH.reach) } },
+      uniforms: { time: { value: 0 }, scale: { value: 1 }, from: vectors('at'), across: vectors('across'), down: vectors('down'), reach: vectors('reach') },
       vertexShader: /* glsl */ `
-        attribute float seed; uniform float time, scale; uniform vec3 from, reach; uniform vec2 size; varying float vBright;
+        attribute float seed, which; uniform float time, scale; uniform vec3 from[2], across[2], down[2], reach[2]; varying float vBright;
         void main() {
           float along = fract(position.z + time * 0.006 * (0.4 + seed));
-          vec3 p = from + reach * along + vec3((position.x - 0.5) * size.x, (position.y - 0.5) * size.y, 0.0) * (1.0 + along * 0.35);
+          int w = int(which + 0.5);
+          vec3 p = from[w] + reach[w] * along + (across[w] * (position.x - 0.5) + down[w] * (position.y - 0.5)) * (1.0 + along * 0.35);
           p += vec3(sin(time * 0.21 + seed * 40.0), sin(time * 0.17 + seed * 70.0) - 0.4, cos(time * 0.19 + seed * 50.0)) * 0.07;
           vec4 view = modelViewMatrix * vec4(p, 1.0);
           vBright = sin(along * 3.1416) * (0.5 + 0.5 * sin(time * (0.4 + seed) + seed * 90.0)) * smoothstep(0.5, 1.2, -view.z);
@@ -48,7 +55,7 @@ export function DustMotes({ count }: { count: number }) {
   return <points geometry={geometry} material={material} frustumCulled={false} />
 }
 
-/** The dusk outside, and the pale beam it throws past the hearth. */
+/** The pale beams that the dusk throws into the room. */
 export function WindowLight() {
   const { beam, material } = useMemo(() => {
     const positions: number[] = []
@@ -67,8 +74,10 @@ export function WindowLight() {
         }
       }
     }
-    const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
-    sheets(v(NORTH.x - NORTH.width / 2, NORTH.y + NORTH.height / 2, NORTH.z), v(NORTH.width, 0, 0), v(0, -NORTH.height, 0), v(...NORTH.reach), 7)
+    for (const w of WINDOWS) {
+      const [at, across, down, reach] = [w.at, w.across, w.down, w.reach].map((q) => new THREE.Vector3(...q)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3]
+      sheets(at.addScaledVector(across, -0.5).addScaledVector(down, -0.5), across, down, reach, 7)
+    }
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
@@ -85,13 +94,5 @@ export function WindowLight() {
     })
     return { beam: g, material: m }
   }, [])
-  return (
-    <>
-      <mesh position={[ROOM.minX - 0.12, WINDOW.y, WINDOW.z]} rotation={[0, Math.PI / 2, 0]}>
-        <planeGeometry args={[WINDOW.width, WINDOW.height]} />
-        <meshBasicMaterial map={art().pictures['dusk.colour']!} color="#c9d4ee" />
-      </mesh>
-      <mesh geometry={beam} material={material} frustumCulled={false} renderOrder={7} />
-    </>
-  )
+  return <mesh geometry={beam} material={material} frustumCulled={false} renderOrder={7} />
 }
