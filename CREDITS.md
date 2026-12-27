@@ -36,6 +36,19 @@ Everything below is **CC0** (public domain). The files in this repository are sm
 | Ash and powders | [burned_ground_01](https://polyhaven.com/a/burned_ground_01) | Rob Tuytel |
 | Stoneware, wax | [grey_plaster_02](https://polyhaven.com/a/grey_plaster_02) | Rob Tuytel |
 
+And in the square:
+
+| Used for | Texture | Author |
+|---|---|---|
+| Cobbles | [cobblestone_floor_04](https://polyhaven.com/a/cobblestone_floor_04) | Rob Tuytel |
+| Mud, and the floor of the smithy | [brown_mud_02](https://polyhaven.com/a/brown_mud_02) | Rob Tuytel |
+| Sand for the new paving | [gravelly_sand](https://polyhaven.com/a/gravelly_sand) | Dario Barresi |
+| Grass | [leafy_grass](https://polyhaven.com/a/leafy_grass) | Charlotte Baglioni |
+| Walls of rough stone | [rustic_stone_wall](https://polyhaven.com/a/rustic_stone_wall) | Dimitrios Savva |
+| Thatch and hay | [reed_roof_04](https://polyhaven.com/a/reed_roof_04) | Rob Tuytel |
+| Shingles | [roof_slates_02](https://polyhaven.com/a/roof_slates_02) | Rob Tuytel |
+| Red tiles | [clay_roof_tiles_03](https://polyhaven.com/a/clay_roof_tiles_03) | Amal Kumar |
+
 ### Props, from Poly Haven
 
 | Prop | Model | Author |
@@ -79,7 +92,11 @@ Everything below is **CC0** (public domain). The files in this repository are sm
 | Plant on the sill | [celandine_01](https://polyhaven.com/a/celandine_01) | Rob Tuytel, Rico Cilliers |
 | Spectacles | [round_spectacles](https://polyhaven.com/a/round_spectacles) | Sean Buckley |
 
-The picture sheets also hold `wooden_stool_01` and `weed_plant_02` (Poly Haven, CC0), which are not used yet.
+| Leaves of the trees and the creeper | [island_tree_02](https://polyhaven.com/a/island_tree_02) | Rob Tuytel, Rico Cilliers |
+| Grass between the stones | [grass_medium_01](https://polyhaven.com/a/grass_medium_01) | Rob Tuytel, Rico Cilliers |
+| Dandelions | [dandelion_01](https://polyhaven.com/a/dandelion_01) | Rob Tuytel, Rico Cilliers |
+
+Barrels, buckets, crates, baskets, lanterns and pans of the list above stand in the square as well. The picture sheets also hold `wooden_stool_01` and `weed_plant_02` (Poly Haven, CC0), which are not used yet.
 
 ### The alchemist, from the MakeHuman community
 
@@ -94,10 +111,23 @@ The body was made with [MPFB 2.0.18](https://extensions.blender.org/add-ons/mpfb
 | Boots | Ankle Boots Male | Margaret Toigo | [shoes 01](https://static.makehumancommunity.org/assets/assetpacks/shoes01.html) |
 | Trousers | Wool Pants | Margaret Toigo | [pants 01](https://static.makehumancommunity.org/assets/assetpacks/pants01.html) |
 
+### Bram, from the MakeHuman community
+
+Made in the same way, with other bones, another face and other clothes. All of it is CC0.
+
+| Part | Asset | Author | Pack |
+|---|---|---|---|
+| Body, eyes (`high-poly`, `brownlight_eye`), eyelashes, teeth, and the line where his hair would begin (`short04`) | MakeHuman system assets | MakeHuman team | [system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Skin | Old Slavic Male | jartur69 | [skins 02](https://static.makehumancommunity.org/assets/assetpacks/skins02.html) |
+| Shirt, trousers, boots | Viking Tunic, Pants and Boots | RehmanPolanski | [suits 02](https://static.makehumancommunity.org/assets/assetpacks/suits02.html) |
+| Where the beard grows. The hairs themselves are made in `art/smith.py` | Beard Sigmund | grinsegold | [bodyparts 05](https://static.makehumancommunity.org/assets/assetpacks/bodyparts05.html) |
+| How his face moves | ARKit style face units | Mika Suominen | [faceunits 01](https://static.makehumancommunity.org/assets/assetpacks/faceunits01.html) |
+
 ### Movement, by Quaternius
 
 | Clips | Source |
 |---|---|
+| Bram: standing, walking, talking, sitting | [Universal Animation Library](https://opengameart.org/content/universal-animation-library) |
 | Breathing, walk, jog | [Universal Animation Library](https://opengameart.org/content/universal-animation-library) |
 | Carry | [Universal Animation Library 2](https://opengameart.org/content/universal-animation-library-2) |
 
@@ -124,6 +154,9 @@ All of them are **CC0**. `art/sound.py` cut, cleaned, levelled and looped them. 
 | Crickets | [Crickets Ambient Noise - loopable](https://opengameart.org/content/crickets-ambient-noise-loopable) | Wolfgang_ |
 | Voices in the village | [Crowd Shouting/Speaking Ambience](https://opengameart.org/content/crowd-shoutingspeaking-ambience) | StarNinjas |
 | Anvil | [Blacksmith's Hammer](https://opengameart.org/content/blacksmiths-hammer) | VishwaJai |
+| The long ring of the anvil, heard beside it | [Hammer on Anvil](https://opengameart.org/content/hammer-on-anvil) | themightyglider |
+| Rain on the stones | [Rain (loopable)](https://opengameart.org/content/rain-loopable) | Ylmir |
+| Steps in mud and in the wet | [25 CC0 mud sfx](https://opengameart.org/content/25-cc0-mud-sfx) | rubberduck |
 
 ### Made for this game
 
@@ -134,10 +167,12 @@ All of them are **CC0**. `art/sound.py` cut, cleaned, levelled and looped them. 
 | Cap, cape, hood, apron, pouch, straps, cuffs and seams of the gloves, and the way he stands | `art/character.py` |
 | Fire, simulated in Blender | `art/fire.py` |
 | Baked light and reflections | `art/bake.py` |
+| The square: houses, church, well, cobbled street, smithy with forge, bellows, anvil and tools, cart, gate, walls, trees, and the painted signs | `art/village.py`, `art/village_textures.py`, `art/bake_village.py` |
+| Bram: his face, beard, apron, belt and wrist straps, scars and soot, and every movement of his work | `art/smith.py`, `art/smith_textures.py`, `src/world/square` |
 | Leather cover and pages of the Ledger, pattern of the rug, hammered iron and copper, labels, cracks and stains, sawn wood, cobweb | `art/textures.py` |
 | The cat: its shape, bones, coat and fur, and the way it moves | `art/cat.py`, `src/world/cat` |
 | Sky, sun, moon, stars, clouds, the hills and the village outside, rain on the glass | `src/world/sky` |
-| Bubbling, drops, hiss of damp wood, bellows, church bell, the sounds of a good and of a failed brew | `art/sound.py` |
+| Bubbling, drops, hiss of damp wood, bellows large and small, steam of the trough, the well, leaves in the wind, water from the eaves, church bell, the sounds of a good and of a failed brew | `art/sound.py` |
 | Wind in the chimney | `src/sound/chimney.ts` |
 | Lute: *The Ledger* and *Rain on the Sill*, composed for this game, and *Greensleeves*, a tune of the 16th century in the public domain, arranged for this game. The strings are calculated, nobody was recorded | `art/lute.py` |
 | Brew, steam, flames, sparks, dust, fur | `src/world` |
