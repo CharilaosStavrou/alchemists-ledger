@@ -81,22 +81,25 @@ export function Fire({ at, radius, height, power, count = 6 }: { at: [number, nu
   return <mesh geometry={geometry} material={material} frustumCulled={false} renderOrder={4} />
 }
 
+/** The logs as the flames see them: round bars with a middle (w is their radius, 0 for none) and a direction (w is half their length). */
+export const bars = Array.from({ length: 5 }, () => ({ middle: new THREE.Vector4(), along: new THREE.Vector4(1, 0, 0, 0) }))
+
 /** Half the width, the height and half the depth of the space the fire may fill. */
 const SPACE = [0.52, 0.48, 0.46] as const
 
 /**
  * The body of the fire under the cauldron: a low, deep bed of flame. The simulated flames are turned into round tongues,
  * and every pixel looks through them step by step, so it is as deep from above as from the front. Fire rises out of it.
- * The pot and the hearth stop the look where they stand.
+ * The pot, the logs and the hearth stop the look where they stand.
  */
 export function Blaze({ at, power, steps }: { at: [number, number, number]; power: () => number; steps: number }) {
   const { geometry, material } = useMemo(() => {
     const m = new THREE.ShaderMaterial({
       defines: { STEPS: steps },
-      uniforms: { sheet: { value: art().pictures['fire.flame'] }, cloudy: { value: cloudy }, time: { value: 0 }, power: { value: 0 }, at: { value: new THREE.Vector3(...at) }, space: { value: new THREE.Vector3(...SPACE) }, ground: { value: HEARTH_FLOOR + 0.03 }, pot: { value: new THREE.Vector3(POT.x, 0.795, POT.z) } },
+      uniforms: { sheet: { value: art().pictures['fire.flame'] }, cloudy: { value: cloudy }, time: { value: 0 }, power: { value: 0 }, at: { value: new THREE.Vector3(...at) }, space: { value: new THREE.Vector3(...SPACE) }, ground: { value: HEARTH_FLOOR + 0.03 }, pot: { value: new THREE.Vector3(POT.x, 0.795, POT.z) }, middle: { value: bars.map((b) => b.middle) }, along: { value: bars.map((b) => b.along) } },
       vertexShader: 'varying vec3 vPlace; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vPlace = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
       fragmentShader: /* glsl */ `
-        uniform sampler2D sheet, cloudy; uniform float time, power, ground; uniform vec3 at, space, pot; varying vec3 vPlace;
+        uniform sampler2D sheet, cloudy; uniform float time, power, ground; uniform vec3 at, space, pot; uniform vec4 middle[5], along[5]; varying vec3 vPlace;
         vec2 cell(float f, vec2 u) { f = mod(f, 64.0); return texture2D(sheet, (vec2(mod(f, 8.0), floor(f / 8.0)) + clamp(vec2(u.x, 1.0 - u.y), 0.012, 0.988)) / 8.0).rg; }
         void main() {
           vec3 way = normalize(vPlace - cameraPosition);
@@ -108,9 +111,20 @@ export function Blaze({ at, power, steps }: { at: [number, number, number]; powe
           vec3 size = vec3(0.432, 0.232, 0.432), o = (cameraPosition - pot) / size, d = way / size;
           float qa = dot(d, d), qb = dot(o, d), qc = dot(o, o) - 1.0, root = qb * qb - qa * qc;
           if (root > 0.0) { float hit = (-qb - sqrt(root)) / qa; if (hit > 0.0) far = min(far, hit); }
+          for (int i = 0; i < 5; i++) {
+            if (middle[i].w <= 0.0) continue;
+            vec3 m = cameraPosition - middle[i].xyz, axis = along[i].xyz;
+            float ends = along[i].w, turned = dot(axis, way), start = dot(axis, m);
+            float wa = 1.0 - turned * turned, wb = dot(m, way) - start * turned, wc = dot(m, m) - start * start - middle[i].w * middle[i].w, w = wb * wb - wa * wc;
+            if (w < 0.0) continue;
+            w = sqrt(w);
+            float hit = (-wb - w) / max(wa, 1e-5), side = start + hit * turned;
+            if (abs(side) > ends) { hit = (sign(side) * ends - start) / turned; if (abs(wb + wa * hit) > w) continue; }
+            if (hit > 0.0) far = min(far, hit);
+          }
           if (far <= near) discard;
           float p = min(power, 1.35), tall = 0.17 + 0.25 * min(p, 1.2);
-          float stride = (far - near) / float(STEPS), t = near + stride * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          float stride = (far - near) / float(STEPS), t = near + stride * fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(floor(time * 60.0), 64.0), vec2(0.06711056, 0.00583715))));
           float f = time * 23.0;
           vec3 light = vec3(0.0); float through = 1.0;
           for (int i = 0; i < STEPS; i++, t += stride) {

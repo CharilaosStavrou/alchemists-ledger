@@ -9,7 +9,7 @@ import { loose } from '../art/Room'
 import { roomSeen } from '../art/light'
 import { movingMaterial } from '../art/surfaces'
 import { type BrewState, BrewSurface, Bubbles } from '../fx/Brew'
-import { Blaze, Fire } from '../fx/Flames'
+import { bars, Blaze, Fire } from '../fx/Flames'
 import { chance, Instances } from '../fx/Instances'
 import { SoftPuffs } from '../fx/SoftPuffs'
 import { Sparks } from '../fx/Sparks'
@@ -81,6 +81,12 @@ function Logs({ embers }: { embers: THREE.IUniform<number> }) {
   const level = useLevel()
   const parts = useMemo(() => loose('log'), [])
   const materials = useMemo(() => parts.map((p) => movingMaterial(p.name, level, p.name === 'sawn' ? { roughness: 0.9 } : {}, p.name === 'bark' ? embers : undefined)), [parts, level, embers])
+  const at = useMemo(() => new THREE.Object3D(), [])
+  const shape = useMemo(() => {
+    const box = new THREE.Box3()
+    for (const p of parts) box.union(new THREE.Box3().setFromBufferAttribute(p.geometry.getAttribute('position') as THREE.BufferAttribute))
+    return { half: (box.max.x - box.min.x) / 2, radius: (box.max.y - box.min.y + box.max.z - box.min.z) / 4 }
+  }, [parts])
   const place = ({ at: o }: { at: THREE.Object3D }, i: number): boolean => {
     const { fuel } = useGame.getState().brewery.cauldron
     const shown = Math.ceil(fuel - 0.15)
@@ -92,6 +98,15 @@ function Logs({ embers }: { embers: THREE.IUniform<number> }) {
     o.scale.set(1, left, left)
     return true
   }
+  // The flames have to know where the logs lie.
+  useFrame(() => {
+    bars.forEach(({ middle, along }, i) => {
+      if (!place({ at }, i)) return void (middle.w = 0)
+      const { y: a, z: lift } = at.rotation
+      middle.set(at.position.x, at.position.y, at.position.z, shape.radius * at.scale.y * 0.97)
+      along.set(Math.cos(lift) * Math.cos(a), Math.sin(lift), -Math.cos(lift) * Math.sin(a), shape.half)
+    })
+  })
   return parts.map((p, i) => <Instances key={p.name} count={LOGS.length} geometry={p.geometry} material={materials[i]!} place={place} />)
 }
 
