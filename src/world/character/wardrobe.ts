@@ -26,7 +26,7 @@ const PAINT: Record<string, [name: string, more?: THREE.MeshStandardMaterialPara
   'hat/cap': ['wool', { roughness: 1, envMapIntensity: 0.4 }],
   'gloves/leather': ['leather', { envMapIntensity: 0.55 }],
   'outfit/robe': ['robe', { envMapIntensity: 0.4 }],
-  'outfit/hood': ['cloak', { envMapIntensity: 0.4 }],
+  'outfit/hood': ['cloak', { color: new THREE.Color(1.35, 1.35, 1.35), envMapIntensity: 0.4 }],
   'outfit/trousers': ['wool'],
   'outfit/boots': ['leather', { roughness: 0.92, envMapIntensity: 0.6 }],
   'outfit/straps': ['leather', { envMapIntensity: 0.5 }],

@@ -230,12 +230,14 @@ export function bakedMaterial(name: string, mapped: boolean, level: Level): THRE
 /**
  * The eye corrects for coloured light: green wool stays green beside a fire and at a blue window.
  * So on what a person wears only part of the light's own colour is kept.
+ * It also adapts to the dark. In shade, what comes back from the walls counts for more, and in full light for no more than it is.
  */
 const CONSTANT = /* glsl */ `
   vec3 fell = reflectedLight.directDiffuse / max(material.diffuseContribution, vec3(0.004));
   vec3 around_ = reflectedLight.indirectDiffuse / max(material.diffuseContribution, vec3(0.004));
   fell = mix(vec3(dot(fell, vec3(0.36, 0.50, 0.14))) * vec3(1.06, 0.99, 0.90), fell, 0.34);
   around_ = mix(vec3(dot(around_, vec3(0.36, 0.50, 0.14))), around_, 0.4);
+  around_ *= 1.0 + 3.2 * (1.0 - smoothstep(0.0, 0.3, dot(fell + around_, vec3(0.36, 0.50, 0.14))));
   reflectedLight.directDiffuse = fell * material.diffuseContribution;
   reflectedLight.indirectDiffuse = around_ * material.diffuseContribution;`
 
@@ -245,6 +247,9 @@ export function movingMaterial(name: string, level: Level, more: THREE.MeshStand
   const look = LOOKS[name] ?? {}
   if (level === 'low') return new THREE.MeshLambertMaterial({ map, vertexColors: true, ...(more.alphaTest ? { alphaTest: more.alphaTest } : {}), ...(more.transparent ? { transparent: true, depthWrite: false } : {}), side: more.side ?? THREE.FrontSide })
   const m = new THREE.MeshStandardMaterial({ map, normalMap, vertexColors: true, roughness: look.rough ?? 1, metalness: 0, ...more })
+  // On cloth and leather this weakens only what is mirrored. Light that comes back from the walls arrives in full.
+  const mirrored = worn ? m.envMapIntensity : 1
+  if (worn) m.envMapIntensity = 1
   m.normalScale.setScalar(look.relief ?? 1)
   if (surface) {
     m.defines = { ...m.defines, SURFACE_MAP: '', ...(embers && name === 'ash' ? { COAL: '' } : {}) }
@@ -253,15 +258,15 @@ export function movingMaterial(name: string, level: Level, more: THREE.MeshStand
       s.fragmentShader = oneSurfaceRead(s.fragmentShader)
         // Rough cloth does not mirror the window at its edges the way glass would.
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90 *= 1.0 - 0.94 * smoothstep(0.3, 0.7, material.roughness);')
-        .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= surfaceTexel.r; reflectedLight.indirectSpecular *= surfaceTexel.r;${worn ? CONSTANT : ''}`)
+        .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= surfaceTexel.r; reflectedLight.indirectSpecular *= surfaceTexel.r * ${mirrored.toFixed(2)};${worn ? CONSTANT : ''}`)
       if (!embers) return
       // Glowing wood: bright in the cracks of the bark, where the picture is dark.
       s.uniforms.embers = embers
       s.fragmentShader = s.fragmentShader
         .replace('void main() {', 'uniform float embers;\nvoid main() {')
-        .replace('#include <emissivemap_fragment>', 'float crack = smoothstep(0.55, 0.12, surfaceTexel.r);\n // Coals wear grey ash on top and glow at the sides and below.\n #ifdef COAL\n crack = smoothstep(0.45, -0.5, inverseTransformDirection(normal, viewMatrix).y + (surfaceTexel.g - 0.8) * 1.5) * 0.85;\n #endif\n totalEmissiveRadiance += vec3(1.0, 0.19, 0.015) * crack * crack * embers * 1.1 + vec3(0.9, 0.12, 0.01) * embers * 0.012;')
+        .replace('#include <emissivemap_fragment>', 'float crack = smoothstep(0.55, 0.12, surfaceTexel.r);\n // Coals wear grey ash on top and glow at the sides and below.\n #ifdef COAL\n float flake = texture2D(map, vMapUv).r;\n crack = smoothstep(0.5, -0.6, inverseTransformDirection(normal, viewMatrix).y + (flake - 0.12) * 3.0) * (0.45 + 0.6 * smoothstep(0.22, 0.03, flake));\n #endif\n totalEmissiveRadiance += vec3(1.0, 0.19, 0.015) * crack * crack * embers * 1.1 + vec3(0.9, 0.12, 0.01) * embers * 0.012;')
     }
-    m.customProgramCacheKey = () => `moving-surface-${embers ? name : ''}-${worn}`
+    m.customProgramCacheKey = () => `moving-surface-${embers ? name : ''}-${worn}-${mirrored}`
   }
   return m
 }
