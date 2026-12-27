@@ -298,13 +298,15 @@ export function sunlit(m: THREE.Material, wearer?: THREE.IUniform<THREE.Vector3>
       '#include <lights_fragment_begin>',
       /* glsl */ `#include <lights_fragment_begin>
       {
-        // A little off the skin: what throws the shadow is a simpler shape than what is seen.
-        float falls = beamAt(vBeam + inverseTransformDirection(nonPerturbedNormal, viewMatrix) * 0.022 + beamFrom * 0.018);
-        vec3 toSun = geometryNormal;
+        vec3 toSun = geometryNormal, sunAt = normalize((viewMatrix * vec4(beamFrom, 0.0)).xyz);
+        float falls = beamLight.r + beamLight.b;
         ${wearer ? 'vec3 round_ = normalize(vec3(vBeam.x - wearer.x, 1e-4, vBeam.z - wearer.z)); falls *= smoothstep(0.16, 0.70, dot(round_.xz, normalize(beamFrom.xz))); toSun = normalize(toSun + (viewMatrix * vec4(round_, 0.0)).xyz * 0.7);' : ''}
+        // The shadow is only looked up where there is light to lose. A little off the skin, because what throws it is a simpler shape than what is seen.
+        if (falls > 0.0 && dot(toSun, sunAt) > 0.0) falls = min(falls / (beamLight.r + beamLight.b), 1.0) * beamAt(vBeam + inverseTransformDirection(nonPerturbedNormal, viewMatrix) * 0.022 + beamFrom * 0.018);
+        else falls = 0.0;
         if (falls > 0.0) {
           directLight.color = beamLight * falls * ${SUN_POWER.toFixed(4)};
-          directLight.direction = normalize((viewMatrix * vec4(beamFrom, 0.0)).xyz);
+          directLight.direction = sunAt;
           directLight.visible = true;
           vec3 shine = reflectedLight.directSpecular;
           RE_Direct(directLight, geometryPosition, toSun, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
