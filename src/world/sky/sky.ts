@@ -48,7 +48,7 @@ vec3 starsAt(vec3 d) {
 /** What stands in this direction, from the ground up. d has length one. */
 vec3 skyAt(vec3 d) {
   float up = max(d.y, 0.0), toSun = max(dot(d, sunAt), 0.0), toMoon = max(dot(d, moonAt), 0.0);
-  vec3 c = mix(skyLow, skyHigh, smoothstep(0.0, 1.0, pow(max(up, 0.0), 0.55)));
+  vec3 c = mix(skyLow, skyHigh, smoothstep(0.0, 1.0, pow(max(up, 0.0), 0.44)));
   // Near the sun the horizon burns, farther away it only blushes.
   c += skyGlow * (pow(max(toSun, 0.0), 5.0) * 0.30 + pow(max(toSun, 0.0), 40.0) * 0.55) * (1.0 - up * 0.6);
   c += starsAt(d) * weather.w * smoothstep(0.0, 0.16, d.y);

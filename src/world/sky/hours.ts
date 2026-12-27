@@ -29,12 +29,12 @@ export const HOURS: readonly Hour[] = [
   { at: 4.4, room: [0.36, 0.6, 1.35], high: [0.004, 0.009, 0.028], low: [0.013, 0.023, 0.054], glow: [0.013, 0.023, 0.054], eye: 1.76 },
   { at: 5.4, room: [1.25, 1.35, 2.3], high: [0.045, 0.080, 0.210], low: [0.22, 0.17, 0.24], glow: [0.8, 0.24, 0.12], eye: 1.7 },
   { at: 6.4, room: [3.9, 3.1, 3.5], high: [0.13, 0.21, 0.46], low: [0.95, 0.52, 0.42], glow: [0.95, 0.52, 0.42], eye: 1.5 },
-  { at: 8, room: [9.5, 8.9, 9.0], high: [0.3, 0.62, 1.45], low: [1.25, 1.22, 1.28], glow: [1.25, 1.22, 1.28], eye: 1.3 },
-  { at: 11, room: [14.5, 14.8, 15.4], high: [0.28, 0.72, 1.95], low: [1.1, 1.5, 2.1], glow: [1.1, 1.5, 2.1], eye: 1.12 },
-  { at: 14, room: [14.5, 14.6, 15.0], high: [0.28, 0.72, 1.95], low: [1.16, 1.5, 2.02], glow: [1.16, 1.5, 2.02], eye: 1.12 },
-  { at: 16.6, room: [11.5, 10.0, 8.4], high: [0.28, 0.56, 1.25], low: [1.55, 1.2, 0.82], glow: [1.5, 0.85, 0.32], eye: 1.22 },
-  { at: 18.2, room: [7.0, 4.6, 2.9], high: [0.2, 0.3, 0.58], low: [1.35, 0.58, 0.17], glow: [2.6, 0.92, 0.14], eye: 1.36 },
-  { at: 19.5, room: [3.5, 2.3, 2.5], high: [0.08, 0.12, 0.33], low: [0.86, 0.27, 0.1], glow: [1.8, 0.42, 0.06], eye: 1.54 },
+  { at: 8, room: [9.5, 8.9, 9.0], high: [0.2, 0.5, 1.3], low: [0.92, 0.92, 1.02], glow: [0.92, 0.92, 1.02], eye: 1.3 },
+  { at: 11, room: [14.5, 14.8, 15.4], high: [0.16, 0.52, 1.62], low: [0.66, 1.0, 1.55], glow: [0.66, 1.0, 1.55], eye: 1.12 },
+  { at: 14, room: [14.5, 14.6, 15.0], high: [0.16, 0.52, 1.62], low: [0.7, 1.0, 1.5], glow: [0.7, 1.0, 1.5], eye: 1.12 },
+  { at: 16.6, room: [11.5, 10.0, 8.4], high: [0.2, 0.44, 1.05], low: [1.02, 0.8, 0.55], glow: [1.3, 0.68, 0.22], eye: 1.22 },
+  { at: 18.2, room: [7.0, 4.6, 2.9], high: [0.15, 0.22, 0.46], low: [0.86, 0.34, 0.085], glow: [1.8, 0.58, 0.075], eye: 1.36 },
+  { at: 19.5, room: [3.5, 2.3, 2.5], high: [0.065, 0.095, 0.27], low: [0.6, 0.175, 0.06], glow: [1.45, 0.3, 0.04], eye: 1.54 },
   { at: 20.4, room: [1.36, 1.972, 3.4], high: [0.026, 0.072, 0.235], low: [0.20, 0.22, 0.36], glow: [0.95, 0.27, 0.08], eye: 1.7 },
   { at: 21.6, room: [0.6, 0.92, 1.95], high: [0.007, 0.016, 0.055], low: [0.030, 0.046, 0.110], glow: [0.10, 0.03, 0.02], eye: 1.74 },
   { at: 22.6, room: [0.36, 0.6, 1.35], high: [0.004, 0.009, 0.028], low: [0.013, 0.023, 0.054], glow: [0.013, 0.023, 0.054], eye: 1.76 },
@@ -107,7 +107,7 @@ export function lightAt(time: number, air: Air, out: Light): Light {
   out.beam.setRGB(0, 0, 0)
   if (sunUp > 0) {
     const low = 1 - smooth(out.sun.y, 0.15, 0.8)
-    out.beam.setRGB(58, lerp(54, 26, low), lerp(47, 7, low)).multiplyScalar(sunUp * open)
+    out.beam.setRGB(38, lerp(35, 14.5, low), lerp(30, 2.6, low)).multiplyScalar(sunUp * open)
     out.from.copy(out.sun)
   } else if (dark > 0.5) {
     out.beam.setRGB(1.3, 1.95, 3.5).multiplyScalar(moonUp * open * smooth(dark, 0.5, 1))
@@ -115,7 +115,7 @@ export function lightAt(time: number, air: Air, out: Light): Light {
   }
 
   const lit = out.room.r * 0.3 + out.room.g * 0.5 + out.room.b * 0.2
-  out.bright.copy(out.low).lerp(out.glow, 0.35).multiplyScalar(1.15).add(grey.setRGB(0.10, 0.11, 0.12).multiplyScalar(lit))
+  out.bright.copy(out.low).lerp(out.glow, 0.35).multiplyScalar(1.15).add(grey.setRGB(0.10, 0.11, 0.12).multiplyScalar(lit * (1 - dark * 0.86)))
   out.dull.copy(out.high).lerp(out.low, 0.45).multiplyScalar(0.62)
   out.haze.copy(out.low).lerp(out.high, 0.3)
 
