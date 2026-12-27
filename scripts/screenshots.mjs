@@ -95,6 +95,9 @@ for (const [name, scene] of Object.entries(scenes)) {
       useGame.setState({ talk })
     }, [scene.near, scene.talk])
   }
+  // In the square nothing but the square, and time for the dark of the door to pass.
+  if (scene.place && !scene.talk) await page.addStyleTag({ content: '.whisper, .hint { display: none !important }' })
+  if (scene.place) await page.waitForFunction(() => Number(document.querySelector('.passage').style.opacity) < 0.01, null, { timeout: 90_000 })
   // Without a graphics card a frame can take seconds, and the camera needs a few.
   await page.waitForTimeout(name === 'closing' ? 9000 : 4500 * Number(process.env.SCALE ?? 1))
   await page.screenshot({ path: `${folder}/${name}.jpg`, type: 'jpeg', quality: 86 })
