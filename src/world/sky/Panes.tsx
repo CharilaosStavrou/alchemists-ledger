@@ -2,7 +2,6 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { roomSeen } from '../art/light'
-import { bubbly } from '../fx/noise'
 import { useLevel } from '../quality'
 import { bare } from '../runtime'
 import { light, SKY, skyNow } from './sky'
@@ -18,7 +17,7 @@ export function usePanes(): THREE.ShaderMaterial {
     const { mirror } = roomSeen(gl)
     return new THREE.ShaderMaterial({
       defines: { ...(level === 'low' ? { PLAIN: '' } : {}), ...(bare ? { BARE: '' } : {}) },
-      uniforms: { ...skyNow, mirror: { value: mirror }, bubbly: { value: bubbly }, wet: { value: 0 }, gust: { value: 0 } },
+      uniforms: { ...skyNow, mirror: { value: mirror }, wet: { value: 0 }, gust: { value: 0 } },
       vertexShader: /* glsl */ `
         varying vec3 vPlace, vTilt; varying float vShade;
         attribute vec3 color;
@@ -29,7 +28,7 @@ export function usePanes(): THREE.ShaderMaterial {
         }`,
       fragmentShader: /* glsl */ `
         ${SKY}
-        uniform sampler2D mirror, bubbly; uniform float wet, gust; varying vec3 vPlace, vTilt; varying float vShade;
+        uniform sampler2D mirror; uniform float wet, gust; varying vec3 vPlace, vTilt; varying float vShade;
         float own(vec2 i) { return fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453); }
 
         /**
@@ -39,17 +38,9 @@ export function usePanes(): THREE.ShaderMaterial {
         vec3 drops(vec2 w, float fine) {
           // A film of water that keeps running: it draws the view out downward.
           float film = texture2D(cloudy, vec2(w.x * 5.3 + gust * 0.2 * w.y, w.y * 0.75 + skyTime * 0.21)).g - 0.5, film2 = texture2D(cloudy, vec2(w.x * 13.0, w.y * 1.6 + skyTime * 0.37)).b - 0.5;
-          vec3 sum = vec3(film * 0.115 + film2 * 0.085, film * 0.05 - 0.02, 0.10) * wet;
-          // Beads that stay where they fell, and dry or are washed away one by one.
-          float near = smoothstep(0.0034, 0.0012, fine);
-          if (near > 0.0) {
-            vec2 q = w * 3.4;
-            vec4 bead = texture2D(bubbly, q);
-            float life = fract(bead.b * 7.31 + skyTime * (0.018 + bead.b * 0.03)), there = near * smoothstep(0.0, 0.05, life) * smoothstep(1.0, 0.75, life) * step(fract(bead.b * 3.7), 0.18 + wet * 0.5);
-            float e = 0.0035, r = texture2D(bubbly, q + vec2(e, 0.0)).r - bead.r, u = texture2D(bubbly, q + vec2(0.0, e)).r - bead.r;
-            sum += vec3(vec2(r, u) * -2.2, smoothstep(0.10, 0.45, bead.r)) * there;
-          }
-          // Larger ones that hang, let go, run down and leave a track.
+          vec3 sum = vec3(film * 0.115 + film2 * 0.085, film * 0.05 - 0.02, 0.0) * wet;
+          // Large drops hang, let go, run down, and wipe a clear track through everything smaller.
+          vec3 run = vec3(0.0); float wiped = 0.0;
           for (int k = 0; k < 3; k++) {
             float s = float(k), wide = 0.066 - 0.017 * s, u = w.x / wide + s * 0.37;
             float column = floor(u), a = own(vec2(column, s)), b = own(vec2(column, s + 7.0));
@@ -62,10 +53,29 @@ export function usePanes(): THREE.ShaderMaterial {
             float size = 0.0052 + 0.0042 * own(vec2(column, turn + s * 3.0)), shown = size / (size + fine * 1.2);
             // The drop is round below and drawn out above.
             float tall = y > 0.0 ? size * 2.4 : size, body = smoothstep(1.0, 0.55, length(vec2(x / size, y / tall)));
-            float reach = size * 0.75 + fine;
-            float track = smoothstep(reach, reach * 0.25, abs(x)) * smoothstep(0.0, 0.02, y) * exp(-max(y, 0.0) * 3.4) * (0.55 + 0.45 * step(0.45, texture2D(bubbly, vec2(a * 5.0, w.y * 3.2)).r));
+            float reach = size * 0.9 + fine;
+            float track = smoothstep(reach, reach * 0.25, abs(x)) * smoothstep(0.0, 0.02, y) * exp(-max(y, 0.0) * 2.4);
             float bend = clamp(x / size, -1.0, 1.0);
-            sum += vec3(vec2(-bend, clamp(-y / tall, -1.0, 1.0)) * body * 0.42 + vec2(-clamp(x / reach, -1.0, 1.0) * 0.26, 0.03) * track * (1.0 - body), max(body, track * 0.8)) * shown;
+            run += vec3(vec2(-bend, clamp(-y / tall, -1.0, 1.0)) * body * 0.46 + vec2(-clamp(x / reach, -1.0, 1.0) * 0.30, 0.03) * track * (1.0 - body), body) * shown;
+            wiped = max(wiped, max(track, body) * shown);
+          }
+          sum += run;
+          // The glass is misted with drops too small to see one by one.
+          sum.z += wet * 0.75 * (1.0 - wiped);
+          // Beads stay where they fell, one to a patch of glass and not in every patch, and dry or are washed away one by one.
+          float near = smoothstep(0.0034, 0.0012, fine) * (1.0 - wiped);
+          if (near > 0.0) for (int k = 0; k < 2; k++) {
+            float s = float(k), patch_ = 0.0215 - 0.0125 * s;
+            vec2 q = w / patch_ + s * 3.7; q.y += 0.6 * sin(q.x * 0.9 + s); q.x += own(vec2(floor(q.y), s + 5.0)) * 7.0;
+            vec2 i = floor(q);
+            float a = own(i + s * 19.0), b = own(i + 41.0 + s), clock = skyTime * (0.012 + b * 0.022) + a * 5.0, turn = floor(clock), life = fract(clock);
+            float c = own(i + turn * 3.0 + 11.0);
+            if (c > 0.16 + wet * 0.36) continue;
+            // A bead is not a circle: it sags, and leans where the glass is not clean.
+            float r = (0.15 + 0.19 * fract(c * 37.0 + b)) * smoothstep(0.0, 0.04, life) * smoothstep(1.0, 0.85, life) + 0.0001;
+            vec2 at = fract(q) - 0.5 - (vec2(b, a) - 0.5) * 0.30; at.x += at.y * (a - 0.5) * 0.5; at.y *= at.y > 0.0 ? 0.80 : 1.06;
+            float far_ = length(at) / r, edge = fine / patch_ / r, body = smoothstep(1.0 + edge, 1.0 - edge - 0.12, far_);
+            sum = mix(sum, vec3(-at / r * (0.30 + 0.28 * far_ * far_), 0.30 + 0.30 * far_), body * near);
           }
           return vec3(sum.xy, min(sum.z, 1.0));
         }
