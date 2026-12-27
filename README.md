@@ -14,6 +14,14 @@ A peaceful 3D medieval game that runs in the browser. You look after a small wor
 |---|---|---|
 | ![Shelf](docs/screenshots/shelf.jpg) | ![Mortar](docs/screenshots/mortar.jpg) | ![Ledger](docs/screenshots/recipes.jpg) |
 
+| Dawn, with mist | Noon | A golden evening |
+|---|---|---|
+| ![Dawn](docs/screenshots/dawn.jpg) | ![Noon](docs/screenshots/noon.jpg) | ![Evening](docs/screenshots/evening.jpg) |
+
+| A storm at night | Rain on the window | A rest by the fire |
+|---|---|---|
+| ![Storm](docs/screenshots/storm.jpg) | ![Rain](docs/screenshots/rain.jpg) | ![Rest](docs/screenshots/fireside.jpg) |
+
 Phase 1 is one workshop of 45 m², three ingredients and three potions, playable from start to end. Phase 2 begins with time and weather: a day of 15 minutes, six kinds of weather, sound, and a cat that does as it likes.
 
 ## Play
