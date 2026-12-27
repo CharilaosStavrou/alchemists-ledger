@@ -386,7 +386,7 @@ export const en = {
       'These are game recipes. They are not real medical advice.',
       'Typeface: Uncial Antiqua by Astigmatic (Brian J. Bonislawsky), under the SIL Open Font License. The numerals are adapted from it.',
       'Textures and props from Poly Haven, clothes and skin from the MakeHuman community, movement by Quaternius. All of them CC0.',
-      'The hearth, the furniture, the fire and the drawings were made for this game.',
+      'The workshop, the Ledger, the fire and the drawings were made for this game.',
     ],
     toTitle: 'Save and return to the title',
     close: 'Done',
