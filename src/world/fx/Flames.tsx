@@ -1,7 +1,10 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo } from 'react'
 import * as THREE from 'three'
+import { useSettings } from '../../state/settings'
+import { flames } from '../art/light'
 import { art } from '../art/load'
+import { lean, wind } from '../sky/wind'
 import { chance } from './Instances'
 import { CARD, cloudy } from './noise'
 import { HEARTH_FLOOR, POT } from '../layout'
@@ -26,9 +29,10 @@ const HEARTH = { least: [0.62, 0.28], glow: [1, 1] } as const
 /**
  * A wood fire. The shapes were simulated in Blender (art/fire.py): 64 pictures in a loop,
  * shown on a few cards that each run at their own moment. `power()` is 0 when it is out, 1 when it is strong.
+ * `drawn` flames stand under a chimney, where the wind reaches them.
  * `sunk` is how deep its foot lies below `at`, `least` how wide and high a very weak fire still is, `glow` how bright it is when weak and when strong.
  */
-export function Fire({ at, radius, height, power, count = 6, sunk = 0.17, least = HEARTH.least, glow = HEARTH.glow }: { at: [number, number, number]; radius: number; height: number; power: () => number; count?: number; sunk?: number; least?: readonly [number, number]; glow?: readonly [number, number] }) {
+export function Fire({ at, radius, height, power, count = 6, sunk = 0.17, least = HEARTH.least, glow = HEARTH.glow, drawn = false }: { at: [number, number, number]; radius: number; height: number; power: () => number; count?: number; sunk?: number; least?: readonly [number, number]; glow?: readonly [number, number]; drawn?: boolean }) {
   const { geometry, material } = useMemo(() => {
     const places: number[][] = []
     const extra: number[][] = []
@@ -39,15 +43,15 @@ export function Fire({ at, radius, height, power, count = 6, sunk = 0.17, least 
       extra.push([Math.floor(chance(i, 1) * 64), 0.72 + chance(i, 2) * 0.5, chance(i, 3) > 0.5 ? 1 : -1, 20 + chance(i, 5) * 8])
     }
     const m = new THREE.ShaderMaterial({
-      uniforms: { sheet: { value: art().pictures['fire.flame'] }, cloudy: { value: cloudy }, time: { value: 0 }, power: { value: 0 }, size: { value: new THREE.Vector2(radius * 2.3, height) }, sunk: { value: sunk }, least: { value: new THREE.Vector2(...least) }, glow: { value: new THREE.Vector2(...glow) } },
+      uniforms: { sheet: { value: art().pictures['fire.flame'] }, cloudy: { value: cloudy }, time: { value: 0 }, power: { value: 0 }, size: { value: new THREE.Vector2(radius * 2.3, height) }, sunk: { value: sunk }, push: { value: 0 }, least: { value: new THREE.Vector2(...least) }, glow: { value: new THREE.Vector2(...glow) } },
       vertexShader: /* glsl */ `
-        attribute vec3 place; attribute vec4 extra; uniform float power, sunk; uniform vec2 size, least; varying vec2 vUv; varying vec4 vExtra;
+        attribute vec3 place; attribute vec4 extra; uniform float power, sunk, push; uniform vec2 size, least; varying vec2 vUv; varying vec4 vExtra;
         ${CARD}
         void main() {
           vUv = uv; vExtra = extra;
           float p = min(power, 1.35);
           vec2 s = size * extra.y * (least + (1.0 - least) * p);
-          gl_Position = card(place + vec3(0.0, s.y * 0.46 - sunk, 0.0), position.xy, s, 0.0, true);
+          gl_Position = card(place + vec3(0.0, s.y * 0.46 - sunk, push * 0.22 * s.y * (position.y + 0.5)), position.xy, s, 0.0, true);
         }`,
       fragmentShader: /* glsl */ `
         uniform sampler2D sheet, cloudy; uniform float time, power; uniform vec2 glow; varying vec2 vUv; varying vec4 vExtra;
@@ -78,8 +82,9 @@ export function Fire({ at, radius, height, power, count = 6, sunk = 0.17, least 
     return { geometry: cards(places, extra), material: m }
   }, [at, radius, height, count, sunk, least, glow])
 
-  useFrame(({ clock }) => {
-    material.uniforms.time!.value = clock.elapsedTime
+  useFrame((_, dt) => {
+    material.uniforms.time!.value += dt * (drawn ? 1 + wind.gust * 0.6 : 1)
+    material.uniforms.push!.value = drawn ? wind.push : 0
     material.uniforms.power!.value = power()
   })
   return <mesh geometry={geometry} material={material} frustumCulled={false} renderOrder={4} />
@@ -100,10 +105,10 @@ export function Blaze({ at, power, steps }: { at: [number, number, number]; powe
   const { geometry, material } = useMemo(() => {
     const m = new THREE.ShaderMaterial({
       defines: { STEPS: steps },
-      uniforms: { sheet: { value: art().pictures['fire.flame'] }, cloudy: { value: cloudy }, time: { value: 0 }, power: { value: 0 }, at: { value: new THREE.Vector3(...at) }, space: { value: new THREE.Vector3(...SPACE) }, ground: { value: HEARTH_FLOOR + 0.03 }, pot: { value: new THREE.Vector3(POT.x, 0.795, POT.z) }, middle: { value: bars.map((b) => b.middle) }, along: { value: bars.map((b) => b.along) } },
+      uniforms: { sheet: { value: art().pictures['fire.flame'] }, cloudy: { value: cloudy }, time: { value: 0 }, power: { value: 0 }, push: { value: 0 }, at: { value: new THREE.Vector3(...at) }, space: { value: new THREE.Vector3(...SPACE) }, ground: { value: HEARTH_FLOOR + 0.03 }, pot: { value: new THREE.Vector3(POT.x, 0.795, POT.z) }, middle: { value: bars.map((b) => b.middle) }, along: { value: bars.map((b) => b.along) } },
       vertexShader: 'varying vec3 vPlace; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vPlace = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
       fragmentShader: /* glsl */ `
-        uniform sampler2D sheet, cloudy; uniform float time, power, ground; uniform vec3 at, space, pot; uniform vec4 middle[5], along[5]; varying vec3 vPlace;
+        uniform sampler2D sheet, cloudy; uniform float time, power, ground, push; uniform vec3 at, space, pot; uniform vec4 middle[5], along[5]; varying vec3 vPlace;
         vec2 cell(float f, vec2 u) { f = mod(f, 64.0); return texture2D(sheet, (vec2(mod(f, 8.0), floor(f / 8.0)) + clamp(vec2(u.x, 1.0 - u.y), 0.012, 0.988)) / 8.0).rg; }
         void main() {
           vec3 way = normalize(vPlace - cameraPosition);
@@ -138,7 +143,7 @@ export function Blaze({ at, power, steps }: { at: [number, number, number]; powe
             // Hot air sways.
             vec2 wind = vec2(texture2D(cloudy, vec2(0.13, q.y * 0.42 - time * 0.42)).r, texture2D(cloudy, vec2(0.71, q.y * 0.42 - time * 0.37)).g) - 0.5;
             vec2 lick = vec2(texture2D(cloudy, vec2(q.x * 0.9 + 0.3, q.y * 0.8 - time * 0.95)).b, texture2D(cloudy, vec2(q.z * 0.9 + 0.8, q.y * 0.8 - time * 0.85)).b) - 0.5;
-            vec2 g = q.xz - (wind * 0.16 + lick * 0.26) * y;
+            vec2 g = q.xz - (wind * (0.16 + abs(push) * 0.22) + lick * 0.26 + vec2(push * 0.05, push * 0.15)) * y;
             // Five tongues, each at its own moment: a simulated flame, turned round its own axis, so it is round from above.
             float dense = 0.0, hot = 0.0;
             for (int k = 0; k < 5; k++) {
@@ -178,36 +183,38 @@ export function Blaze({ at, power, steps }: { at: [number, number, number]; powe
     const g = new THREE.BoxGeometry(SPACE[0] * 2, SPACE[1] + 0.12, SPACE[2] * 2).translate(at[0], at[1] + (SPACE[1] - 0.12) / 2, at[2])
     return { geometry: g, material: m }
   }, [at, steps])
-  useFrame(({ clock }) => {
-    material.uniforms.time!.value = clock.elapsedTime
+  useFrame((_, dt) => {
+    material.uniforms.time!.value += dt * (1 + wind.gust * 0.6)
+    material.uniforms.push!.value = wind.push
     material.uniforms.power!.value = power()
   })
   return <mesh geometry={geometry} material={material} renderOrder={4} />
 }
 
 /** All candle flames of the workshop in one draw call: a blue foot, a dark wick, a bright body. */
-export function CandleFlames({ at }: { at: readonly (readonly [number, number, number])[] }) {
+export function CandleFlames() {
   const { geometry, material } = useMemo(() => {
     const m = new THREE.ShaderMaterial({
-      uniforms: { time: { value: 0 }, cloudy: { value: cloudy } },
+      defines: { COUNT: flames.length },
+      uniforms: { time: { value: 0 }, cloudy: { value: cloudy }, burns: { value: flames.map(() => new THREE.Vector2(1, 0)) } },
       vertexShader: /* glsl */ `
-        attribute vec3 place; attribute vec4 extra; uniform float time; varying vec2 vUv; varying float vSeed;
+        attribute vec3 place; attribute vec4 extra; uniform vec2 burns[COUNT]; varying vec2 vUv, vBurns; varying float vSeed;
         ${CARD}
-        void main() { vUv = uv; vSeed = extra.x; gl_Position = card(place + vec3(0.0, 0.026, 0.0), position.xy, vec2(0.05, 0.085), 0.0, true); }`,
+        void main() { vUv = uv; vSeed = extra.x; vBurns = burns[int(extra.y + 0.5)]; gl_Position = card(place + vec3(0.0, 0.026, 0.0), position.xy, vec2(0.066, 0.085), 0.0, true); }`,
       fragmentShader: /* glsl */ `
-        uniform float time; uniform sampler2D cloudy; varying vec2 vUv; varying float vSeed;
+        uniform float time; uniform sampler2D cloudy; varying vec2 vUv, vBurns; varying float vSeed;
         void main() {
-          vec2 p = vec2((vUv.x - 0.5) * 2.0, vUv.y);
-          float sway = (texture2D(cloudy, vec2(time * 0.11 + vSeed, vSeed * 0.37)).r - 0.5) * 1.1;
-          p.x += sway * p.y * p.y;
-          float tall = 0.84 + (texture2D(cloudy, vec2(vSeed * 0.7, time * 0.16 + vSeed)).g - 0.5) * 0.3;
+          vec2 p = vec2((vUv.x - 0.5) * 2.64, vUv.y);
+          // The tip leans with the draught, and shivers a little on its own.
+          p.x += vBurns.y * p.y * p.y + (texture2D(cloudy, vec2(p.y * 0.4 - time * 0.9, vSeed)).b - 0.5) * 0.16 * p.y;
+          float tall = clamp(0.84 * (0.42 + 0.58 * vBurns.x) + (vBurns.x - 1.0) * 0.35, 0.36, 0.99);
           float y = clamp((p.y - 0.10) / (tall - 0.10), 0.0, 1.0);
           float wide = 0.34 * pow(y, 0.42) * pow(1.0 - y, 0.72) * 1.75;
           float body = smoothstep(wide, wide * 0.35, abs(p.x)) * step(0.10, p.y) * step(p.y, tall);
           vec3 c = mix(vec3(1.0, 0.50, 0.12), vec3(1.0, 0.86, 0.55), smoothstep(0.12, 0.45, y));
           c = mix(vec3(0.10, 0.22, 0.9) * 0.5, c, smoothstep(0.02, 0.24, y));
           float halo = exp(-dot(vec2(p.x * 1.2, (p.y - 0.45) * 1.9), vec2(p.x * 1.2, (p.y - 0.45) * 1.9)) * 5.0) * smoothstep(1.0, 0.7, length(vec2(p.x, (p.y - 0.5) * 2.0)));
-          gl_FragColor = vec4(c * body * 5.5 + vec3(1.0, 0.48, 0.14) * halo * 0.28, body * 0.6);
+          gl_FragColor = vec4(c * body * 5.5 * (0.55 + 0.45 * vBurns.x) + vec3(1.0, 0.48, 0.14) * halo * 0.28 * vBurns.x, body * 0.6);
         }`,
       transparent: true,
       depthWrite: false,
@@ -215,8 +222,12 @@ export function CandleFlames({ at }: { at: readonly (readonly [number, number, n
       blendSrc: THREE.OneFactor,
       blendDst: THREE.OneMinusSrcAlphaFactor,
     })
-    return { geometry: cards(at.map((p) => [...p]), at.map((_, i) => [i * 1.71, 0, 0, 0])), material: m }
-  }, [at])
-  useFrame(({ clock }) => void (material.uniforms.time!.value = clock.elapsedTime))
+    return { geometry: cards(flames.map(({ at }) => [...at]), flames.map((_, i) => [i * 1.71, i, 0, 0])), material: m }
+  }, [])
+  useFrame(({ clock }) => {
+    const calm = useSettings.getState().reducedMotion
+    material.uniforms.time!.value = clock.elapsedTime
+    flames.forEach((f, i) => (material.uniforms.burns!.value[i] as THREE.Vector2).set(f.burns, lean(clock.elapsedTime, i, wind.gust, calm ? 0.2 : 1)))
+  })
   return <mesh geometry={geometry} material={material} frustumCulled={false} renderOrder={5} />
 }

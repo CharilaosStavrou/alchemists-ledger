@@ -1,6 +1,8 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { type Level, useLevel } from '../quality'
+import { BLOCKS } from '../sky/beam'
+import { usePanes } from '../sky/Panes'
 import { art } from './load'
 import { bakedMaterial, glassMaterial } from './surfaces'
 
@@ -25,12 +27,15 @@ export function meshesOf<T extends THREE.Mesh>(root: THREE.Object3D, level: Leve
 /** What stands in front is drawn first, so what it hides costs nothing. Walls and floor come last. */
 const LATE = ['timber', 'stone', 'floor', 'plaster', 'mortar', 'dark']
 const orderOf = (name: string): number => (name === 'glass' ? 3 : name === 'web' || name === 'stain' ? 2 : LATE.indexOf(name) - LATE.length)
+/** What light passes through. Everything else throws a shadow in the beam of the sun. */
+const CLEAR = new Set(['pane', 'glass', 'web', 'stain', 'dark'])
 /** `stone@n#2` is the third chunk of stone along the north wall. */
 const baseOf = (name: string) => name.split(/[@#]/)[0]!
 
 /** Everything that stands still: walls, furniture and stations. In chunks, so what is behind the player is not drawn. */
 export function Room() {
   const level = useLevel()
+  const panes = usePanes()
   const pieces = useMemo(() => {
     art().room.scene.updateMatrixWorld(true)
     const list = meshesOf(art().room.scene, level).filter(({ name }) => !name.startsWith('loose/'))
@@ -51,19 +56,19 @@ export function Room() {
         name === 'dark'
           ? new THREE.MeshBasicMaterial({ color: '#000000' })
           : name === 'pane'
-            ? new THREE.MeshBasicMaterial({ map: art().pictures['dusk.colour'], color: new THREE.Color(1.25, 1.3, 1.5) })
+            ? panes
             : name === 'glass'
               ? glassMaterial(true, level)
               : bakedMaterial(name, mesh.geometry.hasAttribute('uv1'), level),
       )
     }
     return made
-  }, [pieces, level])
+  }, [pieces, level, panes])
   useEffect(() => () => materials.forEach((m) => m.dispose()), [materials])
   return (
     <>
       {pieces.map(({ name, mesh }) => (
-        <mesh key={`${level}-${name}`} geometry={mesh.geometry} material={materials.get(baseOf(name))} matrixAutoUpdate={false} matrix={mesh.matrixWorld} receiveShadow={name !== 'dark' && name !== 'pane'} renderOrder={orderOf(baseOf(name))} />
+        <mesh key={`${level}-${name}`} geometry={mesh.geometry} material={materials.get(baseOf(name))} matrixAutoUpdate={false} matrix={mesh.matrixWorld} receiveShadow={name !== 'dark' && name !== 'pane'} renderOrder={orderOf(baseOf(name))} ref={(m) => void (m && !CLEAR.has(baseOf(name)) && m.layers.enable(BLOCKS))} />
       ))}
     </>
   )

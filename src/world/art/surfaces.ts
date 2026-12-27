@@ -1,6 +1,8 @@
 /** Real materials: colour, relief, roughness and shade from pictures, and light that was baked in Blender. */
 import * as THREE from 'three'
 import type { Level } from '../quality'
+import { BEAM } from '../sky/beam'
+import { SWAY, windNow } from '../sky/wind'
 import { glow } from './light'
 import { art } from './load'
 
@@ -53,13 +55,15 @@ vec3 nearestWindow(vec3 at) {
   float p = 1.0 / (dot(a, a) * 1.7), q = 1.0 / dot(b, b);
   return a * p * p * sqrt(p) + b * q * q * sqrt(q);
 }
-vec3 nearestCandle(vec3 at) {
+uniform float candleBreath[6];
+/** xyz is the way to the candles that count here, w how bright they burn at this moment. */
+vec4 nearestCandle(vec3 at) {
   vec3 c = candleAt[0] - at;
   // The first is the chandelier: six candles in one.
-  float w = 1.0 / (dot(c, c) * 0.14 + 0.002);
+  float w = 1.0 / (dot(c, c) * 0.14 + 0.002), all = w * w, burn = all * candleBreath[0];
   vec3 sum = c * w * w * sqrt(w);
-  for (int i = 1; i < 6; i++) { c = candleAt[i] - at; w = 1.0 / (dot(c, c) + 0.002); sum += c * w * w * sqrt(w); }
-  return sum;
+  for (int i = 1; i < 6; i++) { c = candleAt[i] - at; w = 1.0 / (dot(c, c) + 0.002); sum += c * w * w * sqrt(w); all += w * w; burn += w * w * candleBreath[i]; }
+  return vec4(sum, burn / all);
 }`
 
 const BAKED_VERTEX = /* glsl */ `
@@ -73,13 +77,22 @@ const BAKED_VERTEX = /* glsl */ `
 varying vec3 vPlace;
 // Where window light and candle light come from is worked out for each point, and is smooth between them.
 #ifdef STANDARD
-  varying vec3 vWindow, vCandle;
+  varying vec3 vWindow;
+  varying vec4 vCandle;
 #endif
 ${NEAREST}`
 
 const PLACED = /* glsl */ `#include <project_vertex>
   vPlace = (modelMatrix * vec4(transformed, 1.0)).xyz;
-  vWindow = normalize(nearestWindow(vPlace)); vCandle = normalize(nearestCandle(vPlace));`
+  #ifdef SWAYS
+    vPlace += swayOf(vPlace); mvPosition = viewMatrix * vec4(vPlace, 1.0); gl_Position = projectionMatrix * mvPosition;
+  #endif
+  #ifdef STANDARD
+    vWindow = normalize(nearestWindow(vPlace)); vCandle = nearestCandle(vPlace); vCandle.xyz = normalize(vCandle.xyz);
+  #endif`
+
+/** What hangs, and moves in the wind. */
+const SWAYS: Record<string, Record<string, ''>> = { herbs: { SWAYS: '' }, wool: { SWAYS: '', CLOAK: '' } }
 
 const BAKED_PARS = /* glsl */ `
 #ifdef LIGHT_MAP
@@ -91,11 +104,13 @@ const BAKED_PARS = /* glsl */ `
 varying vec3 vPlace;
 uniform vec3 bakeTop, glowFire, glowWindow, glowCandles, fireAt;
 #ifdef STANDARD
-  varying vec3 vWindow, vCandle;
+  varying vec3 vWindow;
+  varying vec4 vCandle;
 #endif
 #ifdef WAX
   uniform vec3 candleAt[6];
 #endif
+${BEAM}
 vec3 bakedLight() {
   #ifdef LIGHT_MAP
     vec3 k = texture2D(bakeMap, vBake).rgb;
@@ -148,6 +163,8 @@ vec3 geometryNormal = normal;
 vec3 geometryViewDir = normalize(vViewPosition);
 vec3 geometryClearcoatNormal = vec3(0.0);
 vec3 lit = bakedLight();
+// Each pool of candlelight flickers with its own flame.
+lit.b *= vCandle.w;
 #ifdef SURFACE_MAP
   float ao = mix(1.0, surfaceTexel.r, 0.6);
   lit *= ao;
@@ -161,8 +178,10 @@ vec3 lit = bakedLight();
   }
 #endif
 vec3 nW = inverseTransformDirection(normal, viewMatrix), nF = inverseTransformDirection(nonPerturbedNormal, viewMatrix), vW = normalize(cameraPosition - vPlace);
-vec3 toFire = normalize(fireAt - vPlace), toWindow = normalize(vWindow), toCandle = normalize(vCandle);
+vec3 toFire = normalize(fireAt - vPlace), toWindow = normalize(vWindow), toCandle = normalize(vCandle.xyz);
 vec3 all_ = lit.r * glowFire * reliefOf(nW, nF, toFire) + lit.g * glowWindow * reliefOf(nW, nF, toWindow) + lit.b * glowCandles * reliefOf(nW, nF, toCandle);
+float beam_ = beamAt(vPlace);
+if (beam_ > 0.0) all_ += beamLight * beam_ * max(dot(nW, beamFrom), 0.0) * step(0.0, dot(nF, beamFrom));
 reflectedLight.indirectDiffuse = material.diffuseContribution * all_;
 vec3 f0 = mix(vec3(0.04), material.diffuseColor, material.metalness);
 reflectedLight.directSpecular = shineOf(nW, nF, vW, toFire, lit.r, f0, material.roughness) * glowFire + shineOf(nW, nF, vW, toWindow, lit.g, f0, material.roughness) * glowWindow + shineOf(nW, nF, vW, toCandle, lit.b, f0, material.roughness) * glowCandles;
@@ -190,7 +209,7 @@ function oneSurfaceRead(fragment: string): string {
 export function bakedMaterial(name: string, mapped: boolean, level: Level): THREE.Material {
   const { map, normalMap, surface } = pictures(name)
   const look = LOOKS[name] ?? {}
-  const uniforms: Record<string, THREE.IUniform> = { ...glow, bakeMap: { value: art().pictures['room.light'] }, surfaceMap: { value: surface } }
+  const uniforms: Record<string, THREE.IUniform> = { ...glow, windNow, bakeMap: { value: art().pictures['room.light'] }, surfaceMap: { value: surface } }
   // A liquid swallows light: seen from outside it is darker than a thin layer of it.
   const common = { map, vertexColors: true, ...(name === 'liquid' ? { color: '#a8a8a8' } : {}), ...(cut(name) ? { side: THREE.DoubleSide, ...(CLEAR.includes(name) ? { transparent: true, depthWrite: false } : { alphaTest: 0.45 }) } : {}) }
   if (level === 'low') {
@@ -198,23 +217,23 @@ export function bakedMaterial(name: string, mapped: boolean, level: Level): THRE
     // Without reflections bare metal would look like clay. Darker is nearer to the truth.
     const metal = METAL_ON_LOW[name]
     if (metal) m.color.set(metal)
-    m.defines = mapped ? { LIGHT_MAP: '' } : {}
+    m.defines = { PLAIN_BEAM: '', ...(mapped ? { LIGHT_MAP: '' } : {}), ...SWAYS[name] }
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, uniforms)
-      s.vertexShader = s.vertexShader.replace('void main() {', `${BAKED_VERTEX}\nvoid main() {\n vBake = ${mapped ? 'uv1' : '_light.rgb'};`)
+      s.vertexShader = s.vertexShader.replace('void main() {', `${BAKED_VERTEX}\n${name in SWAYS ? SWAY : ''}\nvoid main() {\n vBake = ${mapped ? 'uv1' : '_light.rgb'};`).replace('#include <project_vertex>', PLACED)
       s.fragmentShader = s.fragmentShader
         .replace('void main() {', `${BAKED_PARS}\nvoid main() {`)
-        .replace('#include <opaque_fragment>', 'vec3 lit = bakedLight(); outgoingLight = diffuseColor.rgb * (lit.r * glowFire + lit.g * glowWindow + lit.b * glowCandles);\n#include <opaque_fragment>')
+        .replace('#include <opaque_fragment>', 'vec3 lit = bakedLight(); outgoingLight = diffuseColor.rgb * (lit.r * glowFire + lit.g * glowWindow + lit.b * glowCandles + beamLight * beamAt(vPlace) * max(dot(normalize(cross(dFdx(vPlace), dFdy(vPlace))), beamFrom), 0.0));\n#include <opaque_fragment>')
     }
-    m.customProgramCacheKey = () => `baked-low-${mapped}`
+    m.customProgramCacheKey = () => `baked-low-${mapped}-${name in SWAYS ? name : ''}`
     return m
   }
   const m = new THREE.MeshStandardMaterial({ ...common, normalMap, roughness: look.rough ?? 1, metalness: 0 })
   m.normalScale.setScalar(look.relief ?? 1)
-  m.defines = { ...m.defines, ...(mapped ? { LIGHT_MAP: '' } : {}), ...(surface ? { SURFACE_MAP: '' } : {}), ...(name === 'wax' ? { WAX: '' } : {}) }
+  m.defines = { ...m.defines, ...(mapped ? { LIGHT_MAP: '' } : {}), ...(surface ? { SURFACE_MAP: '' } : {}), ...(name === 'wax' ? { WAX: '' } : {}), ...SWAYS[name] }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms)
-    s.vertexShader = s.vertexShader.replace('void main() {', `${BAKED_VERTEX}\nvoid main() {\n vBake = ${mapped ? 'uv1' : '_light.rgb'};`).replace('#include <project_vertex>', PLACED)
+    s.vertexShader = s.vertexShader.replace('void main() {', `${BAKED_VERTEX}\n${name in SWAYS ? SWAY : ''}\nvoid main() {\n vBake = ${mapped ? 'uv1' : '_light.rgb'};`).replace('#include <project_vertex>', PLACED)
     s.fragmentShader = oneSurfaceRead(s.fragmentShader)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${BAKED_PARS}\n${BAKED_LIGHT}`)
       .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${SHADE}`)
@@ -223,7 +242,7 @@ export function bakedMaterial(name: string, mapped: boolean, level: Level): THRE
       .replace('#include <lights_fragment_end>', '')
       .replace('#include <aomap_fragment>', '')
   }
-  m.customProgramCacheKey = () => `baked-${mapped}-${surface !== null}-${name === 'wax'}`
+  m.customProgramCacheKey = () => `baked-${mapped}-${surface !== null}-${name === 'wax' || name in SWAYS ? name : ''}`
   return m
 }
 
@@ -288,7 +307,7 @@ export function glassMaterial(baked: boolean, level: Level): THREE.Material {
   m.blending = THREE.CustomBlending
   m.blendSrc = THREE.OneFactor
   m.blendDst = THREE.OneMinusSrcAlphaFactor
-  m.defines = { ...m.defines, ...(baked ? { BAKED: '' } : {}) }
+  m.defines = { ...m.defines, ...(baked ? { BAKED: '' } : {}), ...(level === 'low' ? { PLAIN_BEAM: '' } : {}) }
   m.onBeforeCompile = (s) => {
     if (baked) {
       Object.assign(s.uniforms, glow)

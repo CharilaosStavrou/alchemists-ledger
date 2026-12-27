@@ -1,6 +1,5 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
-import { WICKS } from './art/light'
 import { Room } from './art/Room'
 import { Cat } from './Cat'
 import { Alchemist } from './character/Alchemist'
@@ -12,6 +11,7 @@ import { Anchors, GuidingStar } from './Markers'
 import { buildRoom } from './models/room'
 import { Picture } from './Picture'
 import { DETAIL, QualityControl, useLevel } from './quality'
+import { Firmament } from './sky/Firmament'
 import { Alembic } from './stations/Alembic'
 import { Bottling } from './stations/Bottling'
 import { Cauldron } from './stations/Cauldron'
@@ -30,6 +30,7 @@ export function World() {
     <>
       <color attach="background" args={['#050608']} />
       <Director />
+      <Firmament />
       <Anchors />
       <QualityControl />
       <Lights />
@@ -37,7 +38,7 @@ export function World() {
       <mesh geometry={shell} material={dark} />
       <WindowLight />
       {motes > 0 && <DustMotes count={motes} />}
-      <CandleFlames at={WICKS} />
+      <CandleFlames />
       <Desk />
       <Mortar />
       <Cauldron />
