@@ -394,6 +394,9 @@ def home():
         slope('shingle', (du - 1.24, 2.70, 1.06), (du + 1.24, 2.70, 1.06), (du + 1.24, 3.02, .02), (du - 1.24, 3.02, .02), 5, 12, 1.7, .026, 4, wild=.008, thick=.03)
         q = sheet(6, 2, lambda s, t: (du + (s - .5) * 2.46, mix(2.68, 3.0, t), mix(1.05, .02, t)), lambda s, t: (s * 2, t)); q.flip() if q.normals()[4][1] > 0 else None
         S.add('table', q.tint(.5))
+        # Behind the joists the wall goes up to the boards of the floor above.
+        q = sheet(12, 1, lambda s, t: (mix(-W, W, s), mix(F1 - .22, F1 + .14, t), .012), lambda s, t: (s * 6, t * .3)); q.flip() if q.normals()[4][2] < 0 else None
+        S.add('table', q.tint(.35))
         # Joists that carry the upper floor.
         u = -W + .12
         while u < W:

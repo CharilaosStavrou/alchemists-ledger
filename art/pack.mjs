@@ -156,7 +156,7 @@ if (what === 'mesh') {
     ...['furniture.colour', 'props.colour', 'props2.colour', 'room.light'],
   ]
   // The square is fetched while one is still indoors, so there everything comes once, in full. Some of it is seen from afar only.
-  const HALF = isVillage || /village/.test(to) ? ['sand.normal', 'turf.normal', 'tile.normal', 'mud.surface', 'sand.surface', 'turf.surface', 'tile.surface', 'thatch.surface', 'shingle.surface'] : []
+  const HALF = isVillage || /village/.test(to) ? ['sand.normal', 'turf.normal', 'tile.normal', 'mud.surface', 'sand.surface', 'turf.surface', 'tile.surface', 'thatch.surface', 'shingle.surface', 'smithskin.normal'] : []
   const outside = /village/.test(to)
   const fine = to.replace(/tex$/, 'fine')
   mkdirSync(fine, { recursive: true })
