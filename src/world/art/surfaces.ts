@@ -102,7 +102,7 @@ const BAKED_PARS = /* glsl */ `
   centroid varying vec3 vBake;
 #endif
 varying vec3 vPlace;
-uniform vec3 bakeTop, glowFire, glowWindow, glowCandles, fireAt;
+uniform vec3 bakeTop, glowFire, glowWindow, glowCandles, fireAt; uniform float glowDeep;
 #ifdef STANDARD
   varying vec3 vWindow;
   varying vec4 vCandle;
@@ -119,7 +119,11 @@ vec3 bakedLight() {
   #endif
   k = k * k * k * bakeTop;
   // Right beside a window the eye would adapt. Here the light is held back instead.
-  return k / (1.0 + k * vec3(0.05, 0.55, 0.12));
+  k /= 1.0 + k * vec3(0.05, 0.55, 0.12);
+  // By day the light falls off more steeply into the room, and is held back more where it is strongest.
+  float far = k.g / 0.075;
+  k.g *= pow(max(far, 0.0001), glowDeep * mix(0.42, -0.30, smoothstep(0.25, 2.6, far)));
+  return k;
 }`
 
 /** Highlights and relief for one baked light. The bake knows how much light arrives, this knows from where. */
@@ -184,11 +188,13 @@ float beam_ = beamAt(vPlace);
 if (beam_ > 0.0) all_ += beamLight * beam_ * max(dot(nW, beamFrom), 0.0) * step(0.0, dot(nF, beamFrom));
 reflectedLight.indirectDiffuse = material.diffuseContribution * all_;
 vec3 f0 = mix(vec3(0.04), material.diffuseColor, material.metalness);
-reflectedLight.directSpecular = shineOf(nW, nF, vW, toFire, lit.r, f0, material.roughness) * glowFire + shineOf(nW, nF, vW, toWindow, lit.g, f0, material.roughness) * glowWindow + shineOf(nW, nF, vW, toCandle, lit.b, f0, material.roughness) * glowCandles;
+// A whole bright sky mirrored in rough wood lies over it like milk. By day most of that is left out.
+float dry = 1.0 - 0.8 * glowDeep * smoothstep(0.3, 0.6, material.roughness);
+reflectedLight.directSpecular = shineOf(nW, nF, vW, toFire, lit.r, f0, material.roughness) * glowFire + shineOf(nW, nF, vW, toWindow, lit.g, f0, material.roughness) * glowWindow * dry + shineOf(nW, nF, vW, toCandle, lit.b, f0, material.roughness) * glowCandles;
 #ifdef USE_ENVMAP
   // Reflections are seen from the hearth. In dark corners they must be dark as well.
   float here = saturate(dot(all_, vec3(0.3, 0.5, 0.2)) * 7.0 + 0.04);
-  reflectedLight.indirectSpecular = getIBLRadiance(geometryViewDir, normal, material.roughness) * EnvironmentBRDF(normal, geometryViewDir, f0, 1.0, material.roughness) * here;
+  reflectedLight.indirectSpecular = getIBLRadiance(geometryViewDir, normal, material.roughness) * EnvironmentBRDF(normal, geometryViewDir, f0, 1.0, material.roughness) * here * dry;
 #endif
 #ifdef WAX
   // Wax glows from inside, near the flame.

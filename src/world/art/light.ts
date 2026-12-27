@@ -48,6 +48,8 @@ export const glow = {
   candleAt: { value: Object.values(CANDLES_AT) },
   /** How bright each group of candles burns at this moment, in the same order. */
   candleBreath: { value: Object.values(CANDLES_AT).map(() => 1) },
+  /** Full daylight, 0 to 1: then the eye closes, shade is deeper, and places beside a window no longer burn out. */
+  glowDeep: { value: 0 },
   ...beamNow,
 }
 
@@ -95,6 +97,7 @@ export function setDaylight(gl: THREE.WebGLRenderer, { room, numbers }: Light, f
   WINDOW.copy(room)
   glow.glowWindow.value.copy(room).add(sum.copy(FLASH).multiplyScalar(flash))
   gl.toneMappingExposure = numbers.eye
+  glow.glowDeep.value = THREE.MathUtils.smoothstep(room.r * 0.3 + room.g * 0.5 + room.b * 0.2, 4.5, 11)
   // Reflections are redrawn when the window has changed enough for metal and glass to show it: every few seconds at most.
   const gone = Math.max(Math.abs(mirrored.r - room.r), Math.abs(mirrored.g - room.g), Math.abs(mirrored.b - room.b)) / (Math.max(room.r, room.g, room.b) + 0.2)
   if (!made || gone < 0.05) return

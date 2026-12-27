@@ -5,6 +5,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
+import { glow } from './art/light'
 import { DETAIL, useLevel } from './quality'
 
 /**
@@ -69,7 +70,7 @@ void main() {
 const FINISH = /* glsl */ `
 ${THREE.ShaderChunk.tonemapping_pars_fragment.replace('uniform float toneMappingExposure;', 'uniform float toneMappingExposure;')}
 ${SOUND}
-uniform sampler2D room, shade, glow; uniform float shaded, time; varying vec2 v;
+uniform sampler2D room, shade, glow; uniform float shaded, time, deep; varying vec2 v;
 void main() {
   vec3 c = sound(texture2D(room, v).rgb);
   float bright = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -78,8 +79,9 @@ void main() {
   c = AgXToneMapping(c);
   // Colour: a little more of it than the filmic curve leaves, cool in the shadows, warm in the light.
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = max(mix(vec3(l), c, 1.2), 0.0);
-  c = pow(c, vec3(1.03)) * 1.06;
+  // By day there is more of both: otherwise so much white light would wash out the wood.
+  c = max(mix(vec3(l), c, 1.2 + 0.10 * deep), 0.0);
+  c = pow(c, vec3(1.03 + 0.17 * deep)) * (1.06 + 0.08 * deep);
   c = mix(c * vec3(0.93, 0.99, 1.12), c * vec3(1.03, 1.0, 0.96), smoothstep(0.0, 0.30, l));
   vec2 q = v - 0.5;
   c *= 1.0 - dot(q, q) * 0.55;
@@ -117,7 +119,7 @@ export function Picture() {
       smooth: pass(SMOOTH, { from: { value: shades[0].texture }, pixel: { value: new THREE.Vector2() } }),
       shrink: pass(SHRINK, { from: { value: null }, pixel: { value: new THREE.Vector2() }, first: { value: 1 } }),
       grow: pass(GROW, { from: { value: null }, pixel: { value: new THREE.Vector2() } }, { blending: THREE.AdditiveBlending, transparent: true }),
-      finish: pass(FINISH, { room: { value: main.texture }, shade: { value: shades[1].texture }, glow: { value: blooms[0]!.texture }, shaded: { value: shade ? 1 : 0 }, toneMappingExposure: { value: 1 }, time: { value: 0 } }),
+      finish: pass(FINISH, { room: { value: main.texture }, shade: { value: shades[1].texture }, glow: { value: blooms[0]!.texture }, shaded: { value: shade ? 1 : 0 }, toneMappingExposure: { value: 1 }, time: { value: 0 }, deep: glow.glowDeep }),
     }
   }, [samples, shade])
 
