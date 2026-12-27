@@ -6,6 +6,7 @@ import { Alchemist } from './character/Alchemist'
 import { Director } from './Director'
 import { DustMotes, WindowLight } from './fx/Air'
 import { CandleFlames } from './fx/Flames'
+import { Moments } from './fx/Moments'
 import { Lights } from './Lights'
 import { Anchors, GuidingStar } from './Markers'
 import { buildRoom } from './models/room'
@@ -47,6 +48,7 @@ export function World() {
       <Delivery />
       <Cat at={CAT} turn={0.75} />
       <Alchemist />
+      <Moments />
       <GuidingStar />
       {picture && <Picture />}
     </>

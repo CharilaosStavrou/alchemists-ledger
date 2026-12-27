@@ -34,11 +34,21 @@ export const controls = {
 /** Direction of the pestle, so the drag and the animation agree. */
 export const pestle = { angle: 0 }
 
-export type Pulse = 'pump' | 'splash' | 'log' | 'unlog' | 'stack' | 'damper' | 'tip' | 'ladle' | 'cork' | 'post' | 'scoop' | 'reach'
+export type Pulse = 'pump' | 'splash' | 'log' | 'unlog' | 'stack' | 'damper' | 'tip' | 'ladle' | 'cork' | 'post' | 'scoop' | 'reach' | 'bloom' | 'poof'
 const pulses = new Map<Pulse, number>()
 
+const listeners = new Set<(what: Pulse) => void>()
+/** For whoever wants to know at once. The sounds do. */
+export const onPulse = (f: (what: Pulse) => void): (() => void) => {
+  listeners.add(f)
+  return () => void listeners.delete(f)
+}
+
 /** Marks that something just happened, so the 3D world can react to it. */
-export const pulse = (what: Pulse): void => void pulses.set(what, performance.now())
+export function pulse(what: Pulse): void {
+  pulses.set(what, performance.now())
+  for (const f of listeners) f(what)
+}
 /** Seconds since it last happened. */
 export const since = (what: Pulse): number => (performance.now() - (pulses.get(what) ?? -1e9)) / 1000
 

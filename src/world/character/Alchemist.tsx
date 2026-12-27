@@ -92,7 +92,7 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
 
   const looks = useMemo(() => ({ bowl: movingMaterial('table', level, { side: THREE.DoubleSide }), pail: movingMaterial('copper', level, { side: THREE.DoubleSide }), pile: movingMaterial('ash', level) as THREE.MeshStandardMaterial }), [level])
   const liquid = useMemo(liquidMaterial, [])
-  const motion = useMemo(() => ({ walk: 0, step: 0, work: 0, carry: 0, reach: 0, lean: 0, rest: { l: 0, r: 0 }, at: null as StationId | null }), [])
+  const motion = useMemo(() => ({ walk: 0, step: 0, work: 0, carry: 0, reach: 0, lean: 0, flinch: 0, rest: { l: 0, r: 0 }, at: null as StationId | null }), [])
   const target = useMemo(() => ({ hand: new THREE.Vector3(), pole: new THREE.Vector3(), shoulder: new THREE.Vector3(), fingers: new THREE.Vector3(), palm: new THREE.Vector3() }), [])
 
   useFrame(({ clock }, frame) => {
@@ -134,12 +134,19 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
     mixer.update(0)
     for (const b of bent) b.clip.copy(b.bone.quaternion)
 
+    // A bang: he jerks back, turns his face away, and has his hands up before he knows it.
+    const bang = since('poof')
+    motion.flinch = damp(motion.flinch, bang < 0.75 ? 1 : 0, bang < 0.75 ? 22 : 3.4, dt)
+    const { flinch } = motion
     // Bend over the work, and look at it.
     motion.lean = motion.work * (station === 'mortar' ? 0.46 : 0.13) + motion.reach * 0.14
-    bones.spine_01!.rotateX(motion.lean * 0.5)
-    bones.spine_02!.rotateX(motion.lean * 0.5)
-    bones.neck_01!.rotateX(motion.work * 0.14)
-    bones.head!.rotateX(motion.work * 0.2)
+    bones.spine_01!.rotateX(motion.lean * 0.5 * (1 - flinch) - flinch * 0.14)
+    bones.spine_02!.rotateX(motion.lean * 0.5 * (1 - flinch) - flinch * 0.12)
+    bones.neck_01!.rotateX(motion.work * 0.14 * (1 - flinch))
+    bones.neck_01!.rotateY(flinch * 0.32)
+    bones.head!.rotateX(motion.work * 0.2 * (1 - flinch) + flinch * 0.1)
+    bones.head!.rotateY(flinch * 0.42)
+    if (flinch > 0.01) g.position.add(target.hand.set(0, 0, 0.13 * flinch).applyAxisAngle(UP, player.yaw))
     g.updateMatrixWorld(true)
 
     // A shadow lies under each foot, and fades while that foot is in the air.
@@ -201,7 +208,8 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
           lay(hands.r, target.hand, target.fingers, target.palm, target.pole, ROUND, motion.rest[s])
         }
       }
-      if (!station || right < 0 || (station === 'mortar' && !hand)) continue
+      if (flinch > 0.01 && !hand) put(right * 0.15, 1.46 + right * 0.04, -0.34, [-right * 0.35, 1, 0.12], [0, 0.1, -1], CUPPED, flinch)
+      if (!station || right < 0 || flinch > 0.3 || (station === 'mortar' && !hand)) continue
       if (motion.reach > 0.01 || pouring.active) {
         const [x, y, z] = STATIONS[station].camera.to
         hands.r.upper.getWorldPosition(target.shoulder)

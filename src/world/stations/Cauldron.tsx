@@ -194,7 +194,7 @@ export function Cauldron() {
       <Bellows />
       <Fire at={FIRE_FOOT} radius={level === 'low' ? 0.33 : 0.27} height={level === 'low' ? 0.8 : 0.72} count={level === 'low' ? 4 : 7} power={firePower} drawn />
       {level !== 'low' && <Blaze at={FIRE_FOOT} power={firePower} steps={level === 'high' ? 18 : 12} />}
-      <Sparks at={FIRE_FOOT} count={level === 'low' ? 14 : 40} power={firePower} rush={() => Math.max(0, 1 - since('pump'))} />
+      <Sparks at={FIRE_FOOT} count={level === 'low' ? 16 : 56} power={firePower} rush={() => Math.max(0, 1 - since('pump'))} burst={() => (firePower() < 0.03 ? 99 : Math.min(since('pump'), since('log')))} />
 
       {/* Glowing coals on the ash. */}
       <Instances
