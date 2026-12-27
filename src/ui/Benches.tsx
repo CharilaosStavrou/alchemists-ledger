@@ -102,7 +102,7 @@ function Bench({ says, tools, children, beside, back = t.station.back }: { says?
     }
   }, [])
   return (
-    <div className={`bench${tools.length > 8 ? ' is-full' : ''}`} ref={panel}>
+    <div className={`bench${tools.length > 8 ? ' is-full' : tools.length > 7 ? ' is-fuller' : ''}`} ref={panel}>
       {beside}
       <div className="facts">
         {says && <p className="says">{says}</p>}

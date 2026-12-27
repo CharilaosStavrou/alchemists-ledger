@@ -729,6 +729,9 @@ input[type='range']::-moz-range-thumb { width: 1.35rem; height: 1.35rem; border:
 /* Short upright phone: the two spoons side by side. */
 @media (max-width: 820px) and (min-height: 541px) and (max-height: 760px) {
   .spoons { flex-direction: row; }
+  .is-fuller .spoon i { width: 1.6rem; height: 1.6rem; }
+  .is-fuller .slip { padding: 0.35rem 0.6rem; }
+  .is-fuller .slip .spoons { gap: 0.6rem; line-height: 1.15; }
 }
 
 /* With the largest text, a laptop has room for the colours or the list, not both. */
@@ -737,6 +740,9 @@ input[type='range']::-moz-range-thumb { width: 1.35rem; height: 1.35rem; border:
   html[data-text='huge'] .reading { height: 9.2rem; }
   html[data-text='huge'] .is-full .reading { height: 152px; }
   html[data-text='huge'] .is-full .says { display: none; }
+  /* One more tool than usual, when only the wind blows. */
+  html[data-text='huge'] .is-fuller .reading { height: 152px; }
+  html[data-text='huge'] .is-fuller .says { display: none; }
 }
 
 /* Phone on its side: little height, so everything lies in rows. */
