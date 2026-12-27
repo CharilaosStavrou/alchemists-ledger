@@ -18,17 +18,20 @@ const BLOOM_STEPS = 5
 /** Darkens where things meet, by asking how much of the near surroundings stands in front of each point. */
 const SHADE = /* glsl */ `
 uniform highp sampler2D depth; uniform mat4 back; uniform vec2 pixel; uniform float reach; varying vec2 v;
-vec3 at(vec2 u) { vec4 p = back * vec4(u * 2.0 - 1.0, texture2D(depth, u).r * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+// Always the middle of a pixel. On the border between two, rounding decides, and draws stripes at some window sizes.
+vec2 middle(vec2 u) { return (floor(u / pixel + 0.02) + 0.5) * pixel; }
+vec3 at(vec2 w) { vec2 u = middle(w); vec4 p = back * vec4(u * 2.0 - 1.0, texture2D(depth, u).r * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
 void main() {
-  vec3 p = at(v);
+  vec2 here = middle(v);
+  vec3 p = at(here);
   if (p.z < -14.0) { gl_FragColor = vec4(1.0, 1.0, 0.0, 1.0); return; }
-  vec3 r = at(v + vec2(pixel.x, 0.0)) - p, l = p - at(v - vec2(pixel.x, 0.0)), u = at(v + vec2(0.0, pixel.y)) - p, d = p - at(v - vec2(0.0, pixel.y));
+  vec3 r = at(here + vec2(pixel.x, 0.0)) - p, l = p - at(here - vec2(pixel.x, 0.0)), u = at(here + vec2(0.0, pixel.y)) - p, d = p - at(here - vec2(0.0, pixel.y));
   vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(d.z) ? u : d));
   float size = reach / -p.z, dark = 0.0;
   float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
   for (int i = 0; i < 10; i++) {
     float k = (float(i) + 0.5) / 10.0, a = turn + float(i) * 2.399963;
-    vec3 q = at(v + vec2(cos(a), sin(a) * pixel.y / pixel.x) * size * k) - p;
+    vec3 q = at(here + vec2(cos(a), sin(a) * pixel.y / pixel.x) * size * k) - p;
     float far = dot(q, q);
     dark += max(0.0, dot(q, n) - 0.008 + p.z * 0.0045) / (far + 0.0012) * smoothstep(0.06, 0.0, far) * 0.032;
   }
