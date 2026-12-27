@@ -313,7 +313,7 @@ void main() {
   float burns = max(smoothstep(up, up + 0.25, h) * (1.0 - smoothstep(bed, bed + 0.12, h)), smoothstep(29.2 + vTint.b, 29.4 + vTint.b, h) * (1.0 - smoothstep(30.4, 31.0, h)) * 0.7);
   burns = max(burns, smoothstep(0.55, 1.0, raining) * 0.55) * step(0.02, vTint.r) * (0.45 + 0.55 * vTint.r);
   float room = texture2D(cloudy, at * 0.55 + vTint.b * 7.0).r, low = smoothstep(-0.5, 0.35, -at.y);
-  vec3 c = vec3(1.0, 0.50, 0.17) * burns * (0.55 + 1.5 * room * (0.45 + 0.55 * low)) * (0.80 + 0.35 * own) * 1.55 * (1.0 + 0.05 * sin(airTime * 7.0 + vTint.b * 40.0));
+  vec3 c = vec3(1.0, 0.42, 0.11) * burns * (0.55 + 1.5 * room * (0.45 + 0.55 * low)) * (0.80 + 0.35 * own) * 0.8 * (1.0 + 0.05 * sin(airTime * 7.0 + vTint.b * 40.0));
   c += vec3(0.012, 0.014, 0.013) * skyOn(facing) * 3.0;
   float edge = 0.045 + 0.95 * fifth(1.0 - clamp(dot(n, eye), 0.0, 1.0));
   #ifdef PLAIN

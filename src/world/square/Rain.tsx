@@ -89,7 +89,7 @@ export function Rain({ level }: { level: Level }) {
             ${STREAK}
             void main() {
               v = uv; float often = mix(0.22, 1.25, raining) * (0.7 + seed.w * 0.7), life = fract(airTime * often + seed.w * 13.0) / often, drop = 4.905 * life * life, low = seed.y - drop;
-              vShown = (low > 0.0 ? 1.0 : 0.0) * step(0.04, wet) * step(seed.w * 0.9, raining * 2.0 + wet * 0.35);
+              vShown = (low > 0.0 ? 1.0 : 0.0) * step(0.04, wet) * step(seed.w * 0.9, raining * 2.0 + wet * 0.35) * smoothstep(1.2, 3.0, distance(vec3(seed.x, low, seed.z), cameraPosition));
               gl_Position = vShown > 0.0 ? streak(vec3(seed.x, low, seed.z), vec3(0.0, -0.03 - life * 0.11, 0.0), 0.0045) : vec4(2.0, 2.0, 2.0, 1.0);
             }`,
           fragmentShader: `${LIGHT} varying vec2 v; varying float vShown; void main() { gl_FragColor = vec4(lit() * 1.5, smoothstep(0.0, 0.25, v.y) * smoothstep(0.5, 0.15, abs(v.x - 0.5)) * 0.36 * vShown);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`,

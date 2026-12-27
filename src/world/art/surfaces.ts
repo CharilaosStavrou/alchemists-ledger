@@ -270,7 +270,8 @@ const constant = (own: string) => /* glsl */ `
   fell /= 1.0 + max(full - 1.0, 0.0) * 0.5;
   // The picture as a whole is graded cool in the dark (Picture.tsx). Here that is taken back.
   around_ = mix(vec3(dot(around_, vec3(0.36, 0.50, 0.14))) * vec3(1.07, 1.0, 0.86), around_, tinge * 0.4);
-  around_ *= 1.0 + 3.2 * (1.0 - smoothstep(0.0, 0.3, dot(fell + around_, vec3(0.36, 0.50, 0.14))));
+  // In the dark they are lifted a little, so that one always finds them. Outdoors less than indoors, or they would seem to shine.
+  around_ *= 1.0 + (3.4 - 3.6 * tinge) * (1.0 - smoothstep(0.0, 0.3, dot(fell + around_, vec3(0.36, 0.50, 0.14))));
   reflectedLight.directDiffuse = fell * ${own};
   reflectedLight.indirectDiffuse = around_ * ${own};`
 
