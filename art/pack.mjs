@@ -2,6 +2,7 @@
  * Compresses meshes and textures for the game.
  * usage: node art/pack.mjs mesh <in.glb> <out.glb>
  *        node art/pack.mjs textures <folder with pngs> <out folder> [name.kind ...]
+ * The square is cut into larger chunks than the room, because one sees farther there. People keep their skeleton and are never cut.
  * Textures need `toktx` from KTX-Software 4.4 on the path, or in TOKTX.
  */
 import { execFile } from 'node:child_process'
@@ -14,6 +15,8 @@ import { dedup, meshopt, prune, reorder, weld } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 
 const [what, from, to, ...rest] = process.argv.slice(2)
+const isPerson = /person|smith/.test(from)
+const isVillage = /village/.test(from)
 const kB = (file) => `${Math.round(statSync(file).size / 1000)} kB`
 
 if (what === 'mesh') {
@@ -59,7 +62,21 @@ if (what === 'mesh') {
       uv.setArray(a.map((v, i) => Math.min(1, Math.max(0, (v - low[i % 2]) / tile))))
       node.setExtras({ ...node.getExtras(), tile })
     }
-  await doc.transform(dedup(), weld(), prune({ keepAttributes: true }), reorder({ encoder: MeshoptEncoder }), meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 14, quantizeNormal: from.includes('person') ? 10 : 8, quantizeTexcoord: 15, quantizeColor: 8 }))
+  await doc.transform(dedup(), weld(), prune({ keepAttributes: true }), reorder({ encoder: MeshoptEncoder }), meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 14, quantizeNormal: isPerson ? 10 : 8, quantizeTexcoord: 15, quantizeColor: 8 }))
+  // A face is smoothed in Blender. Where it is flat, on the back of the head, it does not need all those points.
+  for (const node of doc.getRoot().listNodes()) {
+    if (node.getName() !== 'body/head' || !isPerson) continue
+    for (const p of node.getMesh().listPrimitives()) {
+      const corners = new Uint32Array(p.getIndices().getArray())
+      if (corners.length < 60000) continue
+      const place = p.getAttribute('POSITION')
+      const points = new Float32Array(place.getCount() * 3)
+      for (let i = 0, el = []; i < place.getCount(); i++) points.set(place.getElement(i, el), i * 3)
+      const [kept] = MeshoptSimplifier.simplify(corners, points, 3, 15000 * 3, 0.0005 / node.getScale()[0], ['ErrorAbsolute', 'LockBorder'])
+      p.setIndices(doc.createAccessor().setType('SCALAR').setArray(kept).setBuffer(place.getBuffer()))
+      console.log(`${node.getName()}: ${corners.length / 3} -> ${kept.length / 3} triangles`)
+    }
+  }
   // For the Low setting: the same points, fewer triangles. Only the short lists of corners are new.
   let few = 0
   for (const node of doc.getRoot().listNodes()) {
@@ -72,8 +89,9 @@ if (what === 'mesh') {
       const points = new Float32Array(place.getCount() * 3)
       for (let i = 0, el = []; i < place.getCount(); i++) points.set(place.getElement(i, el), i * 3)
       const want = Math.floor((corners.length * (corners.length < 3000 ? 0.6 : 0.14)) / 3) * 3
-      // The shape may move by a few millimetres, no more. A person needs more care than a wall.
-      const [kept] = MeshoptSimplifier.simplify(corners, points, 3, want, (node.getSkin() ? 0.0035 : 0.01) / node.getScale()[0], ['ErrorAbsolute'])
+      // The shape may move by a few millimetres, no more. A person needs more care than a wall, and a whole street less than a room.
+      // Hair is made of single cards: there is nothing to simplify, so every second one stays.
+      const [kept] = node.getName() === 'body/beard' ? [corners.slice(0, Math.floor(corners.length / 6) * 3)] : MeshoptSimplifier.simplify(corners, points, 3, want, (node.getSkin() ? 0.0035 : isVillage ? 0.02 : 0.01) / node.getScale()[0], ['ErrorAbsolute'])
       few += kept.length / 3
       const q = p.clone().setIndices(doc.createAccessor().setType('SCALAR').setArray(points.length / 3 > 65535 ? kept : new Uint16Array(kept)).setBuffer(place.getBuffer()))
       light.addPrimitive(q)
@@ -88,7 +106,7 @@ if (what === 'mesh') {
   for (const node of doc.getRoot().listNodes()) {
     const name = node.getName()
     const mesh = node.getMesh()
-    if (!mesh || name.startsWith('low/') || name.startsWith('loose/') || node.getSkin() || from.includes('person')) continue
+    if (!mesh || name.startsWith('low/') || name.startsWith('loose/') || node.getSkin() || isPerson) continue
     const p = mesh.listPrimitives()[0]
     const place = p.getAttribute('POSITION')
     const corners = p.getIndices().getArray()
@@ -100,7 +118,7 @@ if (what === 'mesh') {
       for (const t of list) for (let k = 0; k < 3; k++) { const v = spot(t * 3 + k); for (let a = 0; a < 3; a++) { low[a] = Math.min(low[a], v[a]); high[a] = Math.max(high[a], v[a]) } }
       const wide = high.map((v, a) => v - low[a])
       const axis = wide.indexOf(Math.max(...wide))
-      if (list.length > 4200 && wide[axis] > 1.9 * metre) {
+      if (list.length > (isVillage ? 7000 : 4200) && wide[axis] > (isVillage ? 6 : 1.9) * metre) {
         const mid = (low[axis] + high[axis]) / 2
         const at = (t) => (spot(t * 3)[axis] + spot(t * 3 + 1)[axis] + spot(t * 3 + 2)[axis]) / 3
         const [a, b] = [list.filter((t) => at(t) < mid), list.filter((t) => at(t) >= mid)]
@@ -137,10 +155,14 @@ if (what === 'mesh') {
     ...['stone', 'timber', 'plaster', 'table', 'floor', 'props', 'props2', 'furniture'].map((n) => `${n}.surface`),
     ...['furniture.colour', 'props.colour', 'props2.colour', 'room.light'],
   ]
+  // The square is fetched while one is still indoors, so there everything comes once, in full. Some of it is seen from afar only.
+  const HALF = isVillage || /village/.test(to) ? ['sand.normal', 'turf.normal', 'tile.normal', 'mud.surface', 'sand.surface', 'turf.surface', 'tile.surface', 'thatch.surface', 'shingle.surface'] : []
+  const outside = /village/.test(to)
   const fine = to.replace(/tex$/, 'fine')
   mkdirSync(fine, { recursive: true })
   const one = async (file) => {
     const [name, kind] = file.split('.')
+    if (outside) return encode(`${from}/${file}`, name, kind, `${to}/${name}.${kind}.ktx2`, HALF.includes(`${name}.${kind}`) ? ['--scale', '0.5'] : [])
     if (FINE.includes(`${name}.${kind}`)) await encode(`${from}/${file}`, name, kind, `${fine}/${name}.${kind}.ktx2`, [])
     await encode(`${from}/${file}`, name, kind, `${to}/${name}.${kind}.ktx2`, FINE.includes(`${name}.${kind}`) ? ['--scale', '0.5'] : [])
   }

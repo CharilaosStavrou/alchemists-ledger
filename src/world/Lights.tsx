@@ -1,11 +1,15 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
+import { useGame } from '../state/game'
 import { useSettings } from '../state/settings'
 import { average, CANDLES_AT, FIRE_AT, flicker, glow, LAMP, roomSeen, setGlow } from './art/light'
 import { STILL } from './layout'
 import { DETAIL, useLevel } from './quality'
 import { burner } from './stations/Alembic'
+import { player } from './runtime'
+import { openAir } from './square/outdoor'
+import { LANTERNS, SMITHY } from './square/plan'
 import { firePower } from './stations/Cauldron'
 
 /** Even without logs the hearth keeps a bed of embers, so the room is never gloomy. */
@@ -13,7 +17,14 @@ const hearthPower = () => 0.3 + Math.min(1.35, firePower()) * 0.75
 
 /** Single candles, each with the reach of its own pool of light. */
 const CANDLES = [CANDLES_AT.bench, CANDLES_AT.desk, CANDLES_AT.bottles] as const
+const STILL_AT = new THREE.Vector3(STILL[0] - 0.05, STILL[1] + 0.2, STILL[2])
 const OWN = CANDLES.map((at) => Object.values(CANDLES_AT).indexOf(at))
+
+/** Outside the same lamps stand elsewhere: one in the forge, the others where lanterns hang. */
+const { coals } = SMITHY
+const OUT = LANTERNS.map((at) => new THREE.Vector3(...at))
+const IN = { hearth: FIRE_AT.clone(), aim: new THREE.Vector3(0, 1.0, 2.4) }
+const FORGE = { at: new THREE.Vector3(coals.x + 0.12, coals.y + 0.28, coals.z), aim: new THREE.Vector3(-4.5, 1.15, 12.0) }
 
 /** The dusk is a wide sky, not a lamp in the window frame: it stands well outside, so the desk is not flooded. */
 const SKY = new THREE.Vector3(-5.6, 2.75, 2.1)
@@ -35,6 +46,7 @@ export function Lights() {
   const single = useRef<(THREE.PointLight | null)[]>([])
   const still = useRef<THREE.PointLight>(null!)
   const around = useRef<THREE.AmbientLight>(null)
+  const where = useRef(false)
 
   useEffect(() => {
     scene.environment = roomSeen(gl).environment
@@ -47,12 +59,45 @@ export function Lights() {
   useFrame(({ clock }) => {
     const t = clock.elapsedTime
     const calm = useSettings.getState().reducedMotion
+    const outside = useGame.getState().place === 'square'
+    if (outside !== where.current) {
+      where.current = outside
+      const { at, aim } = outside ? FORGE : { at: IN.hearth, aim: IN.aim }
+      hearth.current.position.copy(at)
+      hearth.current.target.position.copy(aim)
+      hearth.current.target.updateMatrixWorld()
+      lamp.current.position.copy(outside ? OUT[0]! : CANDLES_AT.lamp)
+      single.current.forEach((l, i) => l?.position.copy(outside ? OUT[i + 1]! : CANDLES[i]!))
+      still.current.position.copy(outside ? OUT[4]! : STILL_AT)
+      still.current.color.set(outside ? '#ff9a48' : '#ffa04d')
+    }
     setGlow(hearthPower(), t, calm)
     const set = (l: THREE.Light, colour: THREE.Color, power: number) => {
       const strong = Math.max(colour.r, colour.g, colour.b)
-      l.color.copy(colour).multiplyScalar(1 / strong)
+      // A lamp that is out must not be divided by its own strength.
+      l.color.copy(colour).multiplyScalar(1 / Math.max(strong, 1e-4))
       l.intensity = strong * power
     }
+    if (outside) {
+      const [forge, lamps] = [openAir.forgeLight.value, openAir.lampLight.value]
+      set(hearth.current, forge, 6.2)
+      set(lamp.current, lamps, 2.6)
+      single.current.forEach((l) => l && set(l, lamps, 2.6))
+      still.current.intensity = Math.max(lamps.r, 0) * 2.2
+      west.current.intensity = north.current.intensity = 0
+      // Under the roof of the smithy one sees less of the sky, and it sees less of him.
+      const inside = THREE.MathUtils.smoothstep(-player.x, 2.6, 4.6) * THREE.MathUtils.smoothstep(player.z, 8.2, 9.8)
+      scene.environmentIntensity = 1 - inside * 0.62
+      if (around.current) {
+        const sky = openAir.skySide.value
+        around.current.color.copy(sky).add(openAir.skyTop.value)
+        const strong = Math.max(around.current.color.r, around.current.color.g, around.current.color.b, 0.001)
+        around.current.color.multiplyScalar(1 / strong)
+        around.current.intensity = (strong * 0.5 + Math.max(openAir.sunLight.value.r, 0) * 0.45) * Math.PI * (1 - inside * 0.6)
+      }
+      return
+    }
+    scene.environmentIntensity = 1
     set(hearth.current, glow.glowFire.value, LAMP.fire.power * 0.8)
     set(west.current, glow.glowWindow.value, LAMP.window.power * 0.62)
     set(north.current, glow.glowWindow.value, LAMP.window.power * 0.1)

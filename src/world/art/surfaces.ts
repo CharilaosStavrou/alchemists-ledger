@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import type { Level } from '../quality'
 import { BEAM } from '../sky/beam'
 import { SWAY, windNow } from '../sky/wind'
+import { SUNSHINE, sunNow } from '../square/sun'
 import { glow } from './light'
 import { art } from './load'
 
@@ -31,6 +32,7 @@ const LOOKS: Record<string, Look> = {
   ledger: { relief: 0.9 },
   liquid: { rough: 0.1 },
   skin: { relief: 0.45 },
+  smithskin: { relief: 0.8 },
   robe: { relief: 0.8 },
 }
 
@@ -281,6 +283,9 @@ export function also(m: THREE.Material, name: string, change: (s: Shader) => voi
   m.customProgramCacheKey = () => `${key}|${name}`
 }
 
+/** 1 while he is outside: then sun and shadow come from src/world/square/sun.ts, and no longer through the window. */
+export const inTheOpen = { value: 0 }
+
 /** How strongly the sun lights what moves, next to the floor it falls on. */
 const SUN_POWER = Math.PI * 0.62
 
@@ -292,9 +297,9 @@ const SUN_POWER = Math.PI * 0.62
 export function sunlit(m: THREE.Material, wearer?: THREE.IUniform<THREE.Vector3>): void {
   also(m, wearer ? 'sunlit-worn' : 'sunlit', (s) => {
     if (wearer) s.uniforms.wearer = wearer
-    Object.assign(s.uniforms, { beamLight: glow.beamLight, beamFrom: glow.beamFrom, beamMap: glow.beamMap, beamView: glow.beamView })
+    Object.assign(s.uniforms, { beamLight: glow.beamLight, beamFrom: glow.beamFrom, beamMap: glow.beamMap, beamView: glow.beamView, ...sunNow, inTheOpen })
     s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vBeam;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n vBeam = (modelMatrix * vec4(transformed, 1.0)).xyz;')
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vBeam;${wearer ? ' uniform vec3 wearer;' : ''}\n${BEAM}\nvoid main() {`).replace(
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vBeam;${wearer ? ' uniform vec3 wearer;' : ''} uniform float inTheOpen;\n${BEAM}\n${SUNSHINE}\nfloat arrives(vec3 at) { return inTheOpen > 0.5 ? sunAtPlace(at) : beamAt(at); }\nvoid main() {`).replace(
       '#include <lights_fragment_begin>',
       /* glsl */ `#include <lights_fragment_begin>
       {
@@ -302,7 +307,7 @@ export function sunlit(m: THREE.Material, wearer?: THREE.IUniform<THREE.Vector3>
         float falls = beamLight.r + beamLight.b;
         ${wearer ? 'vec3 round_ = normalize(vec3(vBeam.x - wearer.x, 1e-4, vBeam.z - wearer.z)); falls *= smoothstep(0.16, 0.70, dot(round_.xz, normalize(beamFrom.xz))); toSun = normalize(toSun + (viewMatrix * vec4(round_, 0.0)).xyz * 0.7);' : ''}
         // The shadow is only looked up where there is light to lose. A little off the skin, because what throws it is a simpler shape than what is seen.
-        if (falls > 0.0 && dot(toSun, sunAt) > 0.0) falls = min(falls / (beamLight.r + beamLight.b), 1.0) * beamAt(vBeam + inverseTransformDirection(nonPerturbedNormal, viewMatrix) * 0.022 + beamFrom * 0.018);
+        if (falls > 0.0 && dot(toSun, sunAt) > 0.0) falls = min(falls / (beamLight.r + beamLight.b), 1.0) * arrives(vBeam + inverseTransformDirection(nonPerturbedNormal, viewMatrix) * 0.022 + beamFrom * 0.018);
         else falls = 0.0;
         if (falls > 0.0) {
           directLight.color = beamLight * falls * ${SUN_POWER.toFixed(4)};

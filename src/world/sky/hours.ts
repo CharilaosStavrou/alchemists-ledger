@@ -143,11 +143,16 @@ export function lightAt(time: number, air: Air, out: Light): Light {
 const COLOURS = ['room', 'high', 'low', 'glow', 'bright', 'dull', 'haze', 'land', 'beam'] as const
 /** Moves one light toward another, for when the hour jumps: from the title into the game, or on waking up. */
 export function easeLight(now: Light, to: Light, k: number): void {
+  const before = now.beam.clone()
   for (const c of COLOURS) now[c].lerp(to[c], k)
   now.sun.lerp(to.sun, k).normalize()
   now.moon.lerp(to.moon, k).normalize()
   // The beam may only turn while it is weak, or its light would sweep through the room.
-  if (now.from.dot(to.from) > 0.995 || Math.max(now.beam.r, now.beam.b) < 0.25) now.from.copy(to.from)
-  else now.beam.multiplyScalar(1 - k)
+  // So it first fades where it was, turns in the dark, and comes up again.
+  if (k >= 1 || now.from.dot(to.from) > 0.995) now.from.copy(to.from)
+  else {
+    now.beam.copy(before).multiplyScalar(1 - k)
+    if (Math.max(now.beam.r, now.beam.b) < 0.25) now.from.copy(to.from)
+  }
   for (const key of Object.keys(to.numbers) as (keyof Light['numbers'])[]) now.numbers[key] += (to.numbers[key] - now.numbers[key]) * k
 }

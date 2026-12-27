@@ -2,6 +2,7 @@
  * Addresses for testing. Each opens the workshop at once, with a borrowed game: nothing is saved.
  *  - `?time=night&weather=storm` holds that hour and that weather. `time` is a part of the day or an hour, such as 17.5.
  *  - `?run=60` lets the clock run, sixty times as fast. Without it time stands still, so two measurements can be compared.
+ *  - `?place=smithy` stands outside at the forge, `?place=door` outside before his own door, `?place=well` and `?place=road` elsewhere in the square.
  *  - `?corner` stands in front of the lit hearth, `?stand=cauldron` at a station, and `?heavy` where the big window
  *    and the hearth are in view together, which is the most a graphics card gets to draw.
  *  - `?bare` leaves out everything that came with the clock and the weather, to see what it costs.
@@ -14,6 +15,7 @@ import { readRequests } from './state/progress'
 import { useLoading } from './world/art/progress'
 import { STATIONS, type StationId } from './world/layout'
 import { held, placePlayer, view } from './world/runtime'
+import { newProgress } from './state/progress'
 
 // A borrowed evening: the player's own save stays as it is.
 Storage.prototype.setItem = () => {}
@@ -29,6 +31,17 @@ const time = 24 + (hour in HOURS ? HOURS[hour as DayPart] : Number(hour) || 0)
 const weather = WEATHERS.find((w) => w === asked.get('weather')) ?? ('clear' as Weather)
 const spots = { heavy: { x: 1.9, z: 0.75, yaw: 1.05 }, corner: { x: 0.55, z: -0.1, yaw: 0.16 } }
 
+/** Places in the square: where he stands and looks. */
+const OUTSIDE = {
+  door: { x: -0.5, z: 5.9, yaw: Math.PI - 0.02 },
+  smithy: { x: -3.0, z: 11.7, yaw: Math.PI / 2 + 0.06 },
+  well: { x: 1.6, z: 9.6, yaw: Math.PI + 0.72 },
+  road: { x: -3.2, z: 6.2, yaw: Math.PI / 2 },
+  home: { x: 1.2, z: 11.6, yaw: 0.16 },
+}
+const out = asked.get('place')
+const place = out && out in OUTSIDE ? (out as keyof typeof OUTSIDE) : null
+
 held.speed = Number(asked.get('run')) || 0
 
 const { air } = BALANCE.weather
@@ -43,9 +56,10 @@ function light(): void {
 const stop = useLoading.subscribe(({ art }) => {
   if (!art) return
   stop()
-  useGame.setState((s) => ({ phase: 'play', progress: readRequests(s.progress), station, world }))
-  placePlayer(station ? STATIONS[station].stand : asked.has('corner') ? spots.corner : spots.heavy)
+  useGame.setState((s) => ({ phase: 'play', progress: readRequests(place ? newProgress() : s.progress), station: place ? null : station, world, ...(place ? { place: 'square' as const } : {}) }))
+  placePlayer(place ? OUTSIDE[place] : station ? STATIONS[station].stand : asked.has('corner') ? spots.corner : spots.heavy)
   view.pitch = 0.16
+  if (place) return
   light()
   setInterval(light, 15_000)
 })

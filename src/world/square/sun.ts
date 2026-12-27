@@ -1,0 +1,133 @@
+/**
+ * Sun and moon in the open. What stands still throws its shadow into one large map, which is drawn again only when the sun has
+ * turned a little: about three times a second while the clock runs. Whoever walks has a small, sharp map that follows him.
+ */
+import * as THREE from 'three'
+import type { Light } from '../sky/hours'
+import { BLOCKS } from '../sky/beam'
+
+/** The part of the square that throws and receives shadows, in metres round its middle. */
+const MIDDLE = new THREE.Vector3(2.5, 0, 10.5)
+const HALF = 22
+const AWAY = 55
+/** The same for the small map, round the alchemist. */
+const NEAR = 3.4
+const TURN = Math.cos((0.14 * Math.PI) / 180)
+
+const mapOf = (size: number) => {
+  const depth = new THREE.DepthTexture(size, size, THREE.UnsignedIntType)
+  depth.compareFunction = THREE.LessEqualCompare
+  depth.magFilter = depth.minFilter = THREE.LinearFilter
+  return new THREE.WebGLRenderTarget(size, size, { depthTexture: depth, generateMipmaps: false })
+}
+const eyeOf = (half: number) => new THREE.OrthographicCamera(-half, half, half, -half, 0, AWAY * 2)
+const HALVE = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
+
+/** Indoors both maps shrink to nearly nothing. They must exist, because the clothes of whoever goes in and out always name them. */
+const TINY = 4
+const FOLK = 1024
+const world = { target: mapOf(TINY), eye: eyeOf(HALF), drawn: new THREE.Vector3(), size: 2048 }
+const folk = { target: mapOf(TINY), eye: eyeOf(NEAR) }
+folk.eye.layers.set(BLOCKS)
+const plain = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })
+
+export const sunNow = {
+  /** What falls on a surface that faces the sun, and where it comes from. */
+  sunLight: { value: new THREE.Color(0, 0, 0) },
+  sunFrom: { value: new THREE.Vector3(0, 1, 0) },
+  sunMap: { value: world.target.depthTexture as THREE.Texture },
+  sunView: { value: new THREE.Matrix4() },
+  folkMap: { value: folk.target.depthTexture as THREE.Texture },
+  folkView: { value: new THREE.Matrix4() },
+}
+
+/** Low gets by with a quarter of the points. */
+export function setSunDetail(size: number): void {
+  if (size === world.size) return
+  world.size = size
+  world.drawn.set(0, 0, 0)
+}
+/** Gives the memory of both maps back. They are drawn again when somebody goes out. */
+export function forgetSun(gl: THREE.WebGLRenderer): void {
+  for (const { target } of [world, folk]) {
+    target.setSize(TINY, TINY)
+    gl.initRenderTarget(target)
+  }
+  world.drawn.set(0, 0, 0)
+}
+/** Colour and depth, four bytes each. */
+export const sunBytes = (): number => (world.target.width ** 2 + folk.target.width ** 2) * 8
+
+function look(eye: THREE.OrthographicCamera, at: THREE.Vector3, from: THREE.Vector3, into: THREE.Matrix4): void {
+  eye.position.copy(at).addScaledVector(from, AWAY)
+  eye.lookAt(at)
+  eye.updateMatrixWorld()
+  into.copy(HALVE).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse)
+}
+
+const at = new THREE.Vector3()
+/** `still` holds everything that stands still, `scene` the people. */
+export function drawSun(gl: THREE.WebGLRenderer, scene: THREE.Scene, still: THREE.Scene, { beam, from }: Light, who: { x: number; z: number }, people: boolean): void {
+  const strong = Math.max(beam.r, beam.g, beam.b)
+  sunNow.sunFrom.value.copy(from)
+  // Close to the horizon its light is gone before its shadows are longer than the square.
+  sunNow.sunLight.value.copy(beam).multiplyScalar(0.088 * THREE.MathUtils.smoothstep(from.y, 0.01, 0.09))
+  if (strong < 0.02) return void sunNow.sunLight.value.setRGB(0, 0, 0)
+  const before = { target: gl.getRenderTarget(), material: scene.overrideMaterial, background: scene.background, environment: scene.environment, shadows: gl.shadowMap.autoUpdate }
+  gl.shadowMap.autoUpdate = false
+  if (world.target.width !== world.size) {
+    world.target.setSize(world.size, world.size)
+    folk.target.setSize(people ? FOLK : TINY, people ? FOLK : TINY)
+    world.drawn.set(0, 0, 0)
+  }
+  if (world.drawn.dot(from) < TURN) {
+    world.drawn.copy(from)
+    look(world.eye, MIDDLE, from, sunNow.sunView.value)
+    gl.setRenderTarget(world.target)
+    gl.clear()
+    gl.render(still, world.eye)
+  }
+  if (people) {
+    look(folk.eye, at.set(who.x, 0.9, who.z), from, sunNow.folkView.value)
+    scene.overrideMaterial = plain
+    scene.background = null
+    gl.setRenderTarget(folk.target)
+    gl.clear()
+    gl.render(scene, folk.eye)
+  }
+  scene.overrideMaterial = before.material
+  scene.background = before.background
+  gl.shadowMap.autoUpdate = before.shadows
+  gl.setRenderTarget(before.target)
+}
+
+/** How much of the sun arrives at a place, for every shader outdoors. Its disc makes the edge of a shadow softer than one point of the map. */
+export const SUNSHINE = /* glsl */ `
+uniform vec3 sunLight, sunFrom; uniform mat4 sunView, folkView;
+uniform highp sampler2DShadow sunMap, folkMap;
+float sunAtPlace(vec3 at) {
+  vec3 p = (sunView * vec4(at, 1.0)).xyz;
+  vec2 rim = abs(p.xy - 0.5);
+  if (max(rim.x, rim.y) > 0.499) return 1.0;
+  float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853, s = 0.0;
+  #ifdef PLAIN
+    return texture(sunMap, vec3(p.xy, p.z - 0.0009));
+  #else
+    for (int i = 0; i < 7; i++) {
+      float r = sqrt((float(i) + 0.5) / 7.0), a = turn + float(i) * 2.399963;
+      s += texture(sunMap, vec3(p.xy + vec2(cos(a), sin(a)) * r * ${(0.05 / HALF).toFixed(6)}, p.z - 0.00055));
+    }
+    s /= 7.0;
+    vec3 q = (folkView * vec4(at, 1.0)).xyz;
+    rim = abs(q.xy - 0.5);
+    if (s > 0.0 && max(rim.x, rim.y) < 0.49) {
+      float f = 0.0;
+      for (int i = 0; i < 5; i++) {
+        float r = sqrt((float(i) + 0.5) / 5.0), a = turn + float(i) * 2.399963;
+        f += texture(folkMap, vec3(q.xy + vec2(cos(a), sin(a)) * r * ${(0.014 / NEAR).toFixed(6)}, q.z - 0.00012));
+      }
+      s *= f / 5.0;
+    }
+    return s;
+  #endif
+}`

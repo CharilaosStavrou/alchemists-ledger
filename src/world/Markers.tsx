@@ -3,8 +3,16 @@ import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { canWalk, pointsToChain, useGame } from '../state/game'
 import { nextHint } from '../state/guide'
-import { CHAIN, MORTAR, STATIONS } from './layout'
-import { onScreen } from './runtime'
+import { CHAIN, DOOR, isStation, MORTAR, type Nearby, STATIONS } from './layout'
+import { bram, onScreen } from './runtime'
+
+type Place = readonly [number, number, number]
+/** What a prompt belongs to, and where it floats. */
+function promptOf(near: Nearby): { look: Place; at: Place } {
+  if (isStation(near)) return { look: STATIONS[near].camera.to, at: STATIONS[near].prompt }
+  if (near === 'bram') return { look: [bram.x, 1.1, bram.z], at: [bram.x, bram.sits ? 1.62 : 2.02, bram.z] }
+  return near === 'door' ? { look: [DOOR.x, 1.1, 2.95], at: [DOOR.x, 1.62, 2.84] } : { look: [DOOR.x, 1.2, 3.5], at: [DOOR.x, 1.86, 3.56] }
+}
 
 /** Keeps the floating prompt over its station, and tells the pointer where the mortar is. */
 export function Anchors() {
@@ -12,10 +20,10 @@ export function Anchors() {
   useFrame(({ camera, size }) => {
     const { near } = useGame.getState()
     if (near && onScreen.prompt) {
-      const { camera: view, prompt } = STATIONS[near]
-      point.set(...view.to).project(camera)
+      const { look, at } = promptOf(near)
+      point.set(...look).project(camera)
       const thing = point.z < 1 && Math.abs(point.x) < 0.94 && point.y > -1 && point.y < 1.1
-      point.set(...prompt).project(camera)
+      point.set(...at).project(camera)
       // A label belongs to a thing you can see. Facing away there is none, though E still works.
       const seen = thing && point.z < 1 && Math.abs(point.x) < 1 && point.y < 1.6
       const board = onScreen.prompt.firstElementChild as HTMLElement
@@ -66,7 +74,7 @@ export function GuidingStar() {
     const s = useGame.getState()
     // Something new comes before the way to the next station.
     const chain = pointsToChain(s)
-    const hint = canWalk(s) && !chain ? nextHint(s) : null
+    const hint = canWalk(s) && !chain && s.place === 'workshop' ? nextHint(s) : null
     const wanted = chain || (hint && hint.station !== s.near) ? 1 : 0
     shown.current = THREE.MathUtils.damp(shown.current, wanted, 8, dt)
     mesh.current.visible = shown.current > 0.02

@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../i18n'
 import { useTouch } from '../input/touch'
-import { canWalk, openLedger, pointsToChain, setSettingsOpen, useGame, enterStation } from '../state/game'
+import { brewing, canWalk, clearNotice, openLedger, pointsToChain, setSettingsOpen, use, useGame } from '../state/game'
 import { nextHint, type HintId } from '../state/guide'
+import { isStation } from '../world/layout'
+import { useEdge } from '../world/square/edge'
 import { controls, onScreen } from '../world/runtime'
 import { describeHand, weatherNote } from './Benches'
 import { Dial } from './Dial'
@@ -22,8 +24,30 @@ const hintKey = (s: ReturnType<typeof useGame.getState>): string => {
   return h && !(h.id.startsWith('go') && h.station === s.station) ? `${h.id} ${h.potion}` : ''
 }
 
+const Paper = ({ children }: { children: string }): ReactNode => (
+  <div className="hint-wrap" role="status">
+    <p key={children} className="hint">
+      {children}
+    </p>
+  </div>
+)
+
+const NOTICE_SECONDS = 9
+
 function HintNote() {
-  const key = useGame(hintKey)
+  const indoors = useGame((s) => s.place === 'workshop')
+  const key = useGame((s) => (s.place === 'workshop' ? hintKey(s) : ''))
+  const notice = useGame((s) => s.notice)
+  const atDoor = useGame((s) => s.near === 'door' && brewing(s))
+  const { edge } = useEdge()
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(clearNotice, NOTICE_SECONDS * 1000)
+    return () => clearTimeout(timer)
+  }, [notice])
+  if (notice) return <Paper>{t.notices[notice]}</Paper>
+  if (atDoor) return <Paper>{t.brewAtDoor}</Paper>
+  if (!indoors) return edge ? <Paper>{t.edges[edge]}</Paper> : null
   if (!key) return null
   if (key.startsWith('| '))
     return (
@@ -53,9 +77,9 @@ function Prompt() {
   if (!near) return null
   return (
     <div className="prompt" ref={tag}>
-      <button type="button" className="board main" onMouseDown={(e) => e.preventDefault()} onClick={() => enterStation(near)}>
+      <button type="button" className="board main" onMouseDown={(e) => e.preventDefault()} onClick={() => use(near)}>
         <Key name="E" />
-        {t.stations[near].prompt}
+        {isStation(near) ? t.stations[near].prompt : t.spots[near]}
       </button>
     </div>
   )
@@ -95,7 +119,7 @@ function Stick() {
 export function Hud() {
   const phase = useGame((s) => s.phase)
   const walking = useGame(canWalk)
-  const covered = useGame((s) => s.ledger !== null || s.settingsOpen || s.result !== null || s.reply !== null || s.closing === 'showing')
+  const covered = useGame((s) => s.ledger !== null || s.settingsOpen || s.result !== null || s.reply !== null || s.closing === 'showing' || s.talk !== null)
   const near = useGame((s) => s.near)
   const hand = useGame((s) => s.hand)
   const saving = useGame((s) => s.saving)
@@ -132,7 +156,7 @@ export function Hud() {
           {touch && (
             <>
               <Stick />
-              <button type="button" className="act" disabled={!near} onClick={() => near && enterStation(near)}>
+              <button type="button" className="act" disabled={!near} onClick={() => near && use(near)}>
                 {t.hud.use}
               </button>
             </>

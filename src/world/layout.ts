@@ -147,5 +147,24 @@ export const STATIONS: Readonly<Record<StationId, Station>> = {
   },
 }
 
+/** Which of the two places he is in. */
+export type Place = 'workshop' | 'square'
+/** What one uses without working at it: the door, from inside and from outside, and Bram. */
+export type SpotId = 'door' | 'home' | 'bram'
+export type Nearby = StationId | SpotId
+export const isStation = (id: Nearby): id is StationId => id in STATIONS
+
+/** The door in the south wall, and where he stands on either side of it. */
+export const DOOR = {
+  x: -0.55,
+  inside: { x: -0.55, z: 2.42, yaw: SOUTH },
+  outside: { x: -0.55, z: 4.3, yaw: SOUTH },
+  /** Coming in, he looks into the room. */
+  back: { x: -0.55, z: 2.3, yaw: NORTH },
+} as const
+/** How near one has to come to the door, and to a person. */
+export const DOOR_REACH = 0.8
+export const TALK_REACH = 1.9
+
 /** How close to the zone you must be for the prompt to show. */
 export const STATION_REACH = 0.95

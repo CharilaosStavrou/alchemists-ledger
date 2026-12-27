@@ -7,8 +7,10 @@ import { scoreBrew } from '../sim/scoring'
 import type { AlembicState, Brew, BrewRecord, CauldronState, DryingLogs, Portion } from '../sim/types'
 import type { Hand } from '../state/hand'
 import { newProgress, type Progress } from '../state/progress'
-import { ROOM, SPAWN } from '../world/layout'
+import { DOOR, type Place, ROOM, SPAWN } from '../world/layout'
 import { isFree, settle } from '../world/navigation'
+import { LINES, type LineId, REMEMBERED } from '../world/square/bram/words'
+import { OUTSIDE } from '../world/square/walk'
 
 export const SAVE_VERSION = 1
 export const SAVE_KEY = 'alchemists-ledger/save'
@@ -18,7 +20,16 @@ export interface PlayerSpot {
   x: number
   z: number
   yaw: number
+  /** Only there when he was outside. */
+  place?: Exclude<Place, 'workshop'>
 }
+
+/** What he and the villagers know of each other. */
+export interface Folk {
+  /** How often he talked with Bram, and what Bram said lately, oldest first. */
+  bram: { talks: number; heard: readonly LineId[] }
+}
+export const strangers = (): Folk => ({ bram: { talks: 0, heard: [] } })
 
 export interface SaveData {
   progress: Progress
@@ -27,6 +38,8 @@ export interface SaveData {
   player: PlayerSpot
   /** Not there in saves from before the clock and the weather. */
   world?: World
+  /** Not there until he has talked with somebody. */
+  folk?: Folk
 }
 
 export type Quality = 'auto' | 'low' | 'medium' | 'high'
@@ -182,7 +195,7 @@ function readProgress(v: unknown): Progress | undefined {
   const out = newProgress()
   for (const id of POTION_IDS) {
     const request = requests[id]
-    if (isDict(request)) out.requests[id] = { read: request.read === true, fulfilled: request.fulfilled === true }
+    if (isDict(request)) out.requests[id] = { read: request.read === true, fulfilled: request.fulfilled === true, ...(isNumber(request.sent, 0, 100) ? { sent: request.sent } : {}) }
     const note = numbers<Progress['notes'][typeof id]>(notes[id], { best: [0, 100], brewed: [0, LONG] })
     if (note) out.notes[id] = note
   }
@@ -192,13 +205,21 @@ function readProgress(v: unknown): Progress | undefined {
 const FIRST_ROOM = { x: 5.5, z: 4.25 } as const
 
 function readPlayer(v: unknown): PlayerSpot {
-  const p = numbers<PlayerSpot>(v, { x: [-100, 100], z: [-100, 100], yaw: [-LONG, LONG] })
+  const p = numbers<Omit<PlayerSpot, 'place'>>(v, { x: [-100, 100], z: [-100, 100], yaw: [-LONG, LONG] })
   if (!p) return { ...SPAWN }
+  // Outside he wakes up where he stood, or before his own door.
+  if ((v as Dict).place === 'square') return { ...(isFree(p.x, p.z, OUTSIDE) ? p : DOOR.outside), place: 'square' }
   if (isFree(p.x, p.z)) return p
   // The first workshop was larger. Whoever saved there wakes up at the same place in the smaller one.
   const { x, z } = FIRST_ROOM
   const spot = Math.abs(p.x) <= x && Math.abs(p.z) <= z ? settle((p.x * ROOM.maxX) / x, (p.z * ROOM.maxZ) / z) : null
   return spot ? { ...spot, yaw: p.yaw } : { ...SPAWN }
+}
+
+function readFolk(v: unknown): Folk | undefined {
+  const bram = isDict(v) ? v.bram : undefined
+  if (!isDict(bram) || !isNumber(bram.talks, 0, LONG) || !Array.isArray(bram.heard)) return undefined
+  return { bram: { talks: Math.floor(bram.talks), heard: bram.heard.filter((id): id is LineId => LINES.includes(id as LineId)).slice(-REMEMBERED) } }
 }
 
 /** Reads a stored save. Returns null when there is nothing trustworthy to continue from. */
@@ -214,7 +235,8 @@ export function parseSave(raw: string): SaveData | null {
   const progress = readProgress(data.progress)
   if (!progress) return null
   const world = readWorld(data.world)
-  return { progress, hand: readHand(data.hand), brewery: readBrewery(data.brewery), player: readPlayer(data.player), ...(world ? { world } : {}) }
+  const folk = readFolk(data.folk)
+  return { progress, hand: readHand(data.hand), brewery: readBrewery(data.brewery), player: readPlayer(data.player), ...(world ? { world } : {}), ...(folk ? { folk } : {}) }
 }
 
 export function loadSave(store: Storage | null): SaveData | null {

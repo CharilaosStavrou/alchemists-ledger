@@ -11,9 +11,11 @@ import { StationBench } from './ui/Benches'
 import { Hud } from './ui/Hud'
 import { Ledger } from './ui/Ledger'
 import { makePaper } from './ui/paper'
+import { Passage } from './ui/Passage'
 import { SettingsSheet } from './ui/Settings'
 import { ReplySheet, ResultSheet } from './ui/Sheets'
 import { LoadingBar } from './ui/Loading'
+import { Talk } from './ui/Talk'
 import { TitleScreen, Words } from './ui/Title'
 
 const AUTOSAVE_SECONDS = 5
@@ -86,7 +88,9 @@ export function App() {
         </Safely>
       )}
       <div className="dusk" />
+      <Passage />
       <StationBench />
+      <Talk />
       <Hud />
       <TitleScreen />
       <Words />

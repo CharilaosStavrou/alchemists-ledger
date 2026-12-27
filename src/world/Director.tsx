@@ -2,12 +2,14 @@ import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { createClock } from '../sim/clock'
-import { advanceBrewery, advanceRest, advanceWorld, canWalk, corkBottle, isPaused, useGame, type GameState } from '../state/game'
+import { advanceBrewery, advanceRest, advanceWorld, arrive, canWalk, corkBottle, finishPassing, isPaused, useGame, type GameState } from '../state/game'
 import { useSettings } from '../state/settings'
 import { figure } from './character/Alchemist'
-import { BOOK, DESK_TOP, EYE_HEIGHT, STATIONS } from './layout'
-import { clampCamera, movePlayer, nearestStation } from './navigation'
-import { closeUp, controls, held, onScreen, player, pouring, since, view } from './runtime'
+import { BOOK, DESK_TOP, DOOR, DOOR_REACH, EYE_HEIGHT, type Nearby, type Place, STATIONS, TALK_REACH } from './layout'
+import { type Area, clampCamera, isFree, movePlayer, nearestStation, WORKSHOP } from './navigation'
+import { bram, closeUp, controls, held, onScreen, player, pouring, since, view } from './runtime'
+import { useEdge } from './square/edge'
+import { edgeAt, OUTSIDE } from './square/walk'
 
 const WALK_SPEED = 2.7
 const REACH = 3.1
@@ -20,13 +22,103 @@ const PAGE = { from: new THREE.Vector3(BOOK.x + 0.16, DESK_TOP + 0.62, BOOK.z), 
 /** Where the pot, the cloud over it and the man who caused it are in view together. */
 const startled = { eye: new THREE.Vector3(1.25, 1.95, 0.62), to: new THREE.Vector3(-0.32, 1.02, -1.35) }
 
+/** How far one sees: across a room, and across a valley. */
+const FAR: Record<Place, number> = { workshop: 40, square: 180 }
+const areaOf = (s: GameState): Area => (s.place === 'square' ? OUTSIDE : WORKSHOP)
+
+/** What is within reach here. */
+function nearestOf(s: GameState): Nearby | null {
+  const to = (p: { x: number; z: number }) => Math.hypot(player.x - p.x, player.z - p.z)
+  if (s.place === 'square') {
+    if (!bram.indoors && to(bram) < TALK_REACH) return 'bram'
+    return to(DOOR.outside) < DOOR_REACH + 0.25 ? 'home' : null
+  }
+  return to(DOOR.inside) < DOOR_REACH ? 'door' : nearestStation(player.x, player.z)
+}
+
+/**
+ * The way through the door: he steps up to it, it gets dark for a moment, and he comes out on the other side, still walking.
+ * The dark lasts no longer than it takes to draw the other place twice.
+ */
+const PASS = { dark: 0.3, hold: 0.42, light: 0.8, end: 1.25 } as const
+const passage = { time: 0, frames: 0, there: false }
+function pass(s: GameState, dt: number): void {
+  if (!s.passing) {
+    if (passage.time > 0) Object.assign(passage, { time: 0, frames: 0, there: false })
+    return
+  }
+  const p = passage
+  // Until the other place has been drawn, time in the dark does not count.
+  if (p.there) p.frames++
+  if (!p.there || p.frames > 2) p.time += Math.min(dt, 0.05)
+  if (!p.there && p.time >= PASS.dark) {
+    p.there = true
+    arrive()
+  }
+  const outward = s.passing === 'square'
+  const way = outward ? 1 : -1
+  if (!p.there) {
+    const from = outward ? DOOR.inside : DOOR.outside
+    const goal = from.z + way * 0.12
+    const pull = 1 - Math.exp(-9 * dt)
+    player.x += (DOOR.x - player.x) * pull
+    player.z += (goal - player.z) * pull
+    player.yaw = turnToward(player.yaw, outward ? Math.PI : 0, 12, dt)
+    player.speed = THREE.MathUtils.damp(player.speed, 1.1, 9, dt)
+  } else if (p.frames > 2) {
+    player.speed = THREE.MathUtils.damp(player.speed, 1.6, 8, dt)
+    player.z += way * player.speed * dt
+    player.yaw = outward ? Math.PI : 0
+    view.sinceLook = 0
+  }
+  if (onScreen.passage) onScreen.passage.style.opacity = String(p.there ? 1 - THREE.MathUtils.smoothstep(p.time, PASS.hold, PASS.light) : THREE.MathUtils.smoothstep(p.time, 0.02, PASS.dark))
+  if (p.time >= PASS.end) finishPassing()
+}
+
+/** Where the two of them stand while they talk, and from where one sees both. Worked out once, when the talk begins. */
+interface Scene {
+  stand: { x: number; z: number }
+  eye: THREE.Vector3
+  to: THREE.Vector3
+}
+function sceneWith(): Scene {
+  const d = new THREE.Vector3(bram.x - player.x, 0, bram.z - player.z)
+  if (d.lengthSq() < 0.01) d.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw))
+  d.normalize()
+  // A good step apart, as people stand who like each other but not that much. Beside something solid he looks for another angle.
+  const stand = { x: player.x, z: player.z }
+  for (let i = 0; i < 24; i++) {
+    const turn = Math.ceil(i / 2) * 0.16 * (i % 2 ? 1 : -1)
+    const way = d.clone().applyAxisAngle(UP, turn)
+    const spot = { x: bram.x - way.x * 1.3, z: bram.z - way.z * 1.3 }
+    if (!isFree(spot.x, spot.z, OUTSIDE)) continue
+    Object.assign(stand, spot)
+    d.copy(way)
+    break
+  }
+  const middle = new THREE.Vector3((stand.x + bram.x) / 2, 1.45, (stand.z + bram.z) / 2)
+  const side = new THREE.Vector3(-d.z, 0, d.x)
+  const views = [1, -1].map((s) => {
+    // From a little behind the alchemist, so that it is Bram whose face one sees.
+    const want = middle.clone().addScaledVector(side, s * 1.75).addScaledVector(d, -0.85).setY(1.62)
+    const at = clampCamera(middle, want, OUTSIDE)
+    const eye = new THREE.Vector3(at.x, at.y, at.z)
+    return { eye, room: eye.distanceTo(middle) }
+  })
+  const best = views[0]!.room >= views[1]!.room - 0.05 ? views[0]! : views[1]!
+  return { stand, eye: best.eye, to: middle.clone().addScaledVector(d, 0.2).setY(bram.sits ? 1.0 : 1.22) }
+}
+const UP = new THREE.Vector3(0, 1, 0)
+
 const turnToward = (from: number, to: number, rate: number, dt: number): number => {
   const gap = Math.atan2(Math.sin(to - from), Math.cos(to - from))
   return from + gap * (1 - Math.exp(-rate * dt))
 }
 
 /** Walking: keys and stick become a direction on the floor, relative to the camera. */
-function walk(s: GameState, dt: number): void {
+function walk(s: GameState, dt: number, scene: Scene | null): void {
+  const area = areaOf(s)
+  if (s.passing) return
   if (!canWalk(s)) {
     player.speed = THREE.MathUtils.damp(player.speed, 0, 14, dt)
     if (s.station) {
@@ -38,6 +130,15 @@ function walk(s: GameState, dt: number): void {
       player.yaw = turnToward(player.yaw, stand.yaw, 8, dt)
       view.yaw = stand.yaw
       view.pitch = 0.24
+    } else if (s.talk && scene) {
+      const pull = 1 - Math.exp(-6 * dt)
+      const p = movePlayer(player, (scene.stand.x - player.x) * pull, (scene.stand.z - player.z) * pull, area)
+      player.x = p.x
+      player.z = p.z
+      player.yaw = turnToward(player.yaw, Math.atan2(player.x - bram.x, player.z - bram.z), 8, dt)
+      view.yaw = player.yaw
+      view.pitch = 0.16
+      view.sinceLook = 0
     }
     return
   }
@@ -50,12 +151,18 @@ function walk(s: GameState, dt: number): void {
     const dz = (-cos * controls.forward - sin * controls.side) / length
     player.speed = THREE.MathUtils.damp(player.speed, WALK_SPEED * effort, 12, dt)
     const before = { x: player.x, z: player.z }
-    const p = movePlayer(player, dx * player.speed * dt, dz * player.speed * dt)
+    const p = movePlayer(player, dx * player.speed * dt, dz * player.speed * dt, area)
     player.x = p.x
     player.z = p.z
     player.yaw = turnToward(player.yaw, Math.atan2(-dx, -dz), 12, dt)
     // Legs should not run while a wall holds the body.
-    if (dt > 0) player.speed = Math.min(player.speed, Math.max(0.6, Math.hypot(p.x - before.x, p.z - before.z) / dt))
+    const got = dt > 0 ? Math.hypot(p.x - before.x, p.z - before.z) / dt : player.speed
+    // Whoever leans against the end of the way is told why it ends there.
+    if (s.place === 'square' && effort > 0.5 && got < WALK_SPEED * 0.75) {
+      const edge = edgeAt(player.x, player.z)
+      if (edge && edge !== useEdge.getState().edge) useEdge.setState({ edge })
+    }
+    if (dt > 0) player.speed = Math.min(player.speed, Math.max(0.6, got))
     // Drift behind the player when they are not steering the camera themselves.
     if (view.sinceLook > 1.4) {
       const gap = Math.sin(player.yaw - view.yaw)
@@ -63,8 +170,9 @@ function walk(s: GameState, dt: number): void {
     }
   } else player.speed = THREE.MathUtils.damp(player.speed, 0, 14, dt)
 
-  const near = nearestStation(player.x, player.z)
+  const near = nearestOf(s)
   if (near !== s.near) useGame.setState({ near })
+  if (useEdge.getState().edge && edgeAt(player.x, player.z) !== useEdge.getState().edge) useEdge.setState({ edge: null })
 }
 
 function pour(s: GameState, dt: number): void {
@@ -99,11 +207,21 @@ export function Director() {
     [],
   )
   const want = useRef({ eye: new THREE.Vector3(), to: new THREE.Vector3() }).current
+  const talk = useRef<Scene | null>(null)
+  /** Seconds since he woke up outside, or was put back at his desk. */
+  const wake = useRef(9)
 
   useFrame(({ camera, clock: { elapsedTime }, size }, frame) => {
     const dt = Math.min(frame, 0.1)
+    pass(useGame.getState(), dt)
     const s = useGame.getState()
-    walk(s, dt)
+    // A game that goes on outside opens in the dark, and it gets light when the square is there.
+    if (!s.passing && wake.current < 1) {
+      if (s.phase !== 'play' || s.place !== 'square' || s.squareReady) wake.current += Math.min(dt, 0.05) / 0.7
+      if (onScreen.passage) onScreen.passage.style.opacity = String(1 - THREE.MathUtils.smoothstep(wake.current, 0.25, 1))
+    }
+    talk.current = s.talk ? (talk.current ?? sceneWith()) : null
+    walk(s, dt, talk.current)
     advanceWorld(dt * held.speed)
     advanceRest(dt)
     if (!isPaused(s)) {
@@ -152,27 +270,41 @@ export function Director() {
         want.eye.lerp(startled.eye, back)
         want.to.lerp(startled.to, back)
       }
+    } else if (talk.current) {
+      want.eye.copy(talk.current.eye)
+      want.to.copy(talk.current.to)
+      fov = 38
     } else {
       // Behind the shoulder, pulled in by whatever is in the way.
+      const area = areaOf(s)
       const k = 1 - Math.exp(-16 * dt)
       rig.focus.x += (player.x - rig.focus.x) * k
       rig.focus.z += (player.z - rig.focus.z) * k
       if (Math.hypot(rig.focus.x - player.x, rig.focus.z - player.z) > 1) rig.focus.set(player.x, EYE_HEIGHT, player.z)
       const [cp, sp] = [Math.cos(view.pitch), Math.sin(view.pitch)]
       const dir = { x: Math.sin(view.yaw) * cp, y: sp, z: Math.cos(view.yaw) * cp }
-      const free = clampCamera(rig.focus, { x: rig.focus.x + dir.x * REACH, y: rig.focus.y + dir.y * REACH, z: rig.focus.z + dir.z * REACH })
+      const free = clampCamera(rig.focus, { x: rig.focus.x + dir.x * REACH, y: rig.focus.y + dir.y * REACH, z: rig.focus.z + dir.z * REACH }, area)
       const room = Math.hypot(free.x - rig.focus.x, free.y - rig.focus.y, free.z - rig.focus.z)
       rig.reach = Math.min(room, THREE.MathUtils.damp(rig.reach, room, 5, dt))
-      const eye = clampCamera({ x: player.x, y: EYE_HEIGHT, z: player.z }, { x: rig.focus.x + dir.x * rig.reach, y: rig.focus.y + dir.y * rig.reach, z: rig.focus.z + dir.z * rig.reach })
+      const eye = clampCamera({ x: player.x, y: EYE_HEIGHT, z: player.z }, { x: rig.focus.x + dir.x * rig.reach, y: rig.focus.y + dir.y * rig.reach, z: rig.focus.z + dir.z * rig.reach }, area)
       want.eye.set(eye.x, eye.y, eye.z)
       want.to.set(rig.focus.x, rig.focus.y - 0.08, rig.focus.z)
       fov = 54
     }
 
-    const key = s.phase !== 'play' ? s.phase : s.closing === 'showing' ? 'closing' : `play:${s.station ?? ''}`
+    const key = s.phase !== 'play' ? s.phase : s.closing === 'showing' ? 'closing' : `play:${s.place}:${s.talk ? 'talk' : (s.station ?? '')}`
+    // Between inside and outside the picture changes in the dark, so nothing has to travel.
+    const outside = (k: string) => k.startsWith('play:square')
+    const jumped = rig.key !== '' && outside(key) !== outside(rig.key)
+    if (jumped) {
+      rig.focus.set(player.x, EYE_HEIGHT, player.z)
+      lens.far = FAR[s.place]
+      lens.fov = 0
+      if (!s.passing) wake.current = 0
+    }
     if (key !== rig.key) {
       const slow = [key, rig.key].some((k) => !k.startsWith('play'))
-      rig.length = rig.key === '' || calm ? 0 : slow ? 2.2 : 0.85
+      rig.length = rig.key === '' || calm || jumped ? 0 : slow ? 2.2 : s.talk ? 1.1 : 0.85
       rig.key = key
       rig.time = 0
       rig.from.eye.copy(rig.eye)

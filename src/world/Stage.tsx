@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { listenToPointer } from '../input/pointer'
 import { FrameRate, wantsFrameRate } from '../ui/FrameRate'
-import { refine, startLoading } from './art/load'
+import { loadVillage, refine, startLoading } from './art/load'
 import { useLoading } from './art/progress'
 import { pixelDensity, useLevel } from './quality'
 import { World } from './World'
@@ -42,12 +42,21 @@ function Loaded({ ready }: { ready: () => void }) {
   const [running, setRunning] = useState(false)
   const plain = useLevel() === 'low'
   useEffect(() => void startLoading(gl).catch(setFailure), [gl])
+  // The square comes first, because he may want to go out. If the connection fails, it is asked for again a little later.
+  const outside = useLoading((s) => s.village !== null)
+  useEffect(() => {
+    if (!running || outside) return
+    let timer = 0
+    const ask = () => void loadVillage(gl).catch(() => (timer = window.setTimeout(ask, 6000)))
+    timer = window.setTimeout(ask, 400)
+    return () => clearTimeout(timer)
+  }, [running, outside, gl])
   // Low does without the finer pictures. Whoever turns it up later gets them then.
   useEffect(() => {
-    if (!running || plain) return
+    if (!outside || plain) return
     const soon = setTimeout(() => void refine(gl), 1500)
     return () => clearTimeout(soon)
-  }, [running, plain, gl])
+  }, [outside, plain, gl])
   // Thrown here, so that the page can say so.
   if (failure) throw failure
   if (!art) return null

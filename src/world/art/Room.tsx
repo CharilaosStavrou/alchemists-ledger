@@ -75,8 +75,8 @@ export function Room() {
 }
 
 /** The parts of a thing that moves, each with its own material name. */
-export function loose(thing: string): { name: string; geometry: THREE.BufferGeometry }[] {
-  return meshesOf(art().room.scene, 'high')
+export function loose(thing: string, from: THREE.Object3D = art().room.scene): { name: string; geometry: THREE.BufferGeometry }[] {
+  return meshesOf(from, 'high')
     .filter(({ name }) => name.startsWith(`loose/${thing}/`))
     .map(({ name, mesh }) => ({ name: name.split('/')[2]!, geometry: mesh.geometry.clone().applyMatrix4(mesh.matrixWorld) }))
 }

@@ -37,7 +37,7 @@ export const grinding = { now: 0 }
 /** Direction of the pestle, so the drag and the animation agree. */
 export const pestle = { angle: 0 }
 
-export type Pulse = 'pump' | 'splash' | 'log' | 'unlog' | 'stack' | 'damper' | 'tip' | 'ladle' | 'cork' | 'post' | 'scoop' | 'reach' | 'bloom' | 'poof' | 'step' | 'drip'
+export type Pulse = 'blow' | 'blowSoft' | 'smithPump' | 'smithHiss' | 'boards' | 'smithDoor' | 'pump' | 'splash' | 'log' | 'unlog' | 'stack' | 'damper' | 'tip' | 'ladle' | 'cork' | 'post' | 'scoop' | 'reach' | 'bloom' | 'poof' | 'step' | 'drip'
 const pulses = new Map<Pulse, number>()
 
 const listeners = new Set<(what: Pulse) => void>()
@@ -67,6 +67,9 @@ export function placePlayer(spot: { x: number; z: number; yaw: number }): void {
 /** How full the bottle is while pouring, 0 to 1. */
 export const pouring = { share: 0, active: false }
 
+/** Where Bram is, for whoever wants to talk to him, look at him or hear him. */
+export const bram = { x: 0, z: 0, yaw: 0, indoors: true, sits: false }
+
 /** Where things in the room appear on the page, in CSS pixels. Updated every frame. */
 export const onScreen = {
   mortar: { x: 0, y: 0 },
@@ -74,6 +77,8 @@ export const onScreen = {
   panel: 0,
   /** The floating prompt, moved directly so React does not have to. */
   prompt: null as HTMLElement | null,
+  /** The dark between inside and outside. */
+  passage: null as HTMLElement | null,
 }
 
 /** `?bare` leaves out what came with time and weather, to measure what it costs. */

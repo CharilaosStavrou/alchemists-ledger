@@ -1,4 +1,4 @@
-import { canWalk, closeLedger, leaveStation, openLedger, setSettingsOpen, useGame, enterStation } from '../state/game'
+import { canWalk, closeLedger, endTalk, leaveStation, nextLine, openLedger, setSettingsOpen, use, useGame } from '../state/game'
 import { controls, view } from '../world/runtime'
 import { actionFor, type StationAction } from './actions'
 
@@ -44,6 +44,7 @@ function onKeyDown(e: KeyboardEvent): void {
   if (e.code === 'Escape') {
     if (s.settingsOpen) setSettingsOpen(false)
     else if (s.ledger) closeLedger()
+    else if (s.talk) endTalk()
     else if (s.station) leaveStation()
     else if (!covered) setSettingsOpen(true)
     return
@@ -57,7 +58,15 @@ function onKeyDown(e: KeyboardEvent): void {
     else openLedger()
     return
   }
-  if (s.ledger) return
+  if (s.ledger || s.passing) return
+  if (s.talk) {
+    // A button that has the focus answers to Enter and Space by itself.
+    if (e.code === 'KeyE' || (['Enter', 'Space'].includes(e.code) && !(document.activeElement instanceof HTMLButtonElement))) {
+      e.preventDefault()
+      if (!e.repeat) nextLine()
+    }
+    return
+  }
 
   if (s.station) {
     const label = labelOf(e.code)
@@ -76,7 +85,7 @@ function onKeyDown(e: KeyboardEvent): void {
   if (e.code === 'KeyE' || e.code === 'Enter') {
     if (!e.repeat && s.near && canWalk(s)) {
       letGo()
-      enterStation(s.near)
+      use(s.near)
     }
     return
   }

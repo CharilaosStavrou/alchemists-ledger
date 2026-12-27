@@ -10,8 +10,11 @@ import type { DayPart } from '../sim/day'
 import type { GrindWord } from '../sim/mortar'
 import type { ProportionReason, PurityReason, StrengthReason } from '../sim/scoring'
 import type { Weather } from '../sim/weather'
+import type { Notice } from '../state/game'
 import type { HintId } from '../state/guide'
-import type { StationId } from '../world/layout'
+import type { SpotId, StationId } from '../world/layout'
+import type { LineId } from '../world/square/bram/words'
+import type { Edge } from '../world/square/walk'
 
 type PerPotion = Record<PotionId, string>
 const same = (text: string): PerPotion => ({ feverDraught: text, fieldTonic: text, rustRemover: text })
@@ -160,6 +163,88 @@ export const en = {
     delivery: { name: 'Delivery box', prompt: 'Send a potion' },
     fireside: { name: 'Stool by the fire', prompt: 'Sit by the fire' },
   } satisfies Record<StationId, { name: string; prompt: string }>,
+
+  /** The door, from inside and from outside, and Bram. */
+  spots: {
+    door: 'Go outside',
+    home: 'Go inside',
+    bram: 'Talk to Bram',
+  } satisfies Record<SpotId, string>,
+
+  notices: {
+    brewLeft: 'You lifted the pot off the fire and turned the flame down. Your brew waits for you, just as you left it.',
+    brewBack: 'Your brew is just as you left it. The fire and the flame are on again.',
+    doorStuck: 'The door sticks a little. Give it a moment, and try again.',
+  } satisfies Record<Notice, string>,
+  /** Said at the door while something is brewing. */
+  brewAtDoor: 'You can go. Nothing burns while you are out: your brew will wait for you.',
+
+  /** Where the way ends. */
+  edges: {
+    paving: 'The square is getting new stones. The paviours will be back when the inn runs dry.',
+    gate: 'The road goes down into the valley. The gate is shut, so that the sheep stay there.',
+    cart: 'A hay cart lost its wheel in the lane. Nobody gets past it today.',
+    wall: 'Behind the wall it goes down steeply. The village below looks small from here.',
+  } satisfies Record<Edge, string>,
+
+  talk: {
+    who: 'Bram',
+    role: 'blacksmith',
+    next: 'Go on',
+    end: 'Farewell',
+    leave: 'Leave',
+  },
+
+  /** What Bram says, and when, is decided in src/world/square/bram/words.ts. */
+  bram: {
+    first: 'So you are the new alchemist. I am Bram. If it is iron, I made it. If it squeaks, I made it long ago.',
+    firstMore: 'The old one used to come out of that door with mushrooms in his hat. You look more careful. Or you have no hat for it.',
+
+    dawn: 'Up before the cock? Good. That bird is overpaid.',
+    dawnKnee: 'Morning. The iron is still asleep, and so is my left knee.',
+    day: 'Mind the sparks. They like new clothes.',
+    daySpot: 'Good day to you. Stand right there. It is the one spot where nothing falls down.',
+    evening: 'Sit, if you like. The bench holds two, as long as neither of us breathes in.',
+    eveningPeace: 'I hit things all day, and in the evening I am a peaceful man. That is the whole secret.',
+    dusk: 'Soon I let the boards down. Iron does not run away, but spoons do.',
+    duskSpoons: 'Late for a walk. The only ones out now are cats, thieves and alchemists.',
+
+    rain: 'Rain on a hot anvil. Best music there is, and nobody passes a hat round.',
+    rainRoof: 'The roof is holding. I looked at it sternly this morning.',
+    storm: 'I am not going out in that with a hammer in my hand. I know what the sky thinks of iron.',
+    stormHammer: 'Hear that? Somebody up there strikes harder than I do. Poor rhythm, though.',
+    wind: 'This wind blows my fire for nothing. I only wish it would ask from which side.',
+    mist: 'Thick enough to put a shoe on it. Something came through before. A cart, or a very large sheep.',
+    cloudy: 'Grey sky, good light. In the sun I cannot tell if the iron is hot or only proud.',
+    clear: 'Fine weather, they tell me. I hear a lot about it, in here.',
+    wet: 'Careful on the wet stones. Brother Aldous went past this morning, faster than he meant to.',
+
+    rustWaits: 'My good tools are still red with rust. I told them that help is coming. They do not believe me.',
+    rustPatience: 'Vinegar and patience, that is what takes off rust, they say. I have vinegar.',
+    rustCarried: 'Is that bottle for me? Put it in your strongbox, by the door. The boy fetches it, and I owe him the walk.',
+    rustPoor: 'That first bottle took off the rust, the handle, and a bit of the bench. Try again. I have more bench.',
+    rustFair: 'Your Rust Remover did the work, and my arms did the rest. Between us we are one good bottle.',
+    rustGood: 'The hammers are clean. I read my own mark on them and thought: who was that careful young man?',
+    rustFine: 'Clear as spring water, that bottle of yours. I nearly drank to your health. Then I read the label.',
+    rustMasterful: 'I can see my face in the anvil now. After fifty years, that came as a shock.',
+    rustHidden: 'I hid the last drops of your bottle behind the horseshoes. Do not tell Tobias. He would polish his windows with it.',
+
+    fever: "Marta's carter was here for a new linchpin. He whistles again. He was easier to bear with the fever, but well done.",
+    tonic: "Elsa's beds are so green now that she borrowed my big shears. Your doing, I hear.",
+    allDone: 'Three letters, and three people who sleep better. The old one needed a week and a nap for that.',
+    paving: "They have been laying those stones since spring. The stones are ready. The men are at Marta's.",
+    cart: 'That cart in the lane? The wheel is there, the tyre is not, and the farmer is in no hurry. The cow sees it differently.',
+    roof: 'I mend everything in this village except my own roof. Ask anybody. Ask my tools.',
+    well: 'Good water in that well. It has taken three of my buckets, and never said thank you.',
+    cat: 'Is that your cat? It came in once and sat down on the warm anvil, like a duke. I worked on the floor that day.',
+    luck: 'A horseshoe over the door brings luck. The other way up, it lets the luck out again. I sell both kinds.',
+    bell: 'When the bell rings six, I put the hammer down. The church calls it prayer. I call it supper.',
+
+    bye: 'Off with you now. The iron gets cold when I talk.',
+    byeNews: 'Come by again. Bring news, or at least a bucket of water.',
+    byeEvening: 'Good night, then. Mind the step at your door. I did not make it.',
+    byeStorm: 'If you must go, run between the drops. It works for thin people.',
+  } satisfies Record<LineId, string>,
 
   hints: {
     readRequests: same('Three letters are waiting on the desk. Go and read them.'),
