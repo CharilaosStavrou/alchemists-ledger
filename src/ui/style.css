@@ -708,6 +708,7 @@ input[type='range']::-moz-range-thumb { width: 1.35rem; height: 1.35rem; border:
 @media (max-width: 1150px), (max-height: 760px) {
   .is-full .slip ul { display: none; }
   .is-full .spoon i { width: 1.8rem; height: 1.8rem; }
+  .is-full .slip { padding: 0.35rem 0.6rem; }
 }
 @media (min-width: 821px) and (min-height: 541px) and (max-height: 760px) {
   .is-full .reading { flex-direction: column; align-items: center; justify-content: space-between; height: min(8rem, 172px); padding: 0.35rem 0.45rem 0.3rem; }
@@ -726,6 +727,8 @@ input[type='range']::-moz-range-thumb { width: 1.35rem; height: 1.35rem; border:
 @media (min-width: 821px) and (min-height: 541px) and (max-height: 850px) {
   html[data-text='huge'] .slip ul { display: none; }
   html[data-text='huge'] .reading { height: 9.2rem; }
+  html[data-text='huge'] .is-full .reading { height: 152px; }
+  html[data-text='huge'] .is-full .says { display: none; }
 }
 
 /* Phone on its side: little height, so everything lies in rows. */
@@ -739,5 +742,6 @@ input[type='range']::-moz-range-thumb { width: 1.35rem; height: 1.35rem; border:
 
 html[data-calm] *, html[data-calm] *::before, html[data-calm] *::after {
   animation-duration: 0.01ms !important;
-  transition-duration: 0.01ms !important;
+  /* Exactly zero. Anything more is a transition of everything, and leaves each panel one frame behind. */
+  transition-duration: 0s !important;
 }
