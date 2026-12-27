@@ -8,7 +8,7 @@ import { movingMaterial } from '../art/surfaces'
 import { chance, Instances } from '../fx/Instances'
 import { MORTAR } from '../layout'
 import { useLevel } from '../quality'
-import { controls, pestle } from '../runtime'
+import { controls, grinding, pestle } from '../runtime'
 
 /** Inside of the bowl: how wide it is at a height. Follows mortar_bench() in art/room.py. */
 const wideAt = (y: number) => 0.095 + Math.sqrt(Math.max(0, y - 0.07)) * 0.24
@@ -86,6 +86,7 @@ export function Mortar() {
     const load = brewery.mortar
     const active = station === 'mortar' && load ? Math.max(controls.hold ? 1 : 0, controls.stir) : 0
     work.current = THREE.MathUtils.damp(work.current, active, 9, dt)
+    grinding.now = load ? work.current : 0
     if (controls.hold && active) pestle.angle += dt * 6.2
     // Resting against the rim, or held nearly upright and turned round the bowl.
     const lean = 0.43 - work.current * 0.26

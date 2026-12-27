@@ -5,6 +5,7 @@ import { t } from './i18n'
 import { listenToKeys } from './input/keyboard'
 import { useTouch } from './input/touch'
 import { saveNow, useGame } from './state/game'
+import { listenForStart } from './sound/mixer'
 import { useSettings } from './state/settings'
 import { StationBench } from './ui/Benches'
 import { Hud } from './ui/Hud'
@@ -54,12 +55,14 @@ export function App() {
     document.title = t.title
     document.documentElement.lang = t.language
     const stopKeys = listenToKeys()
+    const stopSound = listenForStart()
     const timer = setInterval(saveNow, AUTOSAVE_SECONDS * 1000)
     const leaving = () => document.visibilityState === 'hidden' && saveNow()
     document.addEventListener('visibilitychange', leaving)
     window.addEventListener('pagehide', saveNow)
     return () => {
       stopKeys()
+      stopSound()
       clearInterval(timer)
       document.removeEventListener('visibilitychange', leaving)
       window.removeEventListener('pagehide', saveNow)

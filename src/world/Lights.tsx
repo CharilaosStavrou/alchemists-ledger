@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { useSettings } from '../state/settings'
-import { AVERAGE, CANDLES_AT, EXPOSURE, FIRE_AT, flicker, glow, LAMP, roomSeen, setGlow } from './art/light'
+import { average, CANDLES_AT, FIRE_AT, flicker, glow, LAMP, roomSeen, setGlow } from './art/light'
 import { STILL } from './layout'
 import { DETAIL, useLevel } from './quality'
 import { burner } from './stations/Alembic'
@@ -13,6 +13,7 @@ const hearthPower = () => 0.3 + Math.min(1.35, firePower()) * 0.75
 
 /** Single candles, each with the reach of its own pool of light. */
 const CANDLES = [CANDLES_AT.bench, CANDLES_AT.desk, CANDLES_AT.bottles] as const
+const OWN = CANDLES.map((at) => Object.values(CANDLES_AT).indexOf(at))
 
 /** The dusk is a wide sky, not a lamp in the window frame: it stands well outside, so the desk is not flooded. */
 const SKY = new THREE.Vector3(-5.6, 2.75, 2.1)
@@ -20,6 +21,7 @@ const SKY = new THREE.Vector3(-5.6, 2.75, 2.1)
 /**
  * Lights for what moves: the alchemist, the cat, and what is carried. Everything that stands still has its light baked.
  * Each lamp is something you can see. The first two throw shadows, and only things that move are drawn into them.
+ * Sun and moon are not here: their beam has a map of its own, see sky/beam.ts and sunlit() in art/surfaces.ts.
  */
 export function Lights() {
   const { gl, scene } = useThree()
@@ -32,11 +34,11 @@ export function Lights() {
   const lamp = useRef<THREE.PointLight>(null!)
   const single = useRef<(THREE.PointLight | null)[]>([])
   const still = useRef<THREE.PointLight>(null!)
+  const around = useRef<THREE.AmbientLight>(null)
 
   useEffect(() => {
     scene.environment = roomSeen(gl).environment
     scene.environmentIntensity = 1
-    gl.toneMappingExposure = EXPOSURE
     hearth.current.target.position.set(0, 1.0, 2.4)
     west.current.target.position.set(-0.9, 0.7, 1.6)
     for (const l of [hearth, west]) l.current.target.updateMatrixWorld()
@@ -52,10 +54,12 @@ export function Lights() {
       l.intensity = strong * power
     }
     set(hearth.current, glow.glowFire.value, LAMP.fire.power * 0.8)
-    set(west.current, LAMP.window.colour, LAMP.window.power * 0.62)
-    set(north.current, LAMP.window.colour, LAMP.window.power * 0.1)
-    set(lamp.current, glow.glowCandles.value, LAMP.lamp.power * 0.72)
-    single.current.forEach((l) => l && set(l, glow.glowCandles.value, LAMP.candle.power * 1.5))
+    set(west.current, glow.glowWindow.value, LAMP.window.power * 0.62)
+    set(north.current, glow.glowWindow.value, LAMP.window.power * 0.1)
+    if (around.current) average(around.current)
+    const burns = glow.candleBreath.value
+    set(lamp.current, glow.glowCandles.value, LAMP.lamp.power * 0.72 * burns[0]!)
+    single.current.forEach((l, i) => l && set(l, glow.glowCandles.value, LAMP.candle.power * 1.5 * burns[OWN[i]!]!))
     still.current.intensity = 0.55 * burner.now * (calm ? 1 : flicker(t, 13))
   })
 
@@ -70,7 +74,7 @@ export function Lights() {
       ))}
       <pointLight ref={still} position={[STILL[0] - 0.05, STILL[1] + 0.2, STILL[2]]} color="#ffa04d" decay={1.8} distance={2.6} />
       {/* Light that has been from wall to wall. High and Medium see it in the reflections of the room, Low has only its average. */}
-      {!all && <ambientLight color={AVERAGE.colour} intensity={AVERAGE.strength} />}
+      {!all && <ambientLight ref={around} />}
     </>
   )
 }

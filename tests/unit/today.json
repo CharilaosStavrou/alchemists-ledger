@@ -1,0 +1,428 @@
+{
+ "empty": {
+  "water": 0,
+  "charge": null,
+  "fuel": 0,
+  "air": 0,
+  "fire": 0,
+  "ironTemp": 18,
+  "temp": 18,
+  "extracted": 0,
+  "bitter": 0,
+  "scorched": 0,
+  "cloud": 0,
+  "record": {
+   "seconds": 0,
+   "hotSeconds": 0,
+   "peak": 0,
+   "heatSum": 0
+  }
+ },
+ "pumped": {
+  "water": 3,
+  "charge": {
+   "ingredient": "woodAsh",
+   "measures": 4,
+   "fineness": 0.3
+  },
+  "fuel": 3.9516879794196917,
+  "air": 0.00003308962622265384,
+  "fire": 1.0071375949580508,
+  "ironTemp": 180.87845766995292,
+  "temp": 101.28943697065066,
+  "extracted": 0.6698918404339111,
+  "bitter": 0.019968442971340483,
+  "scorched": 0,
+  "cloud": 0,
+  "record": {
+   "seconds": 46.99999999999989,
+   "hotSeconds": 0,
+   "peak": 101.39138345171247,
+   "heatSum": 3492.6900441428006
+  }
+ },
+ "cooled": {
+  "water": 5,
+  "charge": {
+   "ingredient": "willowBark",
+   "measures": 3,
+   "fineness": 0.7
+  },
+  "fuel": 1.989344355730988,
+  "air": 0,
+  "fire": 0.5069627054202647,
+  "ironTemp": 125.58596001377425,
+  "temp": 85.11221791145176,
+  "extracted": 0.9213269811216517,
+  "bitter": 0.16659610658401847,
+  "scorched": 0,
+  "cloud": 0,
+  "record": {
+   "seconds": 73.99999999999837,
+   "hotSeconds": 0,
+   "peak": 85.58008710400354,
+   "heatSum": 4998.287369915596
+  }
+ },
+ "tended": {
+  "water": 3,
+  "charge": {
+   "ingredient": "woodAsh",
+   "measures": 4,
+   "fineness": 0.3
+  },
+  "fuel": 2.650583027576029,
+  "air": 0,
+  "fire": 0.6754236819953319,
+  "ironTemp": 151.04433326745863,
+  "temp": 97.5158641585705,
+  "extracted": 0.8245275752986451,
+  "bitter": 0.08125630618616464,
+  "scorched": 0,
+  "cloud": 0,
+  "record": {
+   "seconds": 89.99999999999746,
+   "hotSeconds": 0,
+   "peak": 97.82408407006042,
+   "heatSum": 7438.891843640848
+  }
+ },
+ "still": {
+  "water": 1,
+  "charge": {
+   "ingredient": "vinegar",
+   "measures": 4,
+   "fineness": 0
+  },
+  "flame": 0.6,
+  "heat": 0.5829271304505245,
+  "temp": 128.96038776814834,
+  "vapour": 0,
+  "collected": 1,
+  "impurity": 0.13847722557668798,
+  "record": {
+   "seconds": 79.99999999999802,
+   "hotSeconds": 0,
+   "peak": 128.96038776814834,
+   "heatSum": 7177.695792580121
+  }
+ },
+ "whole": {
+  "mortar": {
+   "ingredient": "willowBark",
+   "measures": 3,
+   "fineness": 1
+  },
+  "cauldron": {
+   "water": 3,
+   "charge": {
+    "ingredient": "willowBark",
+    "measures": 2,
+    "fineness": 0.5
+   },
+   "fuel": 2.3643382004927638,
+   "air": 0,
+   "fire": 0.6025142418942221,
+   "ironTemp": 125.92775403838337,
+   "temp": 81.03956487315092,
+   "extracted": 0.33303791451889797,
+   "bitter": 0.00444910354625927,
+   "scorched": 0,
+   "cloud": 0,
+   "record": {
+    "seconds": 49.99999999999972,
+    "hotSeconds": 0,
+    "peak": 81.03956487315092,
+    "heatSum": 2718.5022286450794
+   }
+  },
+  "alembic": {
+   "water": 1,
+   "charge": {
+    "ingredient": "vinegar",
+    "measures": 4,
+    "fineness": 0
+   },
+   "flame": 0.7,
+   "heat": 0.6999999985571925,
+   "temp": 124.68955683275888,
+   "vapour": 0,
+   "collected": 1,
+   "impurity": 0.7827727858079412,
+   "record": {
+    "seconds": 49.99999999999972,
+    "hotSeconds": 16.933333333333334,
+    "peak": 124.68955683275888,
+    "heatSum": 3935.8801600095762
+   }
+  }
+ },
+ "brews": [
+  {
+   "vessel": "cauldron",
+   "ingredient": "willowBark",
+   "measures": 3,
+   "water": 4,
+   "fineness": 0.78,
+   "extracted": 0.8851823048417101,
+   "bitter": 0.09076918401956047,
+   "scorched": 0,
+   "cloud": 0,
+   "carried": 0,
+   "collected": 1,
+   "record": {
+    "seconds": 59.999999999999154,
+    "hotSeconds": 0,
+    "peak": 81.53231706501944,
+    "heatSum": 3901.063553567622
+   }
+  },
+  {
+   "vessel": "cauldron",
+   "ingredient": "willowBark",
+   "measures": 3,
+   "water": 4,
+   "fineness": 0.5,
+   "extracted": 0.5689990892975245,
+   "bitter": 0.029994718769465578,
+   "scorched": 0,
+   "cloud": 0,
+   "carried": 0,
+   "collected": 1,
+   "record": {
+    "seconds": 59.999999999999154,
+    "hotSeconds": 0,
+    "peak": 81.53231706501944,
+    "heatSum": 3901.063553567622
+   }
+  },
+  {
+   "vessel": "cauldron",
+   "ingredient": "woodAsh",
+   "measures": 4,
+   "water": 3,
+   "fineness": 0.32,
+   "extracted": 0.7187635994956143,
+   "bitter": 0.04552539245619969,
+   "scorched": 0,
+   "cloud": 0,
+   "carried": 0,
+   "collected": 1,
+   "record": {
+    "seconds": 74.99999999999831,
+    "hotSeconds": 0,
+    "peak": 97.82408407006042,
+    "heatSum": 5975.083993551795
+   }
+  },
+  {
+   "vessel": "cauldron",
+   "ingredient": "woodAsh",
+   "measures": 4,
+   "water": 3,
+   "fineness": 0.7,
+   "extracted": 0.8184718091772294,
+   "bitter": 0.06348443207552201,
+   "scorched": 0,
+   "cloud": 0.24683083959455954,
+   "carried": 0,
+   "collected": 1,
+   "record": {
+    "seconds": 74.99999999999831,
+    "hotSeconds": 0,
+    "peak": 97.82408407006042,
+    "heatSum": 5975.083993551795
+   }
+  },
+  {
+   "vessel": "alembic",
+   "ingredient": "vinegar",
+   "measures": 4,
+   "water": 1,
+   "fineness": 0,
+   "extracted": 0.6803428887810423,
+   "bitter": 0,
+   "scorched": 0,
+   "cloud": 0,
+   "carried": 0.015625159640552035,
+   "collected": 0.6803428887810423,
+   "record": {
+    "seconds": 56.866666666666,
+    "hotSeconds": 0,
+    "peak": 98.74155828680574,
+    "heatSum": 4811.282581051454
+   }
+  },
+  {
+   "vessel": "cauldron",
+   "ingredient": "woodAsh",
+   "measures": 4,
+   "water": 3,
+   "fineness": 0.3,
+   "extracted": 0.6698918404339111,
+   "bitter": 0.019968442971340483,
+   "scorched": 0,
+   "cloud": 0,
+   "carried": 0,
+   "collected": 1,
+   "record": {
+    "seconds": 46.99999999999989,
+    "hotSeconds": 0,
+    "peak": 101.39138345171247,
+    "heatSum": 3492.6900441428006
+   }
+  }
+ ],
+ "scores": [
+  {
+   "potion": "feverDraught",
+   "ingredient": "willowBark",
+   "quality": 97,
+   "strength": 100,
+   "purity": 93,
+   "proportions": 100,
+   "notes": [
+    {
+     "about": "strength",
+     "good": true,
+     "reason": "right"
+    },
+    {
+     "about": "purity",
+     "good": true,
+     "reason": "right"
+    },
+    {
+     "about": "proportions",
+     "good": true,
+     "reason": "right"
+    }
+   ]
+  },
+  {
+   "potion": "feverDraught",
+   "ingredient": "willowBark",
+   "quality": 84,
+   "strength": 64,
+   "purity": 100,
+   "proportions": 100,
+   "notes": [
+    {
+     "about": "strength",
+     "good": false,
+     "reason": "coarse"
+    },
+    {
+     "about": "purity",
+     "good": true,
+     "reason": "right"
+    },
+    {
+     "about": "proportions",
+     "good": true,
+     "reason": "right"
+    }
+   ]
+  },
+  {
+   "potion": "fieldTonic",
+   "ingredient": "woodAsh",
+   "quality": 95,
+   "strength": 88,
+   "purity": 100,
+   "proportions": 100,
+   "notes": [
+    {
+     "about": "strength",
+     "good": true,
+     "reason": "right"
+    },
+    {
+     "about": "purity",
+     "good": true,
+     "reason": "right"
+    },
+    {
+     "about": "proportions",
+     "good": true,
+     "reason": "right"
+    }
+   ]
+  },
+  {
+   "potion": "fieldTonic",
+   "ingredient": "woodAsh",
+   "quality": 80,
+   "strength": 100,
+   "purity": 57,
+   "proportions": 100,
+   "notes": [
+    {
+     "about": "strength",
+     "good": true,
+     "reason": "right"
+    },
+    {
+     "about": "purity",
+     "good": false,
+     "reason": "cloudy"
+    },
+    {
+     "about": "proportions",
+     "good": true,
+     "reason": "right"
+    }
+   ]
+  },
+  {
+   "potion": "rustRemover",
+   "ingredient": "vinegar",
+   "quality": 100,
+   "strength": 100,
+   "purity": 100,
+   "proportions": 100,
+   "notes": [
+    {
+     "about": "strength",
+     "good": true,
+     "reason": "right"
+    },
+    {
+     "about": "purity",
+     "good": true,
+     "reason": "right"
+    },
+    {
+     "about": "proportions",
+     "good": true,
+     "reason": "right"
+    }
+   ]
+  },
+  {
+   "potion": "fieldTonic",
+   "ingredient": "woodAsh",
+   "quality": 91,
+   "strength": 80,
+   "purity": 100,
+   "proportions": 100,
+   "notes": [
+    {
+     "about": "strength",
+     "good": false,
+     "reason": "short"
+    },
+    {
+     "about": "purity",
+     "good": true,
+     "reason": "right"
+    },
+    {
+     "about": "proportions",
+     "good": true,
+     "reason": "right"
+    }
+   ]
+  }
+ ]
+}

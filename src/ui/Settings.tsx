@@ -1,16 +1,16 @@
 import { useEffect, useRef } from 'react'
 import { t } from '../i18n'
-import { QUALITIES, SENSITIVITY, TEXT_SIZES } from '../save/save'
+import { QUALITIES, SENSITIVITY, TEXT_SIZES, VOLUMES } from '../save/save'
 import { returnToTitle, setSettingsOpen, useGame } from '../state/game'
 import { changeSettings, useSettings } from '../state/settings'
 
-function Options<T extends string>({ name, note, values, words, now, pick }: { name: string; note?: string; values: readonly T[]; words: Record<T, string>; now: T; pick: (v: T) => void }) {
+function Options<T extends string>({ name, note, values, words, now, pick, disabled = false }: { name: string; note?: string; values: readonly T[]; words: Record<T, string>; now: T; pick: (v: T) => void; disabled?: boolean }) {
   return (
     <fieldset>
       <legend>{name}</legend>
       <div className="options" role="radiogroup" aria-label={name}>
         {values.map((v) => (
-          <button key={v} type="button" role="radio" aria-checked={v === now} className="option" onClick={() => pick(v)}>
+          <button key={v} type="button" role="radio" aria-checked={v === now} className="option" disabled={disabled} onClick={() => pick(v)}>
             {words[v]}
           </button>
         ))}
@@ -62,6 +62,27 @@ function Open() {
             now={s.reducedMotion ? 'on' : 'off'}
             pick={(v) => changeSettings({ reducedMotion: v === 'on' })}
           />
+          <Options
+            name={words.flashes}
+            note={words.flashesNote}
+            values={['off', 'on'] as const}
+            words={{ on: words.on, off: words.off }}
+            // Reduced motion has the last word on this.
+            disabled={s.reducedMotion}
+            now={s.flashes && !s.reducedMotion ? 'on' : 'off'}
+            pick={(v) => changeSettings({ flashes: v === 'on' })}
+          />
+          <div>
+            <Options name={words.sound} values={['on', 'off'] as const} words={{ on: words.on, off: words.off }} now={s.muted ? 'off' : 'on'} pick={(v) => changeSettings({ muted: v === 'off' })} />
+            <div className={`volumes${s.muted ? ' is-muted' : ''}`}>
+              {VOLUMES.map((v) => (
+                <div key={v}>
+                  <label htmlFor={`volume-${v}`}>{words.volumes[v]}</label>
+                  <input id={`volume-${v}`} type="range" min={0} max={1} step={0.05} value={s[v]} disabled={s.muted} onChange={(e) => changeSettings({ [v]: Number(e.target.value) })} />
+                </div>
+              ))}
+            </div>
+          </div>
           <section>
             <h3>{words.controls}</h3>
             <dl>

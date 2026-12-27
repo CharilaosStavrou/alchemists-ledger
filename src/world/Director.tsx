@@ -2,12 +2,12 @@ import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { createClock } from '../sim/clock'
-import { advanceBrewery, canWalk, corkBottle, isPaused, useGame, type GameState } from '../state/game'
+import { advanceBrewery, advanceRest, advanceWorld, canWalk, corkBottle, isPaused, useGame, type GameState } from '../state/game'
 import { useSettings } from '../state/settings'
 import { figure } from './character/Alchemist'
 import { BOOK, DESK_TOP, EYE_HEIGHT, STATIONS } from './layout'
 import { clampCamera, movePlayer, nearestStation } from './navigation'
-import { closeUp, controls, onScreen, player, pouring, view } from './runtime'
+import { closeUp, controls, held, onScreen, player, pouring, since, view } from './runtime'
 
 const WALK_SPEED = 2.7
 const REACH = 3.1
@@ -16,6 +16,9 @@ const POUR_SECONDS = 1.7
 /** The two views of the book: closed on the table, and close over the open page. */
 const TITLE = { from: new THREE.Vector3(BOOK.x + 1.04, DESK_TOP + 0.74, BOOK.z + 0.10), to: new THREE.Vector3(BOOK.x - 0.24, DESK_TOP + 0.10, BOOK.z - 0.10) }
 const PAGE = { from: new THREE.Vector3(BOOK.x + 0.16, DESK_TOP + 0.62, BOOK.z), to: new THREE.Vector3(BOOK.x - 0.02, DESK_TOP, BOOK.z) }
+
+/** Where the pot, the cloud over it and the man who caused it are in view together. */
+const startled = { eye: new THREE.Vector3(1.25, 1.95, 0.62), to: new THREE.Vector3(-0.32, 1.02, -1.35) }
 
 const turnToward = (from: number, to: number, rate: number, dt: number): number => {
   const gap = Math.atan2(Math.sin(to - from), Math.cos(to - from))
@@ -101,6 +104,8 @@ export function Director() {
     const dt = Math.min(frame, 0.1)
     const s = useGame.getState()
     walk(s, dt)
+    advanceWorld(dt * held.speed)
+    advanceRest(dt)
     if (!isPaused(s)) {
       pour(s, dt)
       const pestleWork = s.station === 'mortar' ? Math.max(controls.hold ? 1 : 0, controls.stir) : 0
@@ -135,10 +140,18 @@ export function Director() {
       want.to.set(-1.3 + drift, 1.05, -1.5)
       fov = 58
     } else if (s.station) {
-      const { from, to } = STATIONS[s.station].camera
+      const { camera: usual, tall } = STATIONS[s.station]
+      const { from, to } = (aspect < 0.8 && tall) || usual
       want.eye.set(...from)
       want.to.set(...to)
       fov = 46
+      // When a brew goes off with a bang, step back for a moment: his face is half the fun.
+      if (s.station === 'cauldron' && !calm) {
+        const bang = since('poof')
+        const back = THREE.MathUtils.smoothstep(bang, 0.03, 0.4) * (1 - THREE.MathUtils.smoothstep(bang, 2.1, 3.2))
+        want.eye.lerp(startled.eye, back)
+        want.to.lerp(startled.to, back)
+      }
     } else {
       // Behind the shoulder, pulled in by whatever is in the way.
       const k = 1 - Math.exp(-16 * dt)

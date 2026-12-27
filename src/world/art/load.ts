@@ -13,6 +13,7 @@ import { useLoading } from './progress'
 export interface Art {
   room: GLTF
   person: GLTF
+  cat: GLTF
   /** By name and kind: `stone.colour`, `stone.normal`, `stone.surface`. */
   pictures: Record<string, THREE.Texture>
   /** The room as seen from the hearth, for reflections: red fire, green window, blue candles. */
@@ -92,7 +93,7 @@ async function load(gl: THREE.WebGLRenderer): Promise<Art> {
     }),
   )
   ktx.dispose()
-  const [room, person] = await Promise.all(['room.glb', 'person.glb'].map((n) => gltf.parseAsync(data.get(n)!, '')))
+  const [room, person, cat] = await Promise.all(['room.glb', 'person.glb', 'cat.glb'].map((n) => gltf.parseAsync(data.get(n)!, '')))
   for (const { scene } of [room!, person!]) {
     const done = new Set<THREE.BufferAttribute>()
     scene.traverse((o) => {
@@ -114,7 +115,7 @@ async function load(gl: THREE.WebGLRenderer): Promise<Art> {
   const image = await createImageBitmap(new Blob([data.get('probe.png')!]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
   const probe = new THREE.Texture(image)
   probe.needsUpdate = true
-  return { room: room!, person: person!, pictures, probe }
+  return { room: room!, person: person!, cat: cat!, pictures, probe }
 }
 
 let started: Promise<void> | null = null

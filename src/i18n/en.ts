@@ -6,8 +6,10 @@
  */
 
 import type { Grade, IngredientId, PotionId } from '../data/balance'
+import type { DayPart } from '../sim/day'
 import type { GrindWord } from '../sim/mortar'
 import type { ProportionReason, PurityReason, StrengthReason } from '../sim/scoring'
+import type { Weather } from '../sim/weather'
 import type { HintId } from '../state/guide'
 import type { StationId } from '../world/layout'
 
@@ -156,6 +158,7 @@ export const en = {
     alembic: { name: 'Alembic', prompt: 'Use the alembic' },
     bottling: { name: 'Bottling table', prompt: 'Bottle a brew' },
     delivery: { name: 'Delivery box', prompt: 'Send a potion' },
+    fireside: { name: 'Stool by the fire', prompt: 'Sit by the fire' },
   } satisfies Record<StationId, { name: string; prompt: string }>,
 
   hints: {
@@ -212,6 +215,10 @@ export const en = {
     goDeliver: same('Put the bottle in the delivery box by the door.'),
   } satisfies Record<HintId, PerPotion>,
 
+  day: { dawn: 'Dawn', day: 'Day', evening: 'Evening', dusk: 'Dusk', night: 'Night' } satisfies Record<DayPart, string>,
+  sky: { clear: 'clear sky', cloudy: 'clouds', mist: 'mist', wind: 'strong wind', rain: 'rain', storm: 'a thunderstorm' } satisfies Record<Weather, string>,
+  clock: (part: string, sky: string) => `${part}, ${sky}`,
+
   hud: {
     openLedger: 'Ledger',
     openSettings: 'Settings',
@@ -266,6 +273,15 @@ export const en = {
       contents: (measure: string, name: string, water: string) => `${measure} of ${name.toLowerCase()}, ${water}`,
       onlyWater: (water: string) => water,
       emptyPot: 'The pot is empty.',
+      dry: 'Dry logs',
+      damper: 'Damper',
+      damp: 'The wood is damp from the rain. It catches slowly and smokes. Set logs by the hearth to dry.',
+      dampNow: 'Damp wood on the fire. The bellows help it to catch.',
+      drying: 'The logs by the hearth are still drying. A strong fire dries them faster.',
+      dried: 'The logs by the hearth are dry. They go on the fire first.',
+      windy: 'The wind pulls the fire up and down. Half-close the damper to steady it.',
+      chain: 'The wind pulls at the fire. The chain beside the pot steadies it.',
+      steadied: 'The damper is half closed. The wind hardly moves the fire now.',
     },
 
     alembic: {
@@ -289,6 +305,16 @@ export const en = {
       empty: 'Nothing to bottle yet. Bring a brew from the cauldron or the alembic.',
       pour: 'Hold to pour',
       already: 'This one is corked and labelled. It is ready for the delivery box.',
+    },
+
+    fireside: {
+      invites: 'The fire is warm. Sit for a while, and let the hours go by.',
+      embers: 'The embers are still warm. Sit for a while, and let the hours go by.',
+      morning: 'Rest until morning',
+      evening: 'Rest until evening',
+      resting: 'The hours go by.',
+      brewing: 'Something is still brewing. Finish it before you rest.',
+      up: 'Get up',
     },
 
     delivery: {
@@ -356,7 +382,10 @@ export const en = {
   },
 
   closing: {
-    lines: ['The lamps are going out in the village, one by one.', 'A carter is on his way home. The herb beds are green. A hammer rings clean on the anvil.', 'The fire is warm, and the Ledger has room for more.'],
+    /** The first line looks out of the window: by day, and when it is dark. */
+    light: 'Smoke stands over the chimneys in the village.',
+    dark: 'The lamps are going out in the village, one by one.',
+    lines: ['A carter is on his way home. The herb beds are green. A hammer rings clean on the anvil.', 'The fire is warm, and the Ledger has room for more.'],
     keep: 'Keep brewing',
   },
 
@@ -369,7 +398,11 @@ export const en = {
     textSize: 'Text size',
     textSizes: { small: 'Small', normal: 'Normal', large: 'Large', huge: 'Largest' },
     reducedMotion: 'Reduce motion',
-    reducedMotionNote: 'Calmer camera, and no page turning.',
+    reducedMotionNote: 'Calmer camera, no page turning, and no lightning flashes.',
+    flashes: 'Lightning flashes',
+    flashesNote: 'Off keeps the storm and its thunder, without the light. Reduce motion turns them off too.',
+    sound: 'Sound',
+    volumes: { volume: 'Everything', music: 'Music', effects: 'Workshop and village', weather: 'Weather' },
     on: 'On',
     off: 'Off',
     controls: 'Controls',

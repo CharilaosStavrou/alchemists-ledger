@@ -36,6 +36,7 @@ export const OBSTACLES: readonly Obstacle[] = [
   box('bottling table', 3.25, 0.8, 1, 1.86, 1.0),
   box('letter box', 1.75, 2.58, 1, 0.8, 1.0),
   box('cupboard', 3.06, 2.56, 1.38, 0.88, 2.1),
+  box('fireside stool', 1.5, -0.15, 0.3, 0.3, 0.46),
 ]
 
 /** What hangs on walls and beams. Nobody bumps into it, but the camera must not look through it. */
@@ -49,7 +50,7 @@ export const HANGING: readonly Obstacle[] = [
   box('bottles', 3.6, 0.86, 0.3, 1.8, 2.34, 1.4),
 ]
 
-export type StationId = 'desk' | 'shelf' | 'mortar' | 'cauldron' | 'alembic' | 'bottling' | 'delivery'
+export type StationId = 'desk' | 'shelf' | 'mortar' | 'cauldron' | 'alembic' | 'bottling' | 'delivery' | 'fireside'
 
 export interface Station {
   id: StationId
@@ -60,6 +61,8 @@ export interface Station {
   /** Where the prompt floats. */
   prompt: readonly [number, number, number]
   camera: { from: readonly [number, number, number]; to: readonly [number, number, number] }
+  /** The same for a phone held upright, where the usual one would leave him out of the picture. */
+  tall?: Station['camera']
 }
 
 const NORTH = 0
@@ -79,6 +82,10 @@ export const STILL = [3.22, BENCH_TOP, -1.03] as const
 export const FUNNEL = [3.13, BENCH_TOP, 0.78] as const
 export const LETTER_BOX = [1.75, 0, 2.58] as const
 export const BOOK = { x: -3.04, z: 2.04 } as const
+/** The ring of the chain that turns the damper: beside the pot, where one sees it while brewing. */
+export const CHAIN = [0.57, 1.2, -1.62] as const
+/** The stool by the fire, and which way one looks from it. It stands between the ways to the alembic and to the bottling table, in neither. */
+export const STOOL = { x: 1.5, z: -0.15, yaw: 0.82 } as const
 
 export const STATIONS: Readonly<Record<StationId, Station>> = {
   desk: {
@@ -129,6 +136,14 @@ export const STATIONS: Readonly<Record<StationId, Station>> = {
     stand: { x: 0.83, z: 1.82, yaw: SOUTH + 0.55 },
     prompt: [1.75, 1.6, 2.52],
     camera: { from: [2.23, 1.84, 0.92], to: [1.69, 0.82, 2.56] },
+    tall: { from: [2.3, 1.9, -0.55], to: [1.28, 0.86, 2.3] },
+  },
+  fireside: {
+    id: 'fireside',
+    zone: { x: 1.5, z: 0.45 },
+    stand: { x: 1.5, z: 0.35, yaw: STOOL.yaw },
+    prompt: [1.5, 1.02, -0.15],
+    camera: { from: [2.4, 1.52, 1.4], to: [0.34, 0.80, -1.7] },
   },
 }
 

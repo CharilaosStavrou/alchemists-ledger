@@ -14,10 +14,20 @@ const pot = (over) => ({ cauldron: { water: 4, charge: { ingredient: 'willowBark
 const still = (over) => ({ alembic: { water: 1, charge: { ingredient: 'vinegar', measures: 4, fineness: 0 }, flame: 0.5, heat: 0.5, temp: 97, vapour: 0.8, collected: 0.4, impurity: 0.004, record, ...over } })
 const ledger = { station: null, ledger: 'recipes' }
 
+const outside = (hour, weather) => ({ time: 24 + hour, weather, before: weather, begun: true, since: 0, until: 1e6, damp: weather === 'rain' || weather === 'storm' ? 1 : 0 })
+
 const scenes = {
   title: { phase: 'title' },
   intro: { phase: 'intro' },
   workshop: { brewery: { ...pot({ temp: 90, fire: 0.9 }), ...still() } },
+  // The hours and the weather. `at` looks from one place to another, with an angle in degrees.
+  dawn: { world: outside(6.4, 'mist'), at: [[3.2, 2.2, 2.3], [-1.6, 0.8, -1], 62] },
+  noon: { world: outside(12.5, 'clear'), at: [[3.2, 2.2, 2.3], [-1.6, 0.8, -1], 62] },
+  evening: { world: outside(18.4, 'clear'), at: [[3.2, 2.2, 2.3], [-1.6, 0.8, -1], 62] },
+  storm: { world: outside(23.5, 'storm'), at: [[3.2, 2.2, 2.3], [-1.6, 0.8, -1], 62] },
+  rain: { world: outside(17, 'rain'), at: [[-3.05, 1.8, 1.9], [-3.99, 1.88, 1.95], 42] },
+  cat: { world: outside(20.4, 'clear'), at: [[-0.95, 0.8, 0.35], [-1.95, 0.12, -0.55], 32] },
+  fireside: { station: 'fireside', world: outside(19.5, 'clear') },
   shelf: { station: 'shelf' },
   mortar: { station: 'mortar', brewery: { mortar: { ingredient: 'willowBark', measures: 3, fineness: 0.3 } } },
   cauldron: { station: 'cauldron', brewery: pot({}) },
@@ -41,7 +51,7 @@ const [width, height] = (process.env.SIZE ?? '1280x720').split('x').map(Number)
 const phone = width < 1000
 const page = await browser.newPage({ viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: Number(process.env.SCALE ?? 1) })
 page.on('pageerror', (e) => console.log('page error:', e.message))
-await page.addInitScript(() => localStorage.setItem('alchemists-ledger/settings', JSON.stringify({ quality: 'high', sensitivity: 1, textSize: 'normal', reducedMotion: true })))
+await page.addInitScript(() => localStorage.setItem('alchemists-ledger/settings', JSON.stringify({ quality: 'high', sensitivity: 1, textSize: 'normal', reducedMotion: true, muted: true })))
 await page.goto('http://localhost:4173/?debug')
 await page.locator('.loading.is-done').waitFor({ state: 'attached', timeout: 120_000 })
 // The finer pictures arrive after the start, one for each frame. In a small window that takes seconds, not minutes.
@@ -55,18 +65,20 @@ for (const [name, scene] of Object.entries(scenes)) {
   if (only.length && !only.includes(name)) continue
   await page.evaluate(
     ([start, scene]) => {
-      const { useGame, player, view, STATIONS } = window.ledger
+      const { useGame, player, view, closeUp, STATIONS } = window.ledger
+      const { at, ...shown } = scene
+      closeUp.at = at ? { eye: at[0], to: at[1], fov: at[2] } : null
       const clean = JSON.parse(start)
       for (const r of Object.values(clean.progress.requests)) r.read = true
       const s = scene.station ? STATIONS[scene.station].stand : { x: 0.25, z: 0.95, yaw: 0.62 }
       Object.assign(player, s)
       Object.assign(view, { yaw: s.yaw, pitch: 0.24, sinceLook: 0 })
-      useGame.setState({ ...clean, phase: 'play', ...scene, brewery: { ...clean.brewery, ...scene.brewery }, progress: { ...clean.progress, ...scene.progress } })
+      useGame.setState({ ...clean, phase: 'play', ...shown, world: { ...clean.world, ...scene.world }, brewery: { ...clean.brewery, ...scene.brewery }, progress: { ...clean.progress, ...scene.progress } })
     },
     [start, scene],
   )
   // Without a graphics card a frame can take seconds, and the camera needs a few.
-  await page.waitForTimeout(name === 'closing' ? 9000 : 3000 * Number(process.env.SCALE ?? 1))
+  await page.waitForTimeout(name === 'closing' ? 9000 : 4500 * Number(process.env.SCALE ?? 1))
   await page.screenshot({ path: `${folder}/${name}.jpg`, type: 'jpeg', quality: 86 })
 }
 await browser.close()

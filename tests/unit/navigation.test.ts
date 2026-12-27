@@ -51,6 +51,25 @@ describe('walking', () => {
     expect(end.z).toBeLessThanOrEqual(ROOM.maxZ - PLAYER_RADIUS + 1e-6)
   })
 
+  it('leaves the ways between the stations open: walking straight at one gets you there', () => {
+    const middle = { x: 0, z: 0 }
+    const ways = Object.values(STATIONS).flatMap((to) => [middle, ...Object.values(STATIONS).map((from) => from.zone)].map((from) => ({ to, from })))
+    const blocked: string[] = []
+    for (const { to, from } of ways) {
+      const far = Math.hypot(to.zone.x - from.x, to.zone.z - from.z)
+      // Across the whole room people walk round the middle.
+      if (far > 3.2) continue
+      let p = { ...from }
+      for (let i = 0; i < (far / 0.05) * 1.3; i++) {
+        const gap = Math.hypot(to.zone.x - p.x, to.zone.z - p.z)
+        if (gap < 0.3) break
+        p = movePlayer(p, ((to.zone.x - p.x) / gap) * 0.05, ((to.zone.z - p.z) / gap) * 0.05)
+      }
+      if (Math.hypot(to.zone.x - p.x, to.zone.z - p.z) >= 0.3) blocked.push(`${from.x},${from.z} to the ${to.id}`)
+    }
+    expect(blocked).toEqual([])
+  })
+
   it('has no closed pockets: every free spot connects to the start', () => {
     const { has } = floodFrom(SPAWN)
     const lost: string[] = []

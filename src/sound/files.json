@@ -1,0 +1,266 @@
+{
+ "anvil": {
+  "bytes": 14674,
+  "seconds": 1.4
+ },
+ "bell": {
+  "bytes": 112633,
+  "seconds": 11.2
+ },
+ "bellows": {
+  "bytes": 8143,
+  "seconds": 0.75
+ },
+ "birds": {
+  "bytes": 226995,
+  "seconds": 28.3,
+  "loop": [
+   0.15,
+   28.15
+  ]
+ },
+ "bloom": {
+  "bytes": 42625,
+  "seconds": 4.2
+ },
+ "boil": {
+  "bytes": 75067,
+  "seconds": 9.3,
+  "loop": [
+   0.15,
+   9.15
+  ]
+ },
+ "chest": {
+  "bytes": 3963,
+  "seconds": 0.333
+ },
+ "chirrup": {
+  "bytes": 12061,
+  "seconds": 1.147
+ },
+ "cork": {
+  "bytes": 2135,
+  "seconds": 0.152
+ },
+ "creak-1": {
+  "bytes": 17547,
+  "seconds": 1.677
+ },
+ "creak-2": {
+  "bytes": 24600,
+  "seconds": 2.4
+ },
+ "crickets": {
+  "bytes": 84471,
+  "seconds": 10.5,
+  "loop": [
+   0.15,
+   10.34998
+  ]
+ },
+ "damper": {
+  "bytes": 4747,
+  "seconds": 0.406
+ },
+ "door-close": {
+  "bytes": 16241,
+  "seconds": 1.547
+ },
+ "door-open": {
+  "bytes": 14674,
+  "seconds": 1.389
+ },
+ "drip-1": {
+  "bytes": 4747,
+  "seconds": 0.41
+ },
+ "drip-2": {
+  "bytes": 4747,
+  "seconds": 0.415
+ },
+ "drip-3": {
+  "bytes": 4747,
+  "seconds": 0.392
+ },
+ "fire": {
+  "bytes": 186871,
+  "seconds": 23.3,
+  "loop": [
+   0.15,
+   23.15
+  ]
+ },
+ "glass": {
+  "bytes": 5008,
+  "seconds": 0.423
+ },
+ "grind": {
+  "bytes": 12164,
+  "seconds": 1.45,
+  "loop": [
+   0.15,
+   1.30041
+  ]
+ },
+ "hiss": {
+  "bytes": 42884,
+  "seconds": 5.3,
+  "loop": [
+   0.15,
+   5.15
+  ]
+ },
+ "log": {
+  "bytes": 4486,
+  "seconds": 0.381
+ },
+ "lute-greensleeves": {
+  "bytes": 694066,
+  "seconds": 57.762
+ },
+ "lute-ledger": {
+  "bytes": 961769,
+  "seconds": 80.074
+ },
+ "lute-rain": {
+  "bytes": 776822,
+  "seconds": 64.674
+ },
+ "mew": {
+  "bytes": 7621,
+  "seconds": 0.691
+ },
+ "page-1": {
+  "bytes": 6576,
+  "seconds": 0.582
+ },
+ "page-2": {
+  "bytes": 6053,
+  "seconds": 0.54
+ },
+ "page-3": {
+  "bytes": 5270,
+  "seconds": 0.456
+ },
+ "paper": {
+  "bytes": 6053,
+  "seconds": 0.548
+ },
+ "poof": {
+  "bytes": 15719,
+  "seconds": 1.5
+ },
+ "pour": {
+  "bytes": 45810,
+  "seconds": 5.667,
+  "loop": [
+   0.15,
+   5.51721
+  ]
+ },
+ "purr": {
+  "bytes": 47273,
+  "seconds": 5.834,
+  "loop": [
+   0.15,
+   5.68363
+  ]
+ },
+ "rain-glass": {
+  "bytes": 195021,
+  "seconds": 24.3,
+  "loop": [
+   0.15,
+   24.15
+  ]
+ },
+ "rain-roof": {
+  "bytes": 163048,
+  "seconds": 20.3,
+  "loop": [
+   0.15,
+   20.15
+  ]
+ },
+ "scoop": {
+  "bytes": 6576,
+  "seconds": 0.591
+ },
+ "simmer": {
+  "bytes": 75067,
+  "seconds": 9.3,
+  "loop": [
+   0.15,
+   9.15
+  ]
+ },
+ "splash": {
+  "bytes": 12061,
+  "seconds": 1.131
+ },
+ "stack": {
+  "bytes": 3963,
+  "seconds": 0.316
+ },
+ "step-stone-1": {
+  "bytes": 4486,
+  "seconds": 0.373
+ },
+ "step-stone-2": {
+  "bytes": 4225,
+  "seconds": 0.357
+ },
+ "step-stone-3": {
+  "bytes": 3963,
+  "seconds": 0.332
+ },
+ "step-wood-1": {
+  "bytes": 3180,
+  "seconds": 0.241
+ },
+ "step-wood-2": {
+  "bytes": 3180,
+  "seconds": 0.244
+ },
+ "step-wood-3": {
+  "bytes": 2135,
+  "seconds": 0.151
+ },
+ "step-wood-4": {
+  "bytes": 3441,
+  "seconds": 0.263
+ },
+ "thunder-far": {
+  "bytes": 53335,
+  "seconds": 5.265
+ },
+ "thunder-near": {
+  "bytes": 124649,
+  "seconds": 12.4
+ },
+ "tip": {
+  "bytes": 3441,
+  "seconds": 0.272
+ },
+ "unlog": {
+  "bytes": 3180,
+  "seconds": 0.238
+ },
+ "voices": {
+  "bytes": 178930,
+  "seconds": 22.3,
+  "loop": [
+   0.15,
+   22.15
+  ]
+ },
+ "wind": {
+  "bytes": 226995,
+  "seconds": 28.3,
+  "loop": [
+   0.15,
+   28.15
+  ]
+ }
+}

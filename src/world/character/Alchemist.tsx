@@ -7,14 +7,16 @@ import { liquidMaterial } from '../art/glassware'
 import { art } from '../art/load'
 import speeds from '../art/person.json'
 import { movingMaterial } from '../art/surfaces'
-import { MORTAR, STATIONS, type StationId } from '../layout'
+import { MORTAR, STATIONS, STOOL, type StationId } from '../layout'
 import { dot } from '../materials'
 import { useLevel } from '../quality'
-import { player, pouring, since } from '../runtime'
+import { player, pouring, pulse, since } from '../runtime'
 import { pestleNow } from '../stations/Mortar'
 import { brewColour, CarriedBottle } from '../stations/Bottling'
+import { turn } from './arms'
 import { CUPPED, FLAT, HAND_BONES, lay, readHand, ROUND, type Grip, type Hand } from './hands'
-import { paint, STARTING_LOOK, wardrobe, wears, type Look } from './wardrobe'
+import { BLOCKS } from '../sky/beam'
+import { lap, middle, paint, STARTING_LOOK, wardrobe, wears, type Look } from './wardrobe'
 
 const { damp, lerp, smoothstep, clamp } = THREE.MathUtils
 
@@ -64,7 +66,7 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
       return out
     }
     // What the code bends after the clips have played. The mixer does not write a bone again when its clip stands still.
-    const bent = ['spine_01', 'spine_02', 'neck_01', 'head', 'upperarm_l', 'lowerarm_l', 'upperarm_r', 'lowerarm_r', ...HAND_BONES].map((n) => ({ bone: bones[n]!, clip: bones[n]!.quaternion.clone() }))
+    const bent = ['spine_01', 'spine_02', 'neck_01', 'head', 'upperarm_l', 'lowerarm_l', 'upperarm_r', 'lowerarm_r', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'foot_l', 'foot_r', ...HAND_BONES].map((n) => ({ bone: bones[n]!, clip: bones[n]!.quaternion.clone() }))
     return { scene, bones, hands, bent, mixer, idle: play('idle'), walk: play('walk'), stride: play('stride'), carry: play('carry') }
   }, [])
 
@@ -86,13 +88,15 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
       for (const { name, mesh } of wardrobe('low')) {
         if (/lashes|brows|lenses|eyes|spectacles/.test(name) || !wears(name, look)) continue
         Object.assign(mesh, { material: unseen, visible: true, castShadow: true, receiveShadow: false, frustumCulled: false, renderOrder: 9 })
+        // Sun and moon are stopped by him as well.
+        mesh.layers.enable(BLOCKS)
       }
     return () => paints.forEach((p) => p.dispose())
   }, [worn, paints, look, level])
 
   const looks = useMemo(() => ({ bowl: movingMaterial('table', level, { side: THREE.DoubleSide }), pail: movingMaterial('copper', level, { side: THREE.DoubleSide }), pile: movingMaterial('ash', level) as THREE.MeshStandardMaterial }), [level])
   const liquid = useMemo(liquidMaterial, [])
-  const motion = useMemo(() => ({ walk: 0, step: 0, work: 0, carry: 0, reach: 0, lean: 0, rest: { l: 0, r: 0 }, at: null as StationId | null }), [])
+  const motion = useMemo(() => ({ walk: 0, step: 0, work: 0, carry: 0, reach: 0, lean: 0, flinch: 0, sit: 0, raised: { l: false, r: false }, rest: { l: 0, r: 0 }, at: null as StationId | null }), [])
   const target = useMemo(() => ({ hand: new THREE.Vector3(), pole: new THREE.Vector3(), shoulder: new THREE.Vector3(), fingers: new THREE.Vector3(), palm: new THREE.Vector3() }), [])
 
   useFrame(({ clock }, frame) => {
@@ -105,7 +109,9 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
     if (!g.visible) return
 
     motion.walk = damp(motion.walk, player.speed, 10, dt)
-    motion.work = damp(motion.work, station ? 1 : 0, 6, dt)
+    motion.work = damp(motion.work, station && station !== 'fireside' ? 1 : 0, 6, dt)
+    // He sits down once he stands in front of the stool.
+    motion.sit = damp(motion.sit, station === 'fireside' && player.speed < 0.3 ? 1 : 0, 3.6, dt)
     motion.carry = damp(motion.carry, hand ? 1 : 0, 8, dt)
     // A quick reach forward whenever something is picked up, tipped in or pumped.
     const latest = Math.min(since('reach'), since('scoop'), since('tip'), since('splash'), since('log'), since('unlog'), since('pump'), since('ladle'), since('cork'), since('post'))
@@ -134,13 +140,28 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
     mixer.update(0)
     for (const b of bent) b.clip.copy(b.bone.quaternion)
 
+    // A bang: he jerks back, turns his face away, and has his hands up before he knows it.
+    const bang = since('poof')
+    motion.flinch = damp(motion.flinch, bang < 0.75 ? 1 : 0, bang < 0.75 ? 22 : 3.4, dt)
+    const { flinch } = motion
     // Bend over the work, and look at it.
     motion.lean = motion.work * (station === 'mortar' ? 0.46 : 0.13) + motion.reach * 0.14
-    bones.spine_01!.rotateX(motion.lean * 0.5)
-    bones.spine_02!.rotateX(motion.lean * 0.5)
-    bones.neck_01!.rotateX(motion.work * 0.14)
-    bones.head!.rotateX(motion.work * 0.2)
+    bones.spine_01!.rotateX(motion.lean * 0.5 * (1 - flinch) - flinch * 0.14)
+    bones.spine_02!.rotateX(motion.lean * 0.5 * (1 - flinch) - flinch * 0.12)
+    bones.neck_01!.rotateX(motion.work * 0.14 * (1 - flinch))
+    bones.neck_01!.rotateY(flinch * 0.32)
+    bones.head!.rotateX(motion.work * 0.2 * (1 - flinch) + flinch * 0.1)
+    bones.head!.rotateY(flinch * 0.42)
+    if (flinch > 0.01) g.position.add(target.hand.set(0, 0, 0.13 * flinch).applyAxisAngle(UP, player.yaw))
     g.updateMatrixWorld(true)
+
+    if (motion.sit > 0.002) sitDown(g, bones, motion.sit)
+    middle.value.copy(g.position)
+    lap.sits.value = smoothstep(motion.sit, 0.1, 0.8)
+    ;(['l', 'r'] as const).forEach((s, i) => {
+      bones[`thigh_${s}`]!.getWorldPosition(lap.hips.value[i]!)
+      bones[`calf_${s}`]!.getWorldPosition(lap.knees.value[i]!)
+    })
 
     // A shadow lies under each foot, and fades while that foot is in the air.
     ;(['l', 'r'] as const).forEach((s, i) => {
@@ -152,6 +173,11 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
       spot.rotation.set(-Math.PI / 2, 0, Math.atan2(target.shoulder.x - target.pole.x, target.shoulder.z - target.pole.z))
       ;(spot.material as THREE.MeshBasicMaterial).opacity = 0.95 * (1 - smoothstep(up, 0.004, 0.13))
       spot.scale.setScalar(1 + Math.max(0, up) * 2.2)
+      if (up > 0.03) motion.raised[s] = true
+      else if (up < 0.012 && motion.raised[s]) {
+        motion.raised[s] = false
+        if (motion.walk > 0.3) pulse('step')
+      }
     })
 
     // What is carried is held in front of the chest, and moves with it.
@@ -201,7 +227,8 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
           lay(hands.r, target.hand, target.fingers, target.palm, target.pole, ROUND, motion.rest[s])
         }
       }
-      if (!station || right < 0 || (station === 'mortar' && !hand)) continue
+      if (flinch > 0.01 && !hand) put(right * 0.15, 1.46 + right * 0.04, -0.34, [-right * 0.35, 1, 0.12], [0, 0.1, -1], CUPPED, flinch)
+      if (!station || right < 0 || flinch > 0.3 || (station === 'mortar' && !hand)) continue
       if (motion.reach > 0.01 || pouring.active) {
         const [x, y, z] = STATIONS[station].camera.to
         hands.r.upper.getWorldPosition(target.shoulder)
@@ -257,6 +284,32 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
 }
 
 type Way = readonly [number, number, number]
+const across = new THREE.Vector3()
+const bend = new THREE.Quaternion()
+/** How far the hips come down, the bend of hips and knees, and how far the knees part. */
+const SEAT = { down: 0.385, hip: 1.36, knee: 1.42, apart: 0.16 } as const
+
+/** Onto the stool: the hips go back and down, thighs come up level, and the shins stay upright. `k` is how far he is. */
+function sitDown(g: THREE.Group, bones: Record<string, THREE.Object3D>, k: number): void {
+  const e = smoothstep(k, 0, 1)
+  const [sin, cos] = [Math.sin(player.yaw), Math.cos(player.yaw)]
+  // Over the middle of the seat: a hand's breadth to his right, and back.
+  g.position.x += (STOOL.x + cos * 0.1 + sin * 0.1 - player.x) * e
+  g.position.z += (STOOL.z - sin * 0.1 + cos * 0.1 - player.z) * e
+  g.position.y = -SEAT.down * e
+  g.updateMatrixWorld(true)
+  // To his right, in the room.
+  across.set(1, 0, 0).applyAxisAngle(UP, player.yaw)
+  for (const [s, side] of [['l', -1], ['r', 1]] as const) {
+    turn(bones[`thigh_${s}`]!, bend.setFromAxisAngle(across, SEAT.hip * e))
+    turn(bones[`thigh_${s}`]!, bend.setFromAxisAngle(UP, -side * SEAT.apart * e))
+    turn(bones[`calf_${s}`]!, bend.setFromAxisAngle(across, -SEAT.knee * e))
+    turn(bones[`foot_${s}`]!, bend.setFromAxisAngle(across, (SEAT.knee - SEAT.hip) * e))
+  }
+  // A little forward, toward the warmth.
+  turn(bones.spine_01!, bend.setFromAxisAngle(across, -0.16 * e))
+  g.updateMatrixWorld(true)
+}
 const UP = new THREE.Vector3(0, 1, 0)
 const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false })
 const scratch = new THREE.Color()

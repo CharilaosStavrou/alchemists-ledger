@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { newBrewery } from '../../src/sim/brewery'
+import { partOf } from '../../src/sim/day'
 import { scoreBrew } from '../../src/sim/scoring'
-import { DEFAULT_SETTINGS, SAVE_KEY, SAVE_VERSION, clearSave, loadSave, loadSettings, parseSave, storeSave, storeSettings, type SaveData } from '../../src/save/save'
+import { newWorld, passTime } from '../../src/sim/weather'
+import { DEFAULT_SETTINGS, SAVE_KEY, SAVE_VERSION, clearSave, loadSave, loadSettings, olderWorld, parseSave, storeSave, storeSettings, type SaveData } from '../../src/save/save'
 import { newProgress, noteBrew } from '../../src/state/progress'
 import { SPAWN } from '../../src/world/layout'
 import { carefulFever, portion, potWith, runPot } from './helpers'
@@ -41,6 +43,32 @@ describe('save', () => {
       storeSave(store, { ...sample(), hand })
       expect(loadSave(store)!.hand).toEqual(hand)
     }
+  })
+
+  it('keeps the clock, the weather, damp wood, drying logs and the damper', () => {
+    const store = memoryStorage()
+    const world = { ...passTime({ ...newWorld(8, 12345), begun: true }, 63.4), chain: 12.5 }
+    const brewery = { ...sample().brewery, cauldron: { ...sample().brewery.cauldron, damp: 1.3, damper: true }, drying: { logs: 2, damp: 0.4 } }
+    storeSave(store, { ...sample(), world, brewery })
+    expect(loadSave(store)).toEqual({ ...sample(), world, brewery })
+  })
+
+  it('opens a save from before there was a clock, at dusk, with weather only for whoever has sent a potion', () => {
+    const old = parseSave(JSON.stringify({ version: SAVE_VERSION, ...sample() }))!
+    expect(old.world).toBeUndefined()
+    const world = olderWorld(old.progress)
+    expect(partOf(world.time)).toBe('dusk')
+    expect(world.begun).toBe(false)
+    const sent = { ...old.progress, requests: { ...old.progress.requests, feverDraught: { read: true, fulfilled: true } } }
+    expect(olderWorld(sent).begun).toBe(true)
+    expect(passTime(olderWorld(sent), 200).spell).toBeGreaterThan(5)
+  })
+
+  it('does not believe a damaged clock', () => {
+    const world = { ...newWorld(30, 4), begun: true, until: 33 }
+    const read = (more: object) => parseSave(JSON.stringify({ version: SAVE_VERSION, ...sample(), world: { ...world, ...more } }))!.world
+    expect(read({})).toEqual(world)
+    for (const bad of [{ time: -4 }, { time: 'noon' }, { weather: 'frogs' }, { until: 1e6 }, { until: 2 }, { since: 99 }, { damp: 7 }]) expect(read(bad), JSON.stringify(bad)).toBeUndefined()
   })
 
   it('writes a version number', () => {

@@ -31,14 +31,27 @@ export const controls = {
   stir: 0,
 }
 
+/** How hard the pestle works right now, 0 to 1. */
+export const grinding = { now: 0 }
+
 /** Direction of the pestle, so the drag and the animation agree. */
 export const pestle = { angle: 0 }
 
-export type Pulse = 'pump' | 'splash' | 'log' | 'unlog' | 'tip' | 'ladle' | 'cork' | 'post' | 'scoop' | 'reach'
+export type Pulse = 'pump' | 'splash' | 'log' | 'unlog' | 'stack' | 'damper' | 'tip' | 'ladle' | 'cork' | 'post' | 'scoop' | 'reach' | 'bloom' | 'poof' | 'step' | 'drip'
 const pulses = new Map<Pulse, number>()
 
+const listeners = new Set<(what: Pulse) => void>()
+/** For whoever wants to know at once. The sounds do. */
+export const onPulse = (f: (what: Pulse) => void): (() => void) => {
+  listeners.add(f)
+  return () => void listeners.delete(f)
+}
+
 /** Marks that something just happened, so the 3D world can react to it. */
-export const pulse = (what: Pulse): void => void pulses.set(what, performance.now())
+export function pulse(what: Pulse): void {
+  pulses.set(what, performance.now())
+  for (const f of listeners) f(what)
+}
 /** Seconds since it last happened. */
 export const since = (what: Pulse): number => (performance.now() - (pulses.get(what) ?? -1e9)) / 1000
 
@@ -62,3 +75,9 @@ export const onScreen = {
   /** The floating prompt, moved directly so React does not have to. */
   prompt: null as HTMLElement | null,
 }
+
+/** `?bare` leaves out what came with time and weather, to measure what it costs. */
+export const bare = typeof location !== 'undefined' && new URLSearchParams(location.search).has('bare')
+
+/** How fast the clock runs. Only the addresses for testing change it: 0 holds one moment still. */
+export const held = { speed: 1 }

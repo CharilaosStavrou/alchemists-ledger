@@ -3,6 +3,7 @@ import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { BALANCE } from '../../data/balance'
 import { brewRgb, INGREDIENT_LOOK } from '../../data/look'
+import { dampShare } from '../../sim/cauldron'
 import { bubbling, potLook, steaming } from '../../sim/readings'
 import { useGame } from '../../state/game'
 import { loose } from '../art/Room'
@@ -16,6 +17,7 @@ import { Sparks } from '../fx/Sparks'
 import { HEARTH_FLOOR, POT } from '../layout'
 import { useLevel } from '../quality'
 import { since } from '../runtime'
+import { wind } from '../sky/wind'
 
 const FLOOR = 0.6
 /** Inside of the pot: height, and how wide it is there. Follows hearth_things() in art/corner.py. */
@@ -190,9 +192,9 @@ export function Cauldron() {
       <Bubbles at={[POT.x, POT.z]} count={level === 'low' ? 30 : 70} state={() => brew} mirror={mirror} />
       <Logs embers={embers} />
       <Bellows />
-      <Fire at={FIRE_FOOT} radius={level === 'low' ? 0.33 : 0.27} height={level === 'low' ? 0.8 : 0.72} count={level === 'low' ? 4 : 7} power={firePower} />
+      <Fire at={FIRE_FOOT} radius={level === 'low' ? 0.33 : 0.27} height={level === 'low' ? 0.8 : 0.72} count={level === 'low' ? 4 : 7} power={firePower} drawn />
       {level !== 'low' && <Blaze at={FIRE_FOOT} power={firePower} steps={level === 'high' ? 18 : 12} />}
-      <Sparks at={FIRE_FOOT} count={level === 'low' ? 14 : 40} power={firePower} rush={() => Math.max(0, 1 - since('pump'))} />
+      <Sparks at={FIRE_FOOT} count={level === 'low' ? 16 : 56} power={firePower} rush={() => Math.max(0, 1 - since('pump'))} burst={() => (firePower() < 0.03 ? 99 : Math.min(since('pump'), since('log')))} />
 
       {/* Glowing coals on the ash. */}
       <Instances
@@ -239,7 +241,7 @@ export function Cauldron() {
           const life = (time * (0.13 + amount * 0.13) + chance(i, 7)) % 1
           const a = chance(i, 1) * 6.3 + life * 1.2
           const r = 0.06 + chance(i, 2) * 0.2 + life * 0.1
-          p.at.set(POT.x + Math.cos(a) * r, brew.level + 0.05 + life * (0.55 + amount * 0.5), POT.z + Math.sin(a) * r - life * life * 0.5)
+          p.at.set(POT.x + Math.cos(a) * r, brew.level + 0.05 + life * (0.55 + amount * 0.5), POT.z + Math.sin(a) * r - life * life * (0.5 - wind.push * 0.55))
           p.size = 0.2 + life * 0.55
           p.alpha = (0.03 + amount * 0.09) * Math.sin(Math.PI * Math.min(1, life * 1.1 + 0.02))
           return true
@@ -267,9 +269,28 @@ export function Cauldron() {
           const power = firePower()
           if (power < 0.05) return false
           const life = (time * 0.16 + i / 10) % 1
-          p.at.set(POT.x + (chance(i, 1) - 0.5) * 0.9, 0.7 + life * 1.0, POT.z - 0.25 - life * 0.45)
+          // A gust down the chimney pushes the smoke back out under the mantel.
+          const back = Math.max(0, wind.push) * life * life
+          p.at.set(POT.x + (chance(i, 1) - 0.5) * 0.9, 0.7 + life * (1.0 - back * 0.25), POT.z - 0.25 - life * 0.45 + back * 1.05)
           p.size = 0.35 + life * 0.5
           p.alpha = 0.2 * Math.min(1, power) * Math.sin(Math.PI * life)
+          return true
+        }}
+      />
+      {/* Damp wood: pale, heavy smoke that rolls from between the logs. */}
+      <SoftPuffs
+        count={level === 'low' ? 8 : 18}
+        colour="#8f8b84"
+        place={(p, i, time) => {
+          const { cauldron: s } = useGame.getState().brewery
+          const wet = dampShare(s) * Math.min(1, s.fuel)
+          if (wet < 0.05) return false
+          const life = (time * 0.19 + chance(i, 9)) % 1
+          const a = chance(i, 1) * 6.3
+          const back = (0.18 + Math.max(0, wind.push)) * life * life
+          p.at.set(POT.x + Math.cos(a) * (0.34 + life * 0.14), HEARTH_FLOOR + 0.12 + life * 1.45, POT.z + Math.sin(a) * 0.3 + 0.06 - life * life * 0.5 + back * 0.8)
+          p.size = 0.16 + life * 0.62
+          p.alpha = 0.30 * wet * Math.sin(Math.PI * Math.min(1, life * 1.05 + 0.02))
           return true
         }}
       />

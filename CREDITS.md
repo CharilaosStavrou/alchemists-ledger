@@ -78,9 +78,8 @@ Everything below is **CC0** (public domain). The files in this repository are sm
 | Drying flowers | [flower_heliophila](https://polyhaven.com/a/flower_heliophila) | Jenelle van Heerden |
 | Plant on the sill | [celandine_01](https://polyhaven.com/a/celandine_01) | Rob Tuytel, Rico Cilliers |
 | Spectacles | [round_spectacles](https://polyhaven.com/a/round_spectacles) | Sean Buckley |
-| Shape of the cat | [concrete_cat_statue](https://polyhaven.com/a/concrete_cat_statue) | Rico Cilliers, Riley Queen |
 
-The cat is a scanned garden statue that was given a new coat: its tabby pattern is painted by `art/cat.py`, and its fur grows in `src/world/Cat.tsx`. The picture sheets also hold `wooden_stool_01` and `weed_plant_02` (Poly Haven, CC0), which are not used yet.
+The picture sheets also hold `wooden_stool_01` and `weed_plant_02` (Poly Haven, CC0), which are not used yet.
 
 ### The alchemist, from the MakeHuman community
 
@@ -102,6 +101,30 @@ The body was made with [MPFB 2.0.18](https://extensions.blender.org/add-ons/mpfb
 | Breathing, walk, jog | [Universal Animation Library](https://opengameart.org/content/universal-animation-library) |
 | Carry | [Universal Animation Library 2](https://opengameart.org/content/universal-animation-library-2) |
 
+### Sounds, from OpenGameArt
+
+All of them are **CC0**. `art/sound.py` cut, cleaned, levelled and looped them. None is a performance of music.
+
+| Heard as | Recording | Author |
+|---|---|---|
+| Fire in the hearth | [Fireplace Sound loop](https://opengameart.org/content/fireplace-sound-loop) | PagDev |
+| Rain on the glass, rain on the roof | [Rain (loopable)](https://opengameart.org/content/rain-loopable) | Ylmir |
+| Wind round the house | [Storm Arwen 2022](https://opengameart.org/content/storm-arwen-2022) | Tsorthan Grove |
+| Near thunder | [Rain + Long Thunder](https://opengameart.org/content/rain-long-thunder) | WuxiaScrub |
+| Far thunder, steps on wood, damper, running water | [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2) | rubberduck |
+| Letters, glass, cork, lid of the strongbox | [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) | rubberduck |
+| Logs, scooping | [80 CC0 RPG SFX](https://opengameart.org/content/80-cc0-rpg-sfx) | rubberduck |
+| Ladle and splashes | [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | rubberduck |
+| Pestle in the mortar, creaking boards, the door | [Various Sound Effects](https://opengameart.org/content/various-sound-effects) | laleksic |
+| Steps on stone | [Fantozzi's Footsteps (Grass/Sand & Stone)](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) | Fantozzi, qubodup |
+| Pages | [10 Book Page Flips](https://opengameart.org/content/10-book-page-flips) | StarNinjas |
+| Tipping in | [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) | artisticdude |
+| Purring and mewing | [Cat Purr & Meow](https://opengameart.org/content/cat-purr-meow) | Kerzoven |
+| Birds | [Ambient Bird Sounds](https://opengameart.org/content/ambient-bird-sounds) | isaiah658 |
+| Crickets | [Crickets Ambient Noise - loopable](https://opengameart.org/content/crickets-ambient-noise-loopable) | Wolfgang_ |
+| Voices in the village | [Crowd Shouting/Speaking Ambience](https://opengameart.org/content/crowd-shoutingspeaking-ambience) | StarNinjas |
+| Anvil | [Blacksmith's Hammer](https://opengameart.org/content/blacksmiths-hammer) | VishwaJai |
+
 ### Made for this game
 
 | What | Where it is made |
@@ -111,7 +134,12 @@ The body was made with [MPFB 2.0.18](https://extensions.blender.org/add-ons/mpfb
 | Cap, cape, hood, apron, pouch, straps, cuffs and seams of the gloves, and the way he stands | `art/character.py` |
 | Fire, simulated in Blender | `art/fire.py` |
 | Baked light and reflections | `art/bake.py` |
-| Leather cover and pages of the Ledger, pattern of the rug, hammered iron and copper, labels, cracks and stains, sawn wood, cobweb, dusk sky | `art/textures.py` |
+| Leather cover and pages of the Ledger, pattern of the rug, hammered iron and copper, labels, cracks and stains, sawn wood, cobweb | `art/textures.py` |
+| The cat: its shape, bones, coat and fur, and the way it moves | `art/cat.py`, `src/world/cat` |
+| Sky, sun, moon, stars, clouds, the hills and the village outside, rain on the glass | `src/world/sky` |
+| Bubbling, drops, hiss of damp wood, bellows, church bell, the sounds of a good and of a failed brew | `art/sound.py` |
+| Wind in the chimney | `src/sound/chimney.ts` |
+| Lute: *The Ledger* and *Rain on the Sill*, composed for this game, and *Greensleeves*, a tune of the 16th century in the public domain, arranged for this game. The strings are calculated, nobody was recorded | `art/lute.py` |
 | Brew, steam, flames, sparks, dust, fur | `src/world` |
 | Paper of the menus | `src/ui/paper.ts` |
 | Icons and recipe drawings | `src/ui/icons.tsx`, `public/icon.svg` |
