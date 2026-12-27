@@ -51,7 +51,7 @@ export function Cat() {
   }, [])
   useEffect(() => onThunder(({ wait, far }) => void life.bangs.push({ wait, loud: clamp(1.25 / (far + 0.4), 0.15, 1) })), [life])
 
-  useFrame(({ clock }, frame) => {
+  useFrame(({ clock, camera }, frame) => {
     const dt = Math.min(frame, 0.1)
     const t = clock.elapsedTime
     const { mind, gait, pose, from, shown } = life
@@ -176,6 +176,7 @@ export function Cat() {
     const breath = Math.sin(t * pace) * 0.014 + (mind.purrs ? Math.sin(t * 160) * 0.0022 : 0)
     body.object.position.set(mind.x, 0.002, mind.z)
     body.object.rotation.y = mind.yaw
+    body.setDistance(camera.position.distanceTo(body.object.position))
     applyPose(body.skeleton, shown, body.object, { shoulders, breath })
     const low = 1 - smoothstep(shown.y, 0.07, 0.23)
     const middle = shown.z * 0.35

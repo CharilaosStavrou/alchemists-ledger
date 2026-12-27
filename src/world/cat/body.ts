@@ -35,6 +35,20 @@ const hairs = (() => {
   return t
 })()
 
+/** Halves the gaps again and again: 0, the last, the middle, the quarters. */
+const spread = (l: number, layers: number): number => {
+  if (l === 0) return -2
+  if (l === layers - 1) return -1
+  let [low, high, turn] = [0, layers - 1, 0]
+  for (;;) {
+    const middle = (low + high) >> 1
+    if (l === middle || high - low < 2) return turn + l / layers
+    if (l < middle) high = middle
+    else low = middle
+    turn++
+  }
+}
+
 const read = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, i: number, into: THREE.Vector3) => into.set(a.getX(i), a.getY(i), a.getZ(i))
 
 /** Copies the skin outward, layer by layer. Hair lies down the way it was combed. Every copy keeps its bones. */
@@ -67,8 +81,12 @@ function grown(skin: THREE.BufferGeometry, layers: number, toMetres: THREE.Matri
         jw[k * 4 + c] = weights.getComponent(i, c)
       }
     }
-    for (let i = 0; i < source.count; i++) index[l * source.count + i] = source.getX(i) + l * n
   }
+  // Skin first, then the tips, then ever finer between them: so the first few layers alone already make a whole coat.
+  const order = Array.from({ length: layers }, (_, l) => l).sort((a, b) => spread(a, layers) - spread(b, layers))
+  order.forEach((l, k) => {
+    for (let i = 0; i < source.count; i++) index[k * source.count + i] = source.getX(i) + l * n
+  })
   const g = new THREE.BufferGeometry()
   const add = (name: string, a: THREE.TypedArray, size: number) => g.setAttribute(name, new THREE.BufferAttribute(a, size))
   add('position', at, 3)
@@ -134,6 +152,8 @@ export interface CatBody {
   skeleton: Skeleton
   /** Closes the eyes: 0 open, 1 closed. */
   setLids: (k: number) => void
+  /** From far away a few layers of fur look the same as many. */
+  setDistance: (metres: number) => void
   /** How wide the pupils are, 0 to 1. */
   wide: THREE.IUniform<number>
   dispose: () => void
@@ -224,6 +244,11 @@ export function makeCat(file: GLTF, map: THREE.Texture, level: Level): CatBody {
     object,
     skeleton: { bones, bind },
     setLids,
+    setDistance: (metres) => {
+      const layers = LAYERS[level]
+      const shown = Math.min(layers, Math.max(3, Math.round(layers * 1.9 / Math.max(metres, 0.5))))
+      fur.geometry.setDrawRange(0, source.geometry.index!.count * shown)
+    },
     wide,
     dispose: () => {
       for (const m of [fur, skin]) {

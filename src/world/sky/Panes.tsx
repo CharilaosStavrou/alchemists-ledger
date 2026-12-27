@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { roomSeen } from '../art/light'
 import { bubbly } from '../fx/noise'
 import { useLevel } from '../quality'
+import { bare } from '../runtime'
 import { light, SKY, skyNow } from './sky'
 
 /**
@@ -16,7 +17,7 @@ export function usePanes(): THREE.ShaderMaterial {
   const material = useMemo(() => {
     const { mirror } = roomSeen(gl)
     return new THREE.ShaderMaterial({
-      defines: level === 'low' ? { PLAIN: '' } : {},
+      defines: { ...(level === 'low' ? { PLAIN: '' } : {}), ...(bare ? { BARE: '' } : {}) },
       uniforms: { ...skyNow, mirror: { value: mirror }, bubbly: { value: bubbly }, wet: { value: 0 }, gust: { value: 0 } },
       vertexShader: /* glsl */ `
         varying vec3 vPlace, vTilt; varying float vShade;
@@ -70,6 +71,9 @@ export function usePanes(): THREE.ShaderMaterial {
         }
 
         void main() {
+          #ifdef BARE
+            gl_FragColor = vec4(mix(skyLow, skyHigh, clamp(vPlace.y - 1.4, 0.0, 1.0)), 1.0);
+          #else
           vec3 ray = normalize(vPlace - cameraPosition);
           bool west = vPlace.x < -3.0;
           vec3 out_ = west ? vec3(-1.0, 0.0, 0.0) : vec3(0.0, 0.0, -1.0), along = west ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
@@ -99,6 +103,7 @@ export function usePanes(): THREE.ShaderMaterial {
           float k = 0.022 + 0.7 * pow(1.0 - clamp(-dot(ray, n), 0.0, 1.0), 5.0);
           c += textureLod(mirror, vec2(atan(back.z, back.x) * 0.1591549 + 0.5, asin(clamp(back.y, -1.0, 1.0)) * 0.3183099 + 0.5), 1.5).rgb * k * (0.75 + water.z * 1.6);
           gl_FragColor = vec4(c, 1.0);
+          #endif
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,

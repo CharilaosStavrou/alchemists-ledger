@@ -973,18 +973,8 @@ def ledger_parts():
     return out
 
 
-def cat():
-    """The shape of the cat, made by cat.py. The red of its colour says how long the fur is, the game grows it."""
-    s = Scene()
-    d = np.load(f"{os.environ['TEX']}/cat.npz")
-    k = 1.42
-    s.add('fur', Piece(d['v'] * k, [tuple(int(i) for i in f) for f in d['f']], d['uv'], np.stack([d['length'] / .016, np.ones(len(d['v'])), np.ones(len(d['v']))], 1)))
-    return s
-
-
 def loose():
     out = moving()
-    out['cat'] = cat()
     lid = Scene()
     letter_box(lid)
     out['post_lid'] = lid

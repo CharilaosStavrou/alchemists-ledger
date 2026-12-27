@@ -76,5 +76,8 @@ export const onScreen = {
   prompt: null as HTMLElement | null,
 }
 
+/** `?bare` leaves out what came with time and weather, to measure what it costs. */
+export const bare = typeof location !== 'undefined' && new URLSearchParams(location.search).has('bare')
+
 /** How fast the clock runs. Only the addresses for testing change it: 0 holds one moment still. */
 export const held = { speed: 1 }

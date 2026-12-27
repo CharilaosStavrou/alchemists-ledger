@@ -7,6 +7,7 @@ import { useSettings } from '../../state/settings'
 import { useLightning } from './lightning'
 import { setDaylight } from '../art/light'
 import { DETAIL, useLevel } from '../quality'
+import { bare } from '../runtime'
 import { easeLight, emptyLight, lightAt } from './hours'
 import { light, skyNow } from './sky'
 import { blow } from './wind'
@@ -53,7 +54,7 @@ export function Firmament() {
     blow(dt, wind, outsideNow(game).gust, useSettings.getState().reducedMotion)
     skyNow.flash.value = strike(dt, thunder, skyNow.flashAt.value)
     setDaylight(gl, light, skyNow.flash.value)
-    if (shadows) drawBeam(gl, scene, light)
+    if (shadows && !bare) drawBeam(gl, scene, light)
   }, -2)
   return null
 }

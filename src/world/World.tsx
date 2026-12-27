@@ -13,6 +13,7 @@ import { Anchors, GuidingStar } from './Markers'
 import { buildRoom } from './models/room'
 import { Picture } from './Picture'
 import { DETAIL, QualityControl, useLevel } from './quality'
+import { bare } from './runtime'
 import { Firmament } from './sky/Firmament'
 import { Alembic } from './stations/Alembic'
 import { Bottling } from './stations/Bottling'
@@ -46,11 +47,11 @@ export function World() {
       <Alembic />
       <Bottling />
       <Delivery />
-      <Fireside />
-      <Cat />
+      {!bare && <Fireside />}
+      {!bare && <Cat />}
       <Alchemist />
-      <Moments />
-      <Sounds />
+      {!bare && <Moments />}
+      {!bare && <Sounds />}
       <GuidingStar />
       {picture && <Picture />}
     </>
