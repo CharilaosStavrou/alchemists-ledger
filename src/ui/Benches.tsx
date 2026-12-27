@@ -4,12 +4,17 @@ import { BALANCE, INGREDIENT_IDS, type IngredientId, type PotionId } from '../da
 import { BREW_COLOUR, brewRgb, cssRgb } from '../data/look'
 import { t } from '../i18n'
 import { useStationActions, type StationAction } from '../input/actions'
+import { dampShare } from '../sim/cauldron'
+import { partOf } from '../sim/day'
 import { grindWord, GRIND_WORDS } from '../sim/mortar'
 import { potLook, stillLook } from '../sim/readings'
 import { gradeOf } from '../sim/scoring'
+import { airOf } from '../sim/weather'
 import {
+  dryLogs,
   emptyHands,
   leaveStation,
+  mayRest,
   potAddCharge,
   potAddLog,
   potAddWater,
@@ -17,6 +22,8 @@ import {
   potPump,
   potRemoveLog,
   potTake,
+  potTurnDamper,
+  restUntil,
   scoopFromMortar,
   sendBottle,
   stillAddCharge,
@@ -75,7 +82,7 @@ function ToolButton({ tool }: { tool: Tool }) {
   )
 }
 
-function Bench({ says, tools, children }: { says?: string | null; tools: Tool[]; children?: ReactNode }) {
+function Bench({ says, tools, children, back = t.station.back }: { says?: string | null; tools: Tool[]; children?: ReactNode; back?: string }) {
   useStationActions(tools)
   const panel = useRef<HTMLDivElement>(null)
   // The camera and the side panels make room for this one, whatever its height on this screen.
@@ -102,7 +109,7 @@ function Bench({ says, tools, children }: { says?: string | null; tools: Tool[];
         {tools.map((tool) => !tool.silent && <ToolButton key={tool.key} tool={tool} />)}
         <button type="button" className="board plain" onMouseDown={(e) => e.preventDefault()} onClick={leaveStation}>
           <Key name="Esc" />
-          {t.station.back}
+          {back}
         </button>
       </div>
     </div>
@@ -213,7 +220,22 @@ function MortarBench() {
   )
 }
 
+/** What the weather is doing to the fire, in one plain sentence, or nothing. */
+function weatherNote(s: ReturnType<typeof useGame.getState>): string | null {
+  const text = t.station.cauldron
+  const { cauldron, drying } = s.brewery
+  if (cauldron.damper) return text.steadied
+  if (airOf(s.world).wind > BALANCE.weather.windy) return text.windy
+  if (dampShare(cauldron) > 0.35) return drying ? text.dampNow : text.damp
+  if (drying) return drying.damp > 0 ? text.drying : text.dried
+  return s.world.damp > BALANCE.weather.damp ? text.damp : null
+}
+
 function CauldronBench() {
+  const note = useGame(weatherNote)
+  const windy = useGame((g) => airOf(g.world).wind > BALANCE.weather.windy)
+  const damp = useGame((g) => g.world.damp > BALANCE.weather.damp)
+  const drying = useGame((g) => g.brewery.drying?.logs ?? 0)
   const s = useGame((g) => g.brewery.cauldron)
   const hand = useGame((g) => g.hand)
   const { charge } = s
@@ -238,11 +260,15 @@ function CauldronBench() {
           { key: '3', label: text.addLog, run: potAddLog, disabled: s.fuel >= BALANCE.cauldron.maxLogs },
           { key: '4', label: text.removeLog, run: potRemoveLog, disabled: s.fuel <= 0 },
           { key: 'Space', label: text.bellows, run: potPump },
+          // Only offered when the weather asks for them, so on a clear day there is nothing more to learn.
+          ...(damp ? [{ key: '5', label: text.dry, run: dryLogs, disabled: drying >= BALANCE.cauldron.dryingLogs }] : []),
+          ...(windy || s.damper ? [{ key: '6', label: s.damper ? text.damperOpen : text.damperShut, run: potTurnDamper }] : []),
           { key: 'E', label: text.take, run: potTake, disabled: !charge || s.water === 0 || hand !== null, main: done },
           { key: 'X', label: hand && charge ? t.station.pourAway : text.empty, run: hand && charge ? emptyHands : potEmpty, disabled: s.water === 0 && !charge },
         ]}
       >
         <Logs fuel={s.fuel} />
+        {note && <p className="says weather">{note}</p>}
       </Bench>
     </>
   )
@@ -327,6 +353,19 @@ function BottlingBench() {
   return <Bench says={hand?.kind === 'bottle' ? t.station.bottling.already : t.station.bottling.empty} tools={[]} />
 }
 
+function FiresideBench() {
+  const text = t.station.fireside
+  const resting = useGame((s) => s.rest !== null)
+  const may = useGame(mayRest)
+  const part = useGame((s) => partOf(s.world.time))
+  const { morning, dayEnd } = BALANCE.day
+  const toMorning = { label: text.morning, run: () => restUntil(morning), disabled: resting || !may }
+  const toEvening = { label: text.evening, run: () => restUntil(dayEnd), disabled: resting || !may }
+  // The one that comes next is the main one.
+  const [first, second] = part === 'dawn' || part === 'day' ? [toEvening, toMorning] : [toMorning, toEvening]
+  return <Bench says={!may ? text.brewing : resting ? `${text.resting} ${t.day[part]}.` : text.invites} tools={[{ key: 'E', ...first, main: true }, { key: '2', ...second }]} back={text.up} />
+}
+
 function DeliveryBench() {
   const hand = useGame((s) => s.hand)
   if (hand?.kind !== 'bottle') return <Bench says={t.station.delivery.empty} tools={[]} />
@@ -351,6 +390,7 @@ const BENCHES: Record<Exclude<StationId, 'desk'>, () => ReactNode> = {
   alembic: AlembicBench,
   bottling: BottlingBench,
   delivery: DeliveryBench,
+  fireside: FiresideBench,
 }
 
 export function StationBench() {

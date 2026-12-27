@@ -2,10 +2,14 @@ import { create } from 'zustand'
 import type { IngredientId } from '../data/balance'
 import { BALANCE } from '../data/balance'
 import * as alembic from '../sim/alembic'
-import { newBrewery, stepBrewery, type Brewery } from '../sim/brewery'
+import { feedFire, newBrewery, setToDry, stepBrewery, type Brewery } from '../sim/brewery'
 import * as cauldron from '../sim/cauldron'
+import { hoursIn, nextTime } from '../sim/day'
+import { smooth } from '../sim/maths'
 import { scoreBrew, type BrewReport } from '../sim/scoring'
-import { browserStorage, clearSave, loadSave, storeSave, type SaveData } from '../save/save'
+import type { Outside } from '../sim/types'
+import { airOf, gustAt, letWeatherIn, newWorld, passTime, type World } from '../sim/weather'
+import { browserStorage, clearSave, loadSave, olderWorld, storeSave, type SaveData } from '../save/save'
 import { SPAWN, type StationId } from '../world/layout'
 import { placePlayer, player, pulse } from '../world/runtime'
 import type { Hand } from './hand'
@@ -31,6 +35,10 @@ export interface GameState {
   progress: Progress
   hand: Hand
   brewery: Brewery
+  /** The clock and the weather. */
+  world: World
+  /** Sitting by the fire while the hours go by. `spent` counts real seconds. */
+  rest: { from: number; until: number; spent: number } | null
 
   /** Cards that wait for the player: the bottled result, the letter back, the closing. */
   result: { report: BrewReport; best: boolean } | null
@@ -40,10 +48,12 @@ export interface GameState {
 
 const store = browserStorage()
 
-const fresh = (): Pick<GameState, 'progress' | 'hand' | 'brewery' | 'result' | 'reply' | 'closing' | 'near' | 'station' | 'ledger'> => ({
+const fresh = (): Pick<GameState, 'progress' | 'hand' | 'brewery' | 'world' | 'rest' | 'result' | 'reply' | 'closing' | 'near' | 'station' | 'ledger'> => ({
   progress: newProgress(),
   hand: null,
   brewery: newBrewery(),
+  world: newWorld(BALANCE.day.start, Math.floor(Math.random() * 1e9)),
+  rest: null,
   result: null,
   reply: null,
   closing: 'no',
@@ -84,6 +94,7 @@ const snapshot = (s: GameState): SaveData => ({
   progress: s.progress,
   hand: s.hand,
   brewery: s.brewery,
+  world: s.world,
   player: { x: player.x, z: player.z, yaw: player.yaw },
 })
 
@@ -112,12 +123,12 @@ export function continueGame(): void {
   const save = loadSave(store)
   if (!save) return set({ canContinue: false })
   placePlayer(save.player)
-  set({ ...fresh(), progress: save.progress, hand: save.hand, brewery: save.brewery, phase: 'play' })
+  set({ ...fresh(), progress: save.progress, hand: save.hand, brewery: save.brewery, world: save.world ?? olderWorld(save.progress), phase: 'play' })
 }
 
 export function returnToTitle(): void {
   saveNow()
-  set({ phase: 'title', station: null, near: null, ledger: null, settingsOpen: false, result: null, reply: null, closing: 'no' })
+  set({ phase: 'title', station: null, rest: null, near: null, ledger: null, settingsOpen: false, result: null, reply: null, closing: 'no' })
 }
 
 /* Moving between stations, the Ledger and the settings */
@@ -129,7 +140,7 @@ export function enterStation(id: StationId): void {
   set({ station: id })
 }
 
-export const leaveStation = (): void => set({ station: null })
+export const leaveStation = (): void => set({ station: null, rest: null })
 
 export function openLedger(page?: LedgerPage): void {
   const s = get()
@@ -196,9 +207,22 @@ export function potAddCharge(): void {
   pot((c) => cauldron.addCharge(c, hand.portion))
 }
 
+/** What the weather does to the hearth at this moment. */
+export const outsideNow = ({ world }: GameState): Outside => ({ damp: world.damp, gust: gustAt(world.brewed, airOf(world).wind) })
+
 export function potAddLog(): void {
   pulse('log')
-  pot(cauldron.addLog)
+  set((s) => ({ brewery: feedFire(s.brewery, outsideNow(s)) }))
+}
+
+export function dryLogs(): void {
+  pulse('stack')
+  set((s) => ({ brewery: setToDry(s.brewery, outsideNow(s)) }))
+}
+
+export function potTurnDamper(): void {
+  pulse('damper')
+  pot(cauldron.turnDamper)
 }
 
 export function potRemoveLog(): void {
@@ -279,11 +303,11 @@ export function closeResult(keep: boolean): void {
 }
 
 export function sendBottle(): void {
-  const { hand, progress } = get()
+  const { hand, progress, world } = get()
   if (hand?.kind !== 'bottle') return
   const sent = deliver(progress, hand.report)
   pulse('post')
-  set({ hand: null, progress: sent.progress, reply: sent.reply, ...(sent.closing ? { closing: 'due' } : {}) })
+  set({ hand: null, progress: sent.progress, world: letWeatherIn(world), reply: sent.reply, ...(sent.closing ? { closing: 'due' } : {}) })
   saveNow()
 }
 
@@ -298,9 +322,54 @@ export function finishClosing(): void {
 
 /* The clock */
 
+/** Works the brews on by whole steps. Gusts are counted in the same steps, so the same play always ends the same. */
+function brewed(s: GameState, steps: number, pestle: number): Pick<GameState, 'brewery' | 'world'> {
+  let { brewery } = s
+  const { step } = BALANCE.clock
+  const { damp, brewed: before } = s.world
+  const { wind } = airOf(s.world)
+  for (let i = 0; i < steps; i++) brewery = stepBrewery(brewery, pestle, step, { damp, gust: gustAt(before + i * step, wind) })
+  return { brewery, world: { ...s.world, brewed: before + steps * step } }
+}
+
 export function advanceBrewery(steps: number, pestle: number): void {
-  if (steps === 0) return
-  let { brewery } = get()
-  for (let i = 0; i < steps; i++) brewery = stepBrewery(brewery, pestle, BALANCE.clock.step)
-  set({ brewery })
+  if (steps > 0) set((s) => brewed(s, steps, pestle))
+}
+
+/** A damper that nobody needs any more is opened again. */
+const eased = (brewery: Brewery, world: World): Brewery =>
+  brewery.cauldron.damper && airOf(world).wind < BALANCE.weather.gustFrom ? { ...brewery, cauldron: cauldron.turnDamper(brewery.cauldron) } : brewery
+
+/** The clock goes on only while the player walks about. */
+export function advanceWorld(seconds: number): void {
+  const s = get()
+  if (!canWalk(s)) return
+  const world = passTime(s.world, hoursIn(seconds))
+  const brewery = eased(s.brewery, world)
+  set(brewery === s.brewery ? { world } : { world, brewery })
+}
+
+/** Nobody falls asleep next to a brew that still needs them. */
+export const mayRest = (s: GameState): boolean => s.brewery.cauldron.charge === null && s.brewery.alembic.charge === null
+
+/** Sits by the fire until the clock shows this hour. */
+export function restUntil(hour: number): void {
+  const s = get()
+  if (s.station !== 'fireside' || s.rest || !mayRest(s)) return
+  set({ rest: { from: s.world.time, until: nextTime(s.world.time, hour), spent: 0 } })
+}
+
+/** The hours go by: light, weather, the fire burning down, and the logs that dry beside it. */
+export function advanceRest(seconds: number): void {
+  const s = get()
+  if (!s.rest) return
+  const { from, until } = s.rest
+  const spent = s.rest.spent + seconds
+  const time = from + (until - from) * smooth(spent, 0, BALANCE.day.restSeconds)
+  const hours = Math.max(0, time - s.world.time)
+  const world = passTime(s.world, hours)
+  const steps = Math.round(hours / hoursIn(BALANCE.clock.step))
+  const next = brewed({ ...s, world }, steps, 0)
+  set({ world: next.world, brewery: eased(next.brewery, world), rest: spent < BALANCE.day.restSeconds ? { from, until, spent } : null })
+  if (spent >= BALANCE.day.restSeconds) saveNow()
 }

@@ -6,7 +6,7 @@
  *  - the cauldron is two lumps (iron, liquid), so heat arrives late and leaves late;
  *  - the alembic balances flame against heat loss and vaporisation.
  *
- * Temperatures are in °C, times in seconds, activation energies in J/mol.
+ * Temperatures are in °C, times in seconds unless they say hours, activation energies in J/mol.
  */
 
 export type IngredientId = 'willowBark' | 'woodAsh' | 'vinegar'
@@ -74,6 +74,61 @@ export const BALANCE = {
     maxCatchUp: 0.25,
   },
 
+  day: {
+    /** Real seconds from one midnight to the next. The clock runs only while the player walks about. */
+    seconds: 900,
+    /** The hour a new game begins, and the one the title shows. */
+    start: 8,
+    title: 20.4,
+    /** The hour each part of the day begins. */
+    parts: { dawn: 5, day: 7.5, evening: 17, dusk: 19.6, night: 21.4 },
+    sunrise: 5.6,
+    sunset: 20,
+    moonrise: 19.5,
+    moonset: 6.5,
+    /** Whoever sits down by the fire gets up at one of these. */
+    morning: 7,
+    dayEnd: 18,
+    /** Real seconds a rest takes, however long the night is. */
+    restSeconds: 9,
+  },
+
+  weather: {
+    air: {
+      clear: { cloud: 0.08, rain: 0, wind: 0.08, mist: 0, thunder: 0 },
+      cloudy: { cloud: 0.8, rain: 0, wind: 0.2, mist: 0.08, thunder: 0 },
+      mist: { cloud: 0.45, rain: 0, wind: 0, mist: 1, thunder: 0 },
+      wind: { cloud: 0.5, rain: 0, wind: 0.85, mist: 0, thunder: 0 },
+      rain: { cloud: 0.95, rain: 0.65, wind: 0.25, mist: 0.35, thunder: 0 },
+      storm: { cloud: 1, rain: 1, wind: 1, mist: 0.3, thunder: 1 },
+    },
+    /** What may follow, and how likely. Mist comes only before dawn, and a storm only out of wind or rain. */
+    next: {
+      clear: { clear: 3, cloudy: 4, wind: 1.6, mist: 7 },
+      cloudy: { clear: 4, wind: 1.6, rain: 4, mist: 5 },
+      mist: { clear: 4, cloudy: 2 },
+      wind: { clear: 2.4, cloudy: 3, rain: 2.4, storm: 1.5 },
+      rain: { clear: 1.4, cloudy: 4, wind: 0.8, storm: 1.5 },
+      storm: { rain: 3, cloudy: 1 },
+    },
+    /** How long each lasts, in hours. */
+    hours: { clear: [5, 11], cloudy: [3, 7], mist: [3, 4.5], wind: [3, 6], rain: [3, 7], storm: [2, 3.5] },
+    /** One weather takes this long to turn into the next. */
+    fadeHours: 1,
+    stepHours: 0.05,
+    mistFrom: 4.3,
+    /** After the first potion, the sky stays as it is for this long. */
+    firstChange: 1.5,
+    wetFrom: 0.25,
+    soakHours: 0.8,
+    dryHours: 2.5,
+    /** Less wind than this does not reach the fire. */
+    gustFrom: 0.3,
+    /** From here on the player is told. */
+    damp: 0.2,
+    windy: 0.4,
+  },
+
   limits: { measures: 6, water: 6 },
 
   mortar: {
@@ -105,6 +160,17 @@ export const BALANCE = {
     cloudSeconds: 14,
     /** Where the thermometer changes word: warm, simmer, boil, scorch. */
     zones: [40, 72, 93, 102.8] as const,
+    /** A soaked log gives this much less heat until its water is gone, and lets the fire grow this much slower. */
+    dampLoss: 0.62,
+    dampSlows: 2,
+    /** Time for a soaked log to dry on a strong fire. */
+    dampSeconds: 16,
+    /** How far a full gust moves the fire, and how much of that is left behind a half-closed damper. */
+    gustPower: 0.7,
+    damperLeaves: 0.18,
+    /** Logs set to dry beside the hearth: how many, and how long they take next to a strong fire. */
+    dryingLogs: 3,
+    dryingSeconds: 24,
   },
 
   alembic: {

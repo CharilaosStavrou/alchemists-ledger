@@ -1,9 +1,10 @@
 import { BALANCE, INGREDIENT_IDS, POTION_IDS, type IngredientId } from '../data/balance'
 import { emptyAlembic } from '../sim/alembic'
 import { newBrewery, type Brewery } from '../sim/brewery'
+import { newWorld, WEATHERS, type Weather, type World } from '../sim/weather'
 import { emptyCauldron } from '../sim/cauldron'
 import { scoreBrew } from '../sim/scoring'
-import type { AlembicState, Brew, BrewRecord, CauldronState, Portion } from '../sim/types'
+import type { AlembicState, Brew, BrewRecord, CauldronState, DryingLogs, Portion } from '../sim/types'
 import type { Hand } from '../state/hand'
 import { newProgress, type Progress } from '../state/progress'
 import { ROOM, SPAWN } from '../world/layout'
@@ -24,6 +25,8 @@ export interface SaveData {
   hand: Hand
   brewery: Brewery
   player: PlayerSpot
+  /** Not there in saves from before the clock and the weather. */
+  world?: World
 }
 
 export type Quality = 'auto' | 'low' | 'medium' | 'high'
@@ -37,9 +40,19 @@ export interface Settings {
   sensitivity: number
   textSize: TextSize
   reducedMotion: boolean
+  /** Light from lightning. Reduced motion turns it off as well. */
+  flashes: boolean
+  muted: boolean
+  /** How loud, 0 to 1: everything, and then each kind on its own. */
+  volume: number
+  music: number
+  effects: number
+  weather: number
 }
 
-export const DEFAULT_SETTINGS: Settings = { quality: 'auto', sensitivity: 1, textSize: 'normal', reducedMotion: false }
+export const VOLUMES = ['volume', 'music', 'effects', 'weather'] as const
+
+export const DEFAULT_SETTINGS: Settings = { quality: 'auto', sensitivity: 1, textSize: 'normal', reducedMotion: false, flashes: true, muted: false, volume: 0.8, music: 0.6, effects: 0.8, weather: 0.8 }
 
 /* Reading untrusted data: every reader returns undefined for anything unexpected. */
 
@@ -75,7 +88,7 @@ function readPortion(v: unknown): Portion | undefined {
 const readCharge = (v: unknown): Portion | null | undefined => (v === null ? null : readPortion(v))
 
 function readCauldron(v: unknown): CauldronState {
-  const n = numbers<Omit<CauldronState, 'charge' | 'record'>>(v, {
+  const n = numbers<Omit<CauldronState, 'charge' | 'record' | 'damp' | 'damper'>>(v, {
     water: [0, MAX_WATER],
     fuel: [0, BALANCE.cauldron.maxLogs],
     air: SHARE,
@@ -89,7 +102,9 @@ function readCauldron(v: unknown): CauldronState {
   })
   const charge = readCharge((v as Dict | undefined)?.charge)
   const record = readRecord((v as Dict | undefined)?.record)
-  return n && charge !== undefined && record ? { ...n, charge, record } : emptyCauldron()
+  if (!n || charge === undefined || !record) return emptyCauldron()
+  const { damp, damper } = v as Dict
+  return { ...n, charge, record, ...(isNumber(damp, 0.001, BALANCE.cauldron.maxLogs) ? { damp } : {}), ...(damper === true ? { damper } : {}) }
 }
 
 function readAlembic(v: unknown): AlembicState {
@@ -109,7 +124,25 @@ function readAlembic(v: unknown): AlembicState {
 
 function readBrewery(v: unknown): Brewery {
   if (!isDict(v)) return newBrewery()
-  return { mortar: readPortion(v.mortar) ?? null, cauldron: readCauldron(v.cauldron), alembic: readAlembic(v.alembic) }
+  const drying = numbers<DryingLogs>(v.drying, { logs: [1, BALANCE.cauldron.dryingLogs], damp: SHARE })
+  return { mortar: readPortion(v.mortar) ?? null, cauldron: readCauldron(v.cauldron), alembic: readAlembic(v.alembic), ...(drying ? { drying } : {}) }
+}
+
+const isWeather = (v: unknown): v is Weather => WEATHERS.includes(v as Weather)
+
+function readWorld(v: unknown): World | undefined {
+  if (!isDict(v) || !isWeather(v.weather) || !isWeather(v.before)) return undefined
+  const n = numbers<Omit<World, 'weather' | 'before' | 'begun'>>(v, { time: [0, 1e7], seed: [0, 2 ** 32], spell: [0, LONG], since: [-24, 1e7], until: [0, 1e7 + 48], damp: SHARE, brewed: [0, LONG] })
+  if (!n) return undefined
+  const world = { ...n, weather: v.weather, before: v.before, begun: v.begun === true }
+  // A spell that ended long ago, or never ends, was not written by this game.
+  return world.begun && (n.until < n.time - 1 || n.until > n.time + 48 || n.since > n.time) ? undefined : world
+}
+
+/** The clock of a save from before there was one: the dusk that the workshop always had. Whoever has sent a potion already gets weather. */
+export const olderWorld = (p: Progress): World => {
+  const world = newWorld(BALANCE.day.title)
+  return POTION_IDS.some((id) => p.requests[id].fulfilled) ? { ...world, begun: true, until: world.time + BALANCE.weather.firstChange } : world
 }
 
 function readBrew(v: unknown): Brew | undefined {
@@ -180,7 +213,8 @@ export function parseSave(raw: string): SaveData | null {
   if (!isDict(data) || data.version !== SAVE_VERSION) return null
   const progress = readProgress(data.progress)
   if (!progress) return null
-  return { progress, hand: readHand(data.hand), brewery: readBrewery(data.brewery), player: readPlayer(data.player) }
+  const world = readWorld(data.world)
+  return { progress, hand: readHand(data.hand), brewery: readBrewery(data.brewery), player: readPlayer(data.player), ...(world ? { world } : {}) }
 }
 
 export function loadSave(store: Storage | null): SaveData | null {
@@ -222,11 +256,19 @@ export function loadSettings(store: Storage | null, fallback: Settings = DEFAULT
     v = null
   }
   if (!isDict(v)) return { ...fallback }
+  const yes = (key: 'reducedMotion' | 'flashes' | 'muted'): boolean => (typeof v[key] === 'boolean' ? v[key] : fallback[key])
+  const share = (key: (typeof VOLUMES)[number]): number => (isNumber(v[key], 0, 1) ? v[key] : fallback[key])
   return {
     quality: QUALITIES.includes(v.quality as Quality) ? (v.quality as Quality) : fallback.quality,
     sensitivity: isNumber(v.sensitivity, SENSITIVITY.min, SENSITIVITY.max) ? v.sensitivity : fallback.sensitivity,
     textSize: TEXT_SIZES.includes(v.textSize as TextSize) ? (v.textSize as TextSize) : fallback.textSize,
-    reducedMotion: typeof v.reducedMotion === 'boolean' ? v.reducedMotion : fallback.reducedMotion,
+    reducedMotion: yes('reducedMotion'),
+    flashes: yes('flashes'),
+    muted: yes('muted'),
+    volume: share('volume'),
+    music: share('music'),
+    effects: share('effects'),
+    weather: share('weather'),
   }
 }
 

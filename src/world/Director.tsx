@@ -2,12 +2,12 @@ import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { createClock } from '../sim/clock'
-import { advanceBrewery, canWalk, corkBottle, isPaused, useGame, type GameState } from '../state/game'
+import { advanceBrewery, advanceRest, advanceWorld, canWalk, corkBottle, isPaused, useGame, type GameState } from '../state/game'
 import { useSettings } from '../state/settings'
 import { figure } from './character/Alchemist'
 import { BOOK, DESK_TOP, EYE_HEIGHT, STATIONS } from './layout'
 import { clampCamera, movePlayer, nearestStation } from './navigation'
-import { closeUp, controls, onScreen, player, pouring, view } from './runtime'
+import { closeUp, controls, held, onScreen, player, pouring, view } from './runtime'
 
 const WALK_SPEED = 2.7
 const REACH = 3.1
@@ -101,6 +101,8 @@ export function Director() {
     const dt = Math.min(frame, 0.1)
     const s = useGame.getState()
     walk(s, dt)
+    advanceWorld(dt * held.speed)
+    advanceRest(dt)
     if (!isPaused(s)) {
       pour(s, dt)
       const pestleWork = s.station === 'mortar' ? Math.max(controls.hold ? 1 : 0, controls.stir) : 0

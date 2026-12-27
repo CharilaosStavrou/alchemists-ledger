@@ -34,7 +34,7 @@ export const controls = {
 /** Direction of the pestle, so the drag and the animation agree. */
 export const pestle = { angle: 0 }
 
-export type Pulse = 'pump' | 'splash' | 'log' | 'unlog' | 'tip' | 'ladle' | 'cork' | 'post' | 'scoop' | 'reach'
+export type Pulse = 'pump' | 'splash' | 'log' | 'unlog' | 'stack' | 'damper' | 'tip' | 'ladle' | 'cork' | 'post' | 'scoop' | 'reach'
 const pulses = new Map<Pulse, number>()
 
 /** Marks that something just happened, so the 3D world can react to it. */
@@ -62,3 +62,6 @@ export const onScreen = {
   /** The floating prompt, moved directly so React does not have to. */
   prompt: null as HTMLElement | null,
 }
+
+/** How fast the clock runs. Only the addresses for testing change it: 0 holds one moment still. */
+export const held = { speed: 1 }

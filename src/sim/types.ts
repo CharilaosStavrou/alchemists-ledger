@@ -33,6 +33,24 @@ export interface CauldronState {
   scorched: number
   cloud: number
   record: BrewRecord
+  /** Water in the wood on the fire, counted in soaked logs. Not there when the wood is dry. */
+  damp?: number
+  /** True while the damper of the chimney is half closed. */
+  damper?: boolean
+}
+
+/** Logs that stand beside the hearth to dry, all equally damp. */
+export interface DryingLogs {
+  logs: number
+  damp: number
+}
+
+/** What the weather does to the hearth. In clear weather, nothing. */
+export interface Outside {
+  /** How damp the wood is that comes from outside, 0 to 1. */
+  damp: number
+  /** What the wind does to the fire at this moment, -1 to 1. */
+  gust: number
 }
 
 export interface AlembicState {

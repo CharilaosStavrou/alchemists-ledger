@@ -4,7 +4,7 @@ import { App } from './App'
 
 const wanted = new URLSearchParams(location.search)
 if (wanted.has('debug')) void import('./debug')
-if (wanted.has('corner') || wanted.has('stand')) void import('./measure')
+if (['corner', 'stand', 'heavy', 'time', 'weather'].some((k) => wanted.has(k))) void import('./measure')
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

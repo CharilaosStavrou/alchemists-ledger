@@ -33,13 +33,31 @@ export function addCharge(s: CauldronState, charge: Portion): CauldronState {
   return s.charge ? s : { ...s, charge }
 }
 
-export function addLog(s: CauldronState): CauldronState {
-  return s.fuel >= B.maxLogs ? s : { ...s, fuel: Math.min(B.maxLogs, s.fuel + 1) }
+const withDamp = (s: CauldronState, damp: number): CauldronState => {
+  const { damp: _, ...dry } = s
+  return damp > 0.02 ? { ...dry, damp } : dry
+}
+
+/** `damp` is how wet the log is, 0 to 1. */
+export function addLog(s: CauldronState, damp = 0): CauldronState {
+  if (s.fuel >= B.maxLogs) return s
+  const fuel = Math.min(B.maxLogs, s.fuel + 1)
+  return withDamp({ ...s, fuel }, (s.damp ?? 0) + (fuel - s.fuel) * damp)
 }
 
 export function removeLog(s: CauldronState): CauldronState {
-  return s.fuel <= 0 ? s : { ...s, fuel: Math.max(0, s.fuel - 1) }
+  if (s.fuel <= 0) return s
+  const fuel = Math.max(0, s.fuel - 1)
+  return withDamp({ ...s, fuel }, ((s.damp ?? 0) * fuel) / s.fuel)
 }
+
+export const turnDamper = (s: CauldronState): CauldronState => {
+  const { damper, ...open } = s
+  return damper ? open : { ...open, damper: true }
+}
+
+/** Share of the wood on the fire that is still wet. It smokes. */
+export const dampShare = (s: CauldronState): number => (s.fuel > 0 ? clamp((s.damp ?? 0) / s.fuel) : 0)
 
 export function pumpBellows(s: CauldronState): CauldronState {
   return { ...s, air: clamp(s.air + B.airPerPump) }
@@ -58,18 +76,24 @@ const contentsGone = (s: CauldronState): CauldronState => ({
 
 export const emptyPot = contentsGone
 
-export function stepCauldron(s: CauldronState, dt: number): CauldronState {
+/** `gust` is what the wind does to the fire at this moment, -1 to 1. */
+export function stepCauldron(s: CauldronState, dt: number, gust = 0): CauldronState {
   const fuel = Math.max(0, s.fuel - (s.fuel / B.burnSeconds) * (1 + B.airBurnsFaster * s.air) * dt)
   const air = relax(s.air, 0, B.airFadeSeconds, dt)
-  const wanted = fuel * B.firePerLog * (1 + B.airBoost * air)
-  const fire = relax(s.fire, wanted, wanted > s.fire ? B.fireRiseSeconds : B.fireFallSeconds, dt)
+  const damp = Math.min(fuel, s.damp ?? 0)
+  const draught = 1 + B.gustPower * gust * (s.damper ? B.damperLeaves : 1)
+  const wanted = (fuel - B.dampLoss * damp) * B.firePerLog * (1 + B.airBoost * air) * draught
+  const catches = B.fireRiseSeconds * (1 + B.dampSlows * dampShare(s))
+  const fire = relax(s.fire, wanted, wanted > s.fire ? catches : B.fireFallSeconds, dt)
 
   const toLiquid = B.ironContact * (s.ironTemp - s.temp)
   const ironTemp = s.ironTemp + ((fire * B.heatPower - toLiquid) / B.ironHeat) * dt
   const boilLoss = s.temp > B.boilFrom ? B.boilLoss * (s.temp - B.boilFrom) ** B.boilPower : 0
   const temp = s.temp + ((toLiquid - (s.temp - B.ambient) - boilLoss) / heatCapacity(s.water)) * dt
 
-  const next: CauldronState = { ...s, fuel, air, fire, ironTemp, temp }
+  let next: CauldronState = { ...s, fuel, air, fire, ironTemp, temp }
+  // The fire dries its own wood, and the bellows help.
+  if (damp > 0) next = withDamp(next, relax(damp, 0, B.dampSeconds / (0.3 + fire + 0.5 * air), dt))
   if (!s.charge || s.water === 0) return next
 
   const { cauldron: c, cloudAbove, cloudMax } = BALANCE.ingredients[s.charge.ingredient]
