@@ -3,17 +3,23 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { useGame } from '../state/game'
 import { useSettings } from '../state/settings'
-import { EXPOSURE, FIRE_AT, flicker, glow, LAMP, roomSeen, setGlow, WINDOW_AT } from './art/light'
+import { AVERAGE, CANDLES_AT, EXPOSURE, FIRE_AT, flicker, glow, LAMP, roomSeen, setGlow } from './art/light'
+import { STILL } from './layout'
 import { DETAIL, useLevel } from './quality'
-import { STILL } from './stations/Alembic'
 import { firePower } from './stations/Cauldron'
 
 /** Even without logs the hearth keeps a bed of embers, so the room is never gloomy. */
 const hearthPower = () => 0.3 + Math.min(1.35, firePower()) * 0.75
 
+/** Single candles, each with the reach of its own pool of light. */
+const CANDLES = [CANDLES_AT.bench, CANDLES_AT.desk, CANDLES_AT.bottles] as const
+
+/** The dusk is a wide sky, not a lamp in the window frame: it stands well outside, so the desk is not flooded. */
+const SKY = new THREE.Vector3(-5.6, 2.75, 2.1)
+
 /**
- * Lights for what moves: the alchemist, and what is carried. Everything that stands still has its light baked.
- * The first two lights throw shadows, and only things that move are drawn into them.
+ * Lights for what moves: the alchemist, the cat, and what is carried. Everything that stands still has its light baked.
+ * Each lamp is something you can see. The first two throw shadows, and only things that move are drawn into them.
  */
 export function Lights() {
   const { gl, scene } = useThree()
@@ -21,19 +27,19 @@ export function Lights() {
   const { shadows } = DETAIL[level]
   const all = level !== 'low'
   const hearth = useRef<THREE.SpotLight>(null!)
-  const window_ = useRef<THREE.SpotLight>(null!)
-  const table = useRef<THREE.PointLight>(null!)
+  const west = useRef<THREE.SpotLight>(null!)
+  const north = useRef<THREE.PointLight>(null!)
   const lamp = useRef<THREE.PointLight>(null!)
-  const desk = useRef<THREE.PointLight>(null!)
+  const single = useRef<(THREE.PointLight | null)[]>([])
   const still = useRef<THREE.PointLight>(null!)
 
   useEffect(() => {
     scene.environment = roomSeen(gl).environment
-    scene.environmentIntensity = 0.8
+    scene.environmentIntensity = 1
     gl.toneMappingExposure = EXPOSURE
-    hearth.current.target.position.set(0, 1.0, 1.2)
-    window_.current.target.position.set(1.0, 0.6, -0.6)
-    for (const l of [hearth, window_]) l.current.target.updateMatrixWorld()
+    hearth.current.target.position.set(0, 1.0, 2.4)
+    west.current.target.position.set(-0.9, 0.7, 1.6)
+    for (const l of [hearth, west]) l.current.target.updateMatrixWorld()
   }, [gl, scene])
 
   useFrame(({ clock }) => {
@@ -46,22 +52,26 @@ export function Lights() {
       l.intensity = strong * power
     }
     set(hearth.current, glow.glowFire.value, LAMP.fire.power * 0.8)
-    set(window_.current, LAMP.window.colour, LAMP.window.power * 0.28)
-    set(table.current, glow.glowCandles.value, LAMP.candle.power * 1.4)
-    set(lamp.current, glow.glowCandles.value, LAMP.candle.power * 11)
-    set(desk.current, LAMP.candle.colour, 0.42 * flicker(t, 5))
-    set(still.current, glow.glowCandles.value, 0.6 * useGame.getState().brewery.alembic.heat * flicker(t, 13))
+    set(west.current, LAMP.window.colour, LAMP.window.power * 0.62)
+    set(north.current, LAMP.window.colour, LAMP.window.power * 0.1)
+    set(lamp.current, glow.glowCandles.value, LAMP.lamp.power * 0.72)
+    single.current.forEach((l) => l && set(l, glow.glowCandles.value, LAMP.candle.power * 1.5))
+    const heat = useGame.getState().brewery.alembic.heat
+    still.current.intensity = 0.55 * heat * (calm ? 1 : flicker(t, 13))
   })
 
   return (
     <>
       <spotLight ref={hearth} position={FIRE_AT} angle={1.35} penumbra={0.5} decay={1.7} distance={9} castShadow={shadows > 0} shadow-mapSize={[1024, 1024]} shadow-camera-near={0.12} shadow-camera-far={7} shadow-bias={-0.002} shadow-normalBias={0.02} />
-      <spotLight ref={window_} visible={all} position={WINDOW_AT} angle={0.95} penumbra={0.6} decay={1.8} distance={9} castShadow={shadows > 1024} shadow-mapSize={[512, 512]} shadow-camera-near={0.3} shadow-camera-far={7} shadow-bias={-0.002} shadow-normalBias={0.02} />
-      <pointLight ref={table} visible={all} position={[-1.76, 1.12, -3.8]} decay={2} distance={3.4} />
-      <pointLight ref={lamp} position={[0, 2.75, 0.8]} decay={1.6} distance={9} />
-      <pointLight ref={desk} position={[-4.98, 1.32, 1.95]} decay={1.8} distance={4} />
-      <pointLight ref={still} position={[STILL[0] - 0.05, STILL[1] + 0.3, STILL[2] + 0.35]} decay={1.8} distance={3} />
-      <hemisphereLight args={['#8c9cc0', '#4a3424', 0.2]} />
+      <spotLight ref={west} visible={all} position={SKY} angle={0.62} penumbra={0.7} decay={1.8} distance={12} castShadow={shadows > 1024} shadow-mapSize={[512, 512]} shadow-camera-near={1.6} shadow-camera-far={9} shadow-bias={-0.002} shadow-normalBias={0.02} />
+      <pointLight ref={north} visible={all} position={[2.1, 1.8, -2.7]} decay={1.9} distance={5} />
+      <pointLight ref={lamp} position={CANDLES_AT.lamp} decay={1.8} distance={9} />
+      {CANDLES.map((at, i) => (
+        <pointLight key={i} ref={(l) => void (single.current[i] = l)} visible={all} position={at} decay={2} distance={3.4} />
+      ))}
+      <pointLight ref={still} position={[STILL[0] - 0.05, STILL[1] + 0.2, STILL[2]]} color="#ffa04d" decay={1.8} distance={2.6} />
+      {/* Light that has been from wall to wall. High and Medium see it in the reflections of the room, Low has only its average. */}
+      {!all && <ambientLight color={AVERAGE.colour} intensity={AVERAGE.strength} />}
     </>
   )
 }

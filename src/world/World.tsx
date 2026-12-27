@@ -1,5 +1,7 @@
 import { useMemo } from 'react'
-import { Corner } from './art/Corner'
+import * as THREE from 'three'
+import { WICKS } from './art/light'
+import { Room } from './art/Room'
 import { Cat } from './Cat'
 import { Alchemist } from './character/Alchemist'
 import { Director } from './Director'
@@ -7,9 +9,7 @@ import { DustMotes, WindowLight } from './fx/Air'
 import { CandleFlames } from './fx/Flames'
 import { Lights } from './Lights'
 import { Anchors, GuidingStar } from './Markers'
-import { matte } from './materials'
-import { Rug } from './Rug'
-import { buildRoom, CANDLES } from './models/room'
+import { buildRoom } from './models/room'
 import { Picture } from './Picture'
 import { DETAIL, QualityControl, useLevel } from './quality'
 import { Alembic } from './stations/Alembic'
@@ -18,10 +18,13 @@ import { Cauldron } from './stations/Cauldron'
 import { Delivery } from './stations/Delivery'
 import { Desk } from './stations/Desk'
 import { Mortar } from './stations/Mortar'
-import { ShelfGoods } from './stations/Shelf'
+
+const dark = new THREE.MeshBasicMaterial({ vertexColors: true })
+/** On the floor beside the slab, where the stone is warm. */
+const CAT: [number, number, number] = [-1.22, 0.0, -0.92]
 
 export function World() {
-  const room = useMemo(buildRoom, [])
+  const shell = useMemo(buildRoom, [])
   const { motes, picture } = DETAIL[useLevel()]
   return (
     <>
@@ -30,21 +33,18 @@ export function World() {
       <Anchors />
       <QualityControl />
       <Lights />
-      <Corner />
-      <mesh geometry={room} material={matte} receiveShadow />
+      <Room />
+      <mesh geometry={shell} material={dark} />
       <WindowLight />
       {motes > 0 && <DustMotes count={motes} />}
-      <CandleFlames at={CANDLES} />
-      <Rug />
+      <CandleFlames at={WICKS} />
       <Desk />
-      <ShelfGoods />
       <Mortar />
       <Cauldron />
       <Alembic />
       <Bottling />
       <Delivery />
-      {/* Moved away from the fire until it is as real as the hearth. */}
-      <Cat at={[-3.3, 0.012, 1.0]} />
+      <Cat at={CAT} turn={0.75} />
       <Alchemist />
       <GuidingStar />
       {picture && <Picture />}

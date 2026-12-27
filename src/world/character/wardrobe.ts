@@ -3,7 +3,7 @@
  * and hangs on the same skeleton, so a new hat, outfit or pair of gloves is one more mesh in the file.
  */
 import * as THREE from 'three'
-import { meshesOf } from '../art/Corner'
+import { meshesOf } from '../art/Room'
 import { art } from '../art/load'
 import { glassMaterial, movingMaterial } from '../art/surfaces'
 import type { Level } from '../quality'
@@ -24,15 +24,15 @@ const PAINT: Record<string, [name: string, more?: THREE.MeshStandardMaterialPara
   'body/lashes': ['hair', { roughness: 1, envMapIntensity: 0.3, transparent: true, depthWrite: false, opacity: 0.85, side: THREE.DoubleSide }],
   'body/spectacles': ['copper', { color: '#d9c08a' }],
   'hat/cap': ['wool', { roughness: 1, envMapIntensity: 0.4 }],
-  'gloves/leather': ['leather'],
-  'outfit/robe': ['robe'],
-  'outfit/hood': ['robe', { side: THREE.DoubleSide }],
+  'gloves/leather': ['leather', { envMapIntensity: 0.55 }],
+  'outfit/robe': ['robe', { envMapIntensity: 0.4 }],
+  'outfit/hood': ['cloak', { envMapIntensity: 0.4 }],
   'outfit/trousers': ['wool'],
-  'outfit/boots': ['leather', { roughness: 0.7 }],
-  'outfit/straps': ['leather'],
-  'outfit/apron': ['leather'],
+  'outfit/boots': ['leather', { roughness: 0.92, envMapIntensity: 0.6 }],
+  'outfit/straps': ['leather', { envMapIntensity: 0.5 }],
+  'outfit/apron': ['apron', { envMapIntensity: 0.4 }],
   'outfit/cord': ['sackcloth'],
-  'outfit/pouch': ['leather'],
+  'outfit/pouch': ['leather', { envMapIntensity: 0.55 }],
 }
 
 export function wears(name: string, look: Look): boolean {
@@ -44,7 +44,7 @@ export function wears(name: string, look: Look): boolean {
 export function paint(name: string, level: Level): THREE.Material {
   if (name === 'body/lenses') return glassMaterial(false, level)
   const [pictures, more] = PAINT[name] ?? ['leather']
-  return movingMaterial(pictures, level, more)
+  return movingMaterial(pictures, level, more, undefined, true)
 }
 
 /** Every mesh of the person, with its full name. */

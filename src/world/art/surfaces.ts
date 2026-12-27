@@ -23,6 +23,11 @@ const LOOKS: Record<string, Look> = {
   bark: { relief: 1.5 },
   leather: { rough: 0.8 },
   sackcloth: { relief: 0.4 },
+  apron: { rough: 1, relief: 0.9 },
+  cloak: { rough: 1, relief: 0.7 },
+  rug: { relief: 0.8 },
+  ledger: { relief: 0.9 },
+  liquid: { rough: 0.1 },
   skin: { relief: 0.45 },
   robe: { relief: 0.8 },
 }
@@ -33,7 +38,29 @@ const pictures = (name: string) => {
   return { map: p[`${set}.colour`] ?? p[`${set}.alpha`] ?? null, normalMap: p[`${set}.normal`] ?? null, surface: p[`${set}.surface`] ?? null }
 }
 
-const cut = (name: string) => name === 'herbs' || name === 'web'
+const METAL_ON_LOW: Record<string, string> = { iron: '#7d7672', copper: '#b98f7c' }
+
+/** Pictures with holes: leaves are cut out, webs and stains lie over what is behind them. */
+const CLEAR = ['web', 'stain']
+const cut = (name: string) => name === 'herbs' || CLEAR.includes(name)
+
+/** Where the light of the windows and of the candles mostly comes from. Blended, so that no line shows where one takes over from another. */
+const NEAREST = /* glsl */ `
+uniform vec3 windowAt[2], candleAt[6];
+vec3 nearestWindow(vec3 at) {
+  vec3 a = windowAt[0] - at, b = windowAt[1] - at;
+  // The big window reaches further.
+  float p = 1.0 / (dot(a, a) * 1.7), q = 1.0 / dot(b, b);
+  return a * p * p * sqrt(p) + b * q * q * sqrt(q);
+}
+vec3 nearestCandle(vec3 at) {
+  vec3 c = candleAt[0] - at;
+  // The first is the chandelier: six candles in one.
+  float w = 1.0 / (dot(c, c) * 0.14 + 0.002);
+  vec3 sum = c * w * w * sqrt(w);
+  for (int i = 1; i < 6; i++) { c = candleAt[i] - at; w = 1.0 / (dot(c, c) + 0.002); sum += c * w * w * sqrt(w); }
+  return sum;
+}`
 
 const BAKED_VERTEX = /* glsl */ `
 #ifdef LIGHT_MAP
@@ -43,7 +70,16 @@ const BAKED_VERTEX = /* glsl */ `
   attribute vec4 _light;
   centroid varying vec3 vBake;
 #endif
-varying vec3 vPlace;`
+varying vec3 vPlace;
+// Where window light and candle light come from is worked out for each point, and is smooth between them.
+#ifdef STANDARD
+  varying vec3 vWindow, vCandle;
+#endif
+${NEAREST}`
+
+const PLACED = /* glsl */ `#include <project_vertex>
+  vPlace = (modelMatrix * vec4(transformed, 1.0)).xyz;
+  vWindow = normalize(nearestWindow(vPlace)); vCandle = normalize(nearestCandle(vPlace));`
 
 const BAKED_PARS = /* glsl */ `
 #ifdef LIGHT_MAP
@@ -53,7 +89,13 @@ const BAKED_PARS = /* glsl */ `
   centroid varying vec3 vBake;
 #endif
 varying vec3 vPlace;
-uniform vec3 bakeTop, glowFire, glowWindow, glowCandles, fireAt, windowAt, candleAt[3];
+uniform vec3 bakeTop, glowFire, glowWindow, glowCandles, fireAt;
+#ifdef STANDARD
+  varying vec3 vWindow, vCandle;
+#endif
+#ifdef WAX
+  uniform vec3 candleAt[6];
+#endif
 vec3 bakedLight() {
   #ifdef LIGHT_MAP
     vec3 k = texture2D(bakeMap, vBake).rgb;
@@ -83,12 +125,16 @@ vec3 shineOf(vec3 n, vec3 flat_, vec3 v, vec3 l, float arrives, vec3 f0, float r
 
 const SHADE = /* glsl */ `
 #if defined(USE_SHADOWMAP) && NUM_SPOT_LIGHT_SHADOWS > 0
-  /** Sixteen soft samples of what stands in the light: only things that move are in this map. */
+  /**
+   * Sixteen soft samples of what stands in the light: only things that move are in this map.
+   * Nearly everywhere nothing does. The four outermost samples find that out, and the other twelve are saved.
+   */
   float shadeOf(sampler2DShadow map, vec4 at, float size, float wide) {
     vec3 p = at.xyz / at.w;
     if (at.w <= 0.0 || p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z > 1.0) return 1.0;
     float s = 0.0;
-    for (int i = 0; i < 16; i++) {
+    for (int i = 15; i >= 0; i--) {
+      if (i == 11 && s > 3.99) return 1.0;
       float r = sqrt((float(i) + 0.5) / 16.0), a = float(i) * 2.399963;
       s += texture(map, vec3(p.xy + vec2(cos(a), sin(a)) * r * wide / size, p.z - 0.0012));
     }
@@ -115,10 +161,7 @@ vec3 lit = bakedLight();
   }
 #endif
 vec3 nW = inverseTransformDirection(normal, viewMatrix), nF = inverseTransformDirection(nonPerturbedNormal, viewMatrix), vW = normalize(cameraPosition - vPlace);
-vec3 toFire = normalize(fireAt - vPlace), toWindow = normalize(windowAt - vPlace);
-vec3 candle = candleAt[0] - vPlace;
-for (int i = 1; i < 3; i++) { vec3 c = candleAt[i] - vPlace; if (dot(c, c) * (i == 2 ? 0.22 : 1.0) < dot(candle, candle)) candle = c; }
-vec3 toCandle = normalize(candle);
+vec3 toFire = normalize(fireAt - vPlace), toWindow = normalize(vWindow), toCandle = normalize(vCandle);
 vec3 all_ = lit.r * glowFire * reliefOf(nW, nF, toFire) + lit.g * glowWindow * reliefOf(nW, nF, toWindow) + lit.b * glowCandles * reliefOf(nW, nF, toCandle);
 reflectedLight.indirectDiffuse = material.diffuseContribution * all_;
 vec3 f0 = mix(vec3(0.04), material.diffuseColor, material.metalness);
@@ -131,7 +174,7 @@ reflectedLight.directSpecular = shineOf(nW, nF, vW, toFire, lit.r, f0, material.
 #ifdef WAX
   // Wax glows from inside, near the flame.
   float deep = 0.0;
-  for (int i = 0; i < 2; i++) deep += exp(-max(0.0, distance(vPlace * vec3(1.0, 0.75, 1.0), (candleAt[i] - vec3(0.0, 0.02, 0.0)) * vec3(1.0, 0.75, 1.0)) - 0.012) * 30.0);
+  for (int i = 0; i < 6; i++) deep += exp(-max(0.0, distance(vPlace * vec3(1.0, 0.75, 1.0), (candleAt[i] - vec3(0.0, 0.02, 0.0)) * vec3(1.0, 0.75, 1.0)) - 0.012) * 30.0);
   totalEmissiveRadiance += diffuseColor.rgb * glowCandles * deep * 0.5;
 #endif`
 
@@ -147,10 +190,14 @@ function oneSurfaceRead(fragment: string): string {
 export function bakedMaterial(name: string, mapped: boolean, level: Level): THREE.Material {
   const { map, normalMap, surface } = pictures(name)
   const look = LOOKS[name] ?? {}
-  const uniforms: Record<string, THREE.IUniform> = { ...glow, bakeMap: { value: art().pictures['corner.light'] }, surfaceMap: { value: surface } }
-  const common = { map, vertexColors: true, ...(cut(name) ? { side: THREE.DoubleSide, ...(name === 'web' ? { transparent: true, depthWrite: false } : { alphaTest: 0.45 }) } : {}) }
+  const uniforms: Record<string, THREE.IUniform> = { ...glow, bakeMap: { value: art().pictures['room.light'] }, surfaceMap: { value: surface } }
+  // A liquid swallows light: seen from outside it is darker than a thin layer of it.
+  const common = { map, vertexColors: true, ...(name === 'liquid' ? { color: '#a8a8a8' } : {}), ...(cut(name) ? { side: THREE.DoubleSide, ...(CLEAR.includes(name) ? { transparent: true, depthWrite: false } : { alphaTest: 0.45 }) } : {}) }
   if (level === 'low') {
     const m = new THREE.MeshBasicMaterial(common)
+    // Without reflections bare metal would look like clay. Darker is nearer to the truth.
+    const metal = METAL_ON_LOW[name]
+    if (metal) m.color.set(metal)
     m.defines = mapped ? { LIGHT_MAP: '' } : {}
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, uniforms)
@@ -167,7 +214,7 @@ export function bakedMaterial(name: string, mapped: boolean, level: Level): THRE
   m.defines = { ...m.defines, ...(mapped ? { LIGHT_MAP: '' } : {}), ...(surface ? { SURFACE_MAP: '' } : {}), ...(name === 'wax' ? { WAX: '' } : {}) }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms)
-    s.vertexShader = s.vertexShader.replace('void main() {', `${BAKED_VERTEX}\nvoid main() {\n vBake = ${mapped ? 'uv1' : '_light.rgb'};`).replace('#include <project_vertex>', '#include <project_vertex>\n vPlace = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+    s.vertexShader = s.vertexShader.replace('void main() {', `${BAKED_VERTEX}\nvoid main() {\n vBake = ${mapped ? 'uv1' : '_light.rgb'};`).replace('#include <project_vertex>', PLACED)
     s.fragmentShader = oneSurfaceRead(s.fragmentShader)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${BAKED_PARS}\n${BAKED_LIGHT}`)
       .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${SHADE}`)
@@ -180,8 +227,20 @@ export function bakedMaterial(name: string, mapped: boolean, level: Level): THRE
   return m
 }
 
-/** A surface that moves: lit by the lamps of the scene, with the same pictures. */
-export function movingMaterial(name: string, level: Level, more: THREE.MeshStandardMaterialParameters = {}, embers?: THREE.IUniform<number>): THREE.Material {
+/**
+ * The eye corrects for coloured light: green wool stays green beside a fire and at a blue window.
+ * So on what a person wears only part of the light's own colour is kept.
+ */
+const CONSTANT = /* glsl */ `
+  vec3 fell = reflectedLight.directDiffuse / max(material.diffuseContribution, vec3(0.004));
+  vec3 around_ = reflectedLight.indirectDiffuse / max(material.diffuseContribution, vec3(0.004));
+  fell = mix(vec3(dot(fell, vec3(0.36, 0.50, 0.14))) * vec3(1.06, 0.99, 0.90), fell, 0.34);
+  around_ = mix(vec3(dot(around_, vec3(0.36, 0.50, 0.14))), around_, 0.4);
+  reflectedLight.directDiffuse = fell * material.diffuseContribution;
+  reflectedLight.indirectDiffuse = around_ * material.diffuseContribution;`
+
+/** A surface that moves: lit by the lamps of the scene, with the same pictures. `worn` is for people, and for the Ledger. */
+export function movingMaterial(name: string, level: Level, more: THREE.MeshStandardMaterialParameters = {}, embers?: THREE.IUniform<number>, worn = false): THREE.Material {
   const { map, normalMap, surface } = pictures(name)
   const look = LOOKS[name] ?? {}
   if (level === 'low') return new THREE.MeshLambertMaterial({ map, vertexColors: true, ...(more.alphaTest ? { alphaTest: more.alphaTest } : {}), ...(more.transparent ? { transparent: true, depthWrite: false } : {}), side: more.side ?? THREE.FrontSide })
@@ -194,7 +253,7 @@ export function movingMaterial(name: string, level: Level, more: THREE.MeshStand
       s.fragmentShader = oneSurfaceRead(s.fragmentShader)
         // Rough cloth does not mirror the window at its edges the way glass would.
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90 *= 1.0 - 0.94 * smoothstep(0.3, 0.7, material.roughness);')
-        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= surfaceTexel.r; reflectedLight.indirectSpecular *= surfaceTexel.r;')
+        .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= surfaceTexel.r; reflectedLight.indirectSpecular *= surfaceTexel.r;${worn ? CONSTANT : ''}`)
       if (!embers) return
       // Glowing wood: bright in the cracks of the bark, where the picture is dark.
       s.uniforms.embers = embers
@@ -202,7 +261,7 @@ export function movingMaterial(name: string, level: Level, more: THREE.MeshStand
         .replace('void main() {', 'uniform float embers;\nvoid main() {')
         .replace('#include <emissivemap_fragment>', 'float crack = smoothstep(0.55, 0.12, surfaceTexel.r);\n // Coals wear grey ash on top and glow at the sides and below.\n #ifdef COAL\n crack = smoothstep(0.45, -0.5, inverseTransformDirection(normal, viewMatrix).y + (surfaceTexel.g - 0.8) * 1.5) * 0.85;\n #endif\n totalEmissiveRadiance += vec3(1.0, 0.19, 0.015) * crack * crack * embers * 1.1 + vec3(0.9, 0.12, 0.01) * embers * 0.012;')
     }
-    m.customProgramCacheKey = () => `moving-surface-${embers ? name : ''}`
+    m.customProgramCacheKey = () => `moving-surface-${embers ? name : ''}-${worn}`
   }
   return m
 }
@@ -220,14 +279,14 @@ export function glassMaterial(baked: boolean, level: Level): THREE.Material {
   m.onBeforeCompile = (s) => {
     if (baked) {
       Object.assign(s.uniforms, glow)
-      s.vertexShader = s.vertexShader.replace('void main() {', `${BAKED_VERTEX}\nvoid main() {\n vBake = _light.rgb;`).replace('#include <project_vertex>', '#include <project_vertex>\n vPlace = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+      s.vertexShader = s.vertexShader.replace('void main() {', `${BAKED_VERTEX}\nvoid main() {\n vBake = _light.rgb;`).replace('#include <project_vertex>', PLACED)
       s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${BAKED_PARS}\n${BAKED_LIGHT}`).replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${SHADE}`).replace('#include <lights_fragment_begin>', BAKED_BODY).replace('#include <lights_fragment_maps>', '').replace('#include <lights_fragment_end>', '')
     }
     s.fragmentShader = s.fragmentShader.replace(
       '#include <opaque_fragment>',
       /* glsl */ `float edge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 1.7);
       float body = mix(0.10, 0.80, edge);
-      gl_FragColor = vec4(totalDiffuse * mix(0.35, 0.16, edge) * body + totalSpecular * 1.4, body * 0.9);`,
+      gl_FragColor = vec4(totalDiffuse * 0.09 * body + totalSpecular * 1.25, body * 0.9);`,
     )
   }
   m.customProgramCacheKey = () => `glass-${baked}`

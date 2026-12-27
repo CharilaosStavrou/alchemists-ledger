@@ -8,14 +8,29 @@ import { art } from './load'
 
 /** Colour and strength of each kind, on top of what was baked. */
 const FIRE = new THREE.Color(1, 0.44, 0.15).multiplyScalar(0.55)
-const WINDOW = new THREE.Color(0.38, 0.57, 1).multiplyScalar(4.0)
+const WINDOW = new THREE.Color(0.40, 0.58, 1).multiplyScalar(3.4)
 const CANDLES = new THREE.Color(1, 0.62, 0.3).multiplyScalar(3.6)
 
 export const EXPOSURE = 1.7
 
 /** Where the three kinds of light come from, for highlights and for the relief of stone and wood. */
-export const FIRE_AT = new THREE.Vector3(0, 0.46, -2.6)
-export const WINDOW_AT = new THREE.Vector3(2.12, 1.8, -4.45)
+export const FIRE_AT = new THREE.Vector3(0, 0.46, -1.35)
+/** The small window beside the hearth, and the big one over the desk. */
+export const WINDOWS_AT = [new THREE.Vector3(2.12, 1.8, -3.2), new THREE.Vector3(-3.95, 1.9, 1.97)]
+const wicks = baked.candles as unknown as Record<string, [number, number, number][]>
+/** Tips of all candles, for their flames. */
+export const WICKS = Object.values(wicks).flat()
+const middle = (at: [number, number, number][]) => at.reduce((v, [x, y, z]) => v.add(new THREE.Vector3(x, y + 0.03, z).divideScalar(at.length)), new THREE.Vector3())
+/** One place for each group of candles, and how many burn there. */
+export const CANDLES_AT = {
+  lamp: middle(wicks.lamp!),
+  mantel: middle(wicks.mantel!),
+  bench: middle([wicks.bench![1]!]),
+  table: middle([wicks.bench![0]!]),
+  desk: middle(wicks.desk!),
+  bottles: middle(wicks.bottles!),
+}
+const LAMP_CANDLES = wicks.lamp!.length
 
 /** The numbers every surface reads. One object, shared by all materials. */
 export const glow = {
@@ -24,8 +39,9 @@ export const glow = {
   glowWindow: { value: WINDOW.clone() },
   glowCandles: { value: CANDLES.clone() },
   fireAt: { value: FIRE_AT },
-  windowAt: { value: WINDOW_AT },
-  candleAt: { value: [new THREE.Vector3(-1.76, 1.08, -3.97), new THREE.Vector3(1.06, 2.14, -3.04), new THREE.Vector3(0, 2.9, 0.8)] },
+  windowAt: { value: WINDOWS_AT },
+  // The chandelier comes first: the shader gives it the weight of all its candles.
+  candleAt: { value: Object.values(CANDLES_AT) },
 }
 
 export const flicker = (t: number, seed: number) => 1 + Math.sin(t * 8.3 + seed) * 0.045 + Math.sin(t * 19.7 + seed * 3) * 0.03 + Math.sin(t * 3.1 + seed) * 0.04
@@ -42,7 +58,17 @@ export const LAMP = {
   fire: { colour: FIRE, power: 174 / (4 * Math.PI) },
   window: { colour: WINDOW, power: 46 / Math.PI },
   candle: { colour: CANDLES, power: 3.4 / (4 * Math.PI) },
+  /** All candles of the chandelier together. */
+  lamp: { colour: CANDLES, power: (5 * LAMP_CANDLES) / (4 * Math.PI) },
 }
+
+/** What all the light in the room comes to once it has gone from wall to wall, as the bake measured it. */
+export const AVERAGE = (() => {
+  const [a, b, c] = baked.average
+  const colour = FIRE.clone().multiplyScalar(a!).add(WINDOW.clone().multiplyScalar(b!)).add(CANDLES.clone().multiplyScalar(c!))
+  const strength = Math.max(colour.r, colour.g, colour.b)
+  return { colour: colour.multiplyScalar(1 / strength), strength: strength * Math.PI }
+})()
 
 let made: { environment: THREE.Texture; mirror: THREE.Texture } | null = null
 /** The room as metal, glass and liquid see it. Made once. */
