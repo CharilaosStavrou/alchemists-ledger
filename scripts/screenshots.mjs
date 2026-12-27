@@ -26,7 +26,7 @@ const scenes = {
   evening: { world: outside(18.4, 'clear'), at: [[3.2, 2.2, 2.3], [-1.6, 0.8, -1], 62] },
   storm: { world: outside(23.5, 'storm'), at: [[3.2, 2.2, 2.3], [-1.6, 0.8, -1], 62] },
   rain: { world: outside(17, 'rain'), at: [[-3.05, 1.8, 1.9], [-3.99, 1.88, 1.95], 42] },
-  cat: { world: outside(20.4, 'clear'), at: [[-0.2, 0.7, 0.1], [-1.22, 0.15, -0.92], 35] },
+  cat: { world: outside(20.4, 'clear'), at: [[-0.95, 0.8, 0.35], [-1.95, 0.12, -0.55], 32] },
   fireside: { station: 'fireside', world: outside(19.5, 'clear') },
   shelf: { station: 'shelf' },
   mortar: { station: 'mortar', brewery: { mortar: { ingredient: 'willowBark', measures: 3, fineness: 0.3 } } },
