@@ -5,7 +5,7 @@ Everything is written in the game's own space: +x east, +y up, +z south, one uni
 Pieces are collected per material and turned into one mesh each, so a material costs one draw call.
 """
 import math, random
-import bpy, bmesh
+import bpy
 import numpy as np
 from mathutils import noise as mnoise, Vector
 
@@ -270,9 +270,14 @@ class Scene:
         self.parts.setdefault(material, []).append(piece)
         return piece
 
+    # Soft or woven things have no hard edges, and scanned ones keep theirs in their relief.
+    ANGLES = {'props': 100, 'props2': 100, 'furniture': 62, 'herbs': 180, 'sackcloth': 180, 'linen': 180, 'fur': 180, 'web': 180}
+
     def build(self, angle=48):
         out = {}
         for name, pieces in self.parts.items():
+            for q in pieces:           # pictures repeat, so whole turns can go: small numbers are stored small
+                q.uv = q.uv - np.floor(q.uv.min(0) + 1e-6)
             p = join(pieces)
             mesh = bpy.data.meshes.new(name)
             v = np.stack([p.v[:, 0], -p.v[:, 2], p.v[:, 1]], 1)
@@ -284,7 +289,7 @@ class Scene:
             obj = bpy.data.objects.new(name, mesh)
             bpy.context.scene.collection.objects.link(obj)
             mesh.shade_smooth()
-            mesh.set_sharp_from_angle(angle=math.radians(angle))
+            mesh.set_sharp_from_angle(angle=math.radians(self.ANGLES.get(name, angle)))
             out[name] = obj
         return out
 

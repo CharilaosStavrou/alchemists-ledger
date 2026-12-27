@@ -2,7 +2,7 @@
 Simulates a wood fire and packs 64 pictures of it on one sheet. usage: fire.py -- <out folder> <resolution>
 Red is how bright the flame is, green is how hot. The game gives it colour, so the same sheet serves embers and blaze.
 """
-import glob, math, os, random, shutil, sys, time
+import glob, os, random, shutil, sys, time
 import bpy
 import numpy as np
 OUT, RES = sys.argv[sys.argv.index('--') + 1:]

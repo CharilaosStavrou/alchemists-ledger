@@ -1,21 +1,22 @@
 """
-Builds the hearth corner. Run through build.sh, inside Blender.
-Positions follow src/world/layout.ts: the hearth stands on the north wall, at z = -4.25.
+The hearth and everything round it. art/room.py builds the rest of the workshop and puts both together.
+Written before the room became smaller: here the north wall is at z = -4.25. build() moves it all to where the game has it.
 """
-import math, os, random, sys
+import json, math, os, random, sys
 import bpy
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import Piece, Scene, V, block, join, lathe, mnoise, noise3, sheet, smooth_profile, tube
 from mathutils import Vector
-from props import SHEETS, cell_of
+from props import cell_of, material_of
 
 ORIGINALS = os.environ['ORIGINALS']
-MINX, MAXX, MINZ, MAXZ, H = -5.5, 5.5, -4.25, 4.25, 3.5
+MINX, MAXX, MINZ, MAXZ, H = -3.75, 3.75, -4.25, 1.75, 3.2
+SOUTHWARD = 1.25                   # from here to the game: z + 1.25
 POT = (0.0, -2.92, 0.98, 0.4)      # x, z, height of the rim, radius
 SLAB = 0.16
 WINDOW = (2.12, 1.74, 0.66, 0.92)  # x, y, width, height of the small north window
-TABLE = (-2.24, -3.78, 1.28, 0.8, 0.86)
+TABLE = (-2.68, -3.80, 2.1, 0.84, 0.90)
 R = random.Random(11)
 S = Scene()
 
@@ -29,8 +30,13 @@ def ramp(x, a, b):
     return t * t * (3 - 2 * t)
 
 
+SMOKE = [True]                     # only the hearth wall is black from smoke
+
+
 def soot(v):
     """How much light a stone keeps after years of smoke: 1 is clean."""
+    if not SMOKE[0]:
+        return np.ones(len(v))
     x, y, z = v[:, 0], v[:, 1], v[:, 2]
     wave = noise3(v, 3.2, 3, 4)
     inside = ramp(np.abs(x), 1.06, .9) * ramp(z, -2.95, -3.35) * ramp(y, 1.95, 1.7)
@@ -44,10 +50,10 @@ def soot(v):
 STONES = [V([1.06, 1.0, .93]), V([.94, .93, .92]), V([1.12, 1.08, 1.0]), V([.8, .79, .8]), V([1.0, .92, .8]), V([.9, .95, .98])]
 
 
-def stone(size, at, turn=(0, 0, 0), radius=None, jag=.014, step=.1, skip='b', seed=None, tile=1.1, cull=None):
+def stone(size, at, turn=(0, 0, 0), radius=None, jag=.014, step=.14, skip='b', seed=None, tile=1.1, cull=None):
     seed = R.randrange(10 ** 6) if seed is None else seed
     r = random.Random(seed)
-    p = block(size, radius or min(size) * r.uniform(.12, .22), step, tile, skip, seed, jag)
+    p = block(size, radius or min(size) * r.uniform(.10, .20), step, tile, skip, seed, jag * r.uniform(.8, 1.35))
     if cull:
         p.keep([max(p.v[i][2] for i in f) > size[2] / 2 - cull for f in p.f])
     p.move(at, turn)
@@ -85,9 +91,13 @@ def rows(y0, y1, low=.16, high=.27):
     return list(zip(ys, ys[1:]))
 
 
-def mortar(size, at, turn=(0, 0, 0), skip=''):
-    p = block(size, .004, .12, .9, skip, 5).rough(.012, 7, 3, 2)
-    p.move(at, turn).tint(V([.62, .57, .5])).tint(soot(p.v))
+def mortar(size, at, turn=(0, 0, 0), skip='', step=.062, amount=.010):
+    """Lime mortar between the stones: nearly level with them, smeared over an edge here, washed out there."""
+    p = block(size, .004, step, .9, skip, 5).move(at, turn)
+    n = p.normals()
+    wave = noise3(p.v, 5.5, 3, 2)
+    p.v = p.v + n * (wave * amount + noise3(p.v, 24, 2, 7) * .0035)[:, None]
+    p.tint(V([.86, .80, .70])).tint(np.clip(.86 + wave * .30 + noise3(p.v, 13, 2, 3) * .14, .52, 1.14)).tint(soot(p.v))
     S.add('mortar', p)
 
 
@@ -96,7 +106,7 @@ def fireplace():
     for z0, z1, cuts in ((-2.45, -2.98, (-1.5, -.86, -.12, .58, 1.5)), (-2.98, -3.5, (-1.0, -.42, .3, 1.0)), (-3.5, -4.1, (-1.0, .05, 1.0))):
         for a, b in zip(cuts, cuts[1:]):
             stone((b - a - .012, SLAB + R.uniform(-.008, .006), z0 - z1 - .012), ((a + b) / 2, SLAB / 2, (z0 + z1) / 2), (R.uniform(-.004, .004), 0, R.uniform(-.005, .005)), radius=.026, jag=.007, step=.07, skip='d')
-    mortar((2.94, .1, 1.7), (0, .07, -3.33), skip='d')
+    mortar((2.96, .135, 1.7), (0, .07, -3.325), skip='d', step=.08, amount=.006)
     # Two pillars, laid like quoins.
     for side in (-1, 1):
         flip = False
@@ -112,11 +122,11 @@ def fireplace():
                 stone((.52 - .01, h, -3.12 - cut - .012), (side * 1.24, y, (-3.12 + cut) / 2 + o), skip='')
             stone((.52 - .01, h, cut + 4.24), (side * 1.24, y, (cut - 4.24) / 2), skip='f')
             flip = not flip
-        mortar((.47, 1.46, 1.08), (side * 1.24, SLAB + .72, -3.69), skip='bd')
+        mortar((.490, 1.46, 1.092), (side * 1.24, SLAB + .72, -3.684), skip='bd')
     # The black back wall, and the throat of the chimney over it.
     for y0, y1 in rows(SLAB, 1.75, .17, .26):
         course(-1.0, 1.0, y0, y1, -4.0, .16, .18, .42, skip='b')
-    mortar((2.0, 1.6, .1), (0, .95, -4.1), skip='b')
+    mortar((2.0, 1.6, .1), (0, .95, -4.066), skip='b')
     for y0, y1, z in ((1.5, 1.76, -3.9), (1.62, 1.9, -3.72)):
         course(-1.0, 1.0, y0, y1, z, .3, .3, .6, lean=.5, skip='bu')
     # The hood: rows that step back and in as they climb.
@@ -130,7 +140,7 @@ def fireplace():
                 d = min(R.uniform(.24, .4), z - MINZ)
                 stone((.22, y1 - y0 - .012, d - .012), (side * (half - .11), (y0 + y1) / 2, z - d / 2), skip='b')
                 z -= d
-        mortar((half * 2 - .05, y1 - y0 + .02, -MINZ + front - .03), (0, (y0 + y1) / 2, (front + MINZ) / 2 - .02), skip='bud')
+        mortar((half * 2 - .060, y1 - y0 + .05, -MINZ + front - .032), (0, (y0 + y1) / 2, (front + MINZ) / 2 - .016), skip='b', step=.09)
 
 
 def beam(size, at, turn=(0, 0, 0), along='x', shade=1.0, jag=.012, step=.16, radius=.03, seed=None, tile=1.25, skip='', material='timber'):
@@ -157,7 +167,7 @@ def planks():
     row = 0
     while z < MAXZ - .01:
         w = min(R.uniform(.19, .27), MAXZ - z)
-        spans = [(MINX, -1.5), (1.5, MAXX)] if z + w / 2 < -2.47 else [(MINX, MAXX)]
+        spans = [(MINX, -1.38), (1.38, MAXX)] if z + w < -2.56 else [(MINX, MAXX)]
         for a, b in spans:
             x = a - R.random() * 1.6
             while x < b:
@@ -199,115 +209,26 @@ def planks():
                 if near:
                     for nx in (x0 + .035, x1 - .035):
                         for f in (.22, .78):
-                            S.add('iron', lathe([(.0072, -.002), (.0066, .0016), (.0001, .0024)], 7, .3).move((nx, lift + tilt * (f - .5), z + f * w)).tint(.55))
+                            S.add('iron', lathe([(.0072, -.002), (.0001, .0024)], 5, .3).move((nx, lift + tilt * (f - .5), z + f * w)).tint(.55))
         z += w
         row += 1
     S.add('dark', sheet(1, 1, lambda s, t: (mix(MINX, MAXX, s), -.03, mix(MAXZ, MINZ, t))).tint(.02))
 
 
-def bare(x, y):
-    """Above zero where the plaster has fallen off and the stones show."""
-    n = mnoise.fractal(Vector((x * 2.6, y * 2.6, 3.3)), 1, 2, 3) * .34
-    spots = ((-2.42, 2.36, .34, .2), (2.72, 1.02, .2, .36), (-2.96, .82, .2, .3), (1.66, 2.62, .26, .16))
-    best = max(1 - math.hypot((x - a) / c, (y - b) / d) for a, b, c, d in spots)
-    foot = .62 - (y - .28) / .13 * .62 if y < .6 else -1
-    return max(best, foot) + n
-
-
-def wall():
-    wx, wy, ww, wh = WINDOW
-    x0, x1, y0, y1 = wx - ww / 2 - .09, wx + ww / 2 + .09, wy - wh / 2 - .05, wy + wh / 2 + .07
-
-    def face(a, b, nx, ny):
-        xs, ys = np.linspace(a, b, nx + 1), np.linspace(0, H, ny + 1)
-        # Lines of the grid follow the window, so its edge stays straight.
-        for edge, arr in ((x0, xs), (x1, xs), (y0, ys), (y1, ys)):
-            if arr[0] < edge < arr[-1]:
-                arr[np.argmin(np.abs(arr - edge))] = edge
-        P = np.empty((ny + 1, nx + 1, 3))
-        F = np.array([[bare(x, y) for x in xs] for y in ys])
-        hole = lambda x, y: x0 < x < x1 and y0 < y < y1
-        keep = np.array([[F[j:j + 2, i:i + 2].mean() < 0 and not hole((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2) and not (abs(xs[i] + xs[i + 1]) / 2 < .85) for i in range(nx)] for j in range(ny)])
-        gy, gx = np.gradient(F, ys, xs)
-        used = np.zeros((ny + 1, nx + 1), bool); free = np.zeros_like(used)
-        for j in range(ny):
-            for i in range(nx):
-                (used if keep[j, i] else free)[j:j + 2, i:i + 2] = True
-        verts, index = [], {}
-        depth = []
-        for j, y in enumerate(ys):
-            for i, x in enumerate(xs):
-                px, py = x, y
-                if used[j, i] and free[j, i] and not (x0 - .01 <= x <= x1 + .01 and y0 - .01 <= y <= y1 + .01):
-                    g = gx[j, i] ** 2 + gy[j, i] ** 2
-                    k = np.clip(-F[j, i] / max(g, 1e-3), -.05, .05)
-                    px, py = x + np.clip(gx[j, i] * k, -.035, .035), y + np.clip(gy[j, i] * k, -.035, .035)
-                z = MINZ + .02 + .014 * mnoise.fractal(Vector((x * 1.1, y * 1.1, 7)), 1, 2, 2)
-                index[j, i] = len(verts); verts.append((px, py, z))
-        faces, uvs, borders = [], [], {}
-        for j in range(ny):
-            for i in range(nx):
-                if not keep[j, i]:
-                    continue
-                q = [index[j, i], index[j, i + 1], index[j + 1, i + 1], index[j + 1, i]]
-                faces.append(q); uvs += [(verts[k][0] / 1.5, verts[k][1] / 1.5) for k in q]
-                for a, b in zip(q, q[1:] + q[:1]):
-                    if (b, a) in borders:
-                        del borders[b, a]
-                    else:
-                        borders[a, b] = 1
-        # Where it broke, the plaster shows its thickness.
-        back = {}
-        for a, b in borders:
-            for k in (a, b):
-                if k not in back:
-                    back[k] = len(verts); verts.append((verts[k][0], verts[k][1], verts[k][2] - .045))
-            faces.append((b, a, back[a], back[b])); u = verts[a][0] / 1.5, verts[a][1] / 1.5; w = verts[b][0] / 1.5, verts[b][1] / 1.5
-            uvs += [w, u, (u[0], u[1] + .03), (w[0], w[1] + .03)]
-        p = Piece(verts, faces, uvs, V([1.0, .97, .92]))
-        q = p.v
-        wave = noise3(q, 1.6, 3, 5)
-        p.tint(.62 + .38 * ramp(q[:, 1] + wave * .35, .1, 1.1))
-        p.tint(1 - .42 * ramp(q[:, 1] + wave * .5, 2.7, 3.5))
-        smoke = ramp(np.abs(q[:, 0]) + wave * .3, 2.0, 1.1) * ramp(q[:, 1] + wave * .4, 1.2, 2.2)
-        p.tint(1 - .45 * smoke).tint(1 + wave[:, None] * V([.12, .11, .1]))
-        S.add('plaster', p)
-
-    face(-3.2, 3.2, 106, 58)
-    face(MINX, -3.2, 14, 20)
-    face(3.2, MAXX, 14, 20)
-    # Rubble behind: only where it can be seen.
-    y = 0
-    for y0_, y1_ in rows(0, H, .13, .24):
-        x = MINX
-        while x < MAXX:
-            w = R.uniform(.16, .4)
-            cx, cy = x + w / 2, (y0_ + y1_) / 2
-            seen = max(bare(cx + a * w / 2, cy + b * (y1_ - y0_) / 2) for a in (-1, 0, 1) for b in (-1, 0, 1)) > -.12
-            if seen and abs(cx) > 1.05 and not (x0 - .1 < cx < x1 + .1 and y0 < cy < y1):
-                out = .05 if cy < .3 else -.012
-                p = stone((w - .016, y1_ - y0_ - .016, .16), (cx, cy, MINZ + out - .08 + R.uniform(-.012, .012)), (0, R.uniform(-.03, .03), R.uniform(-.04, .04)), cull=.07)
-                p.tint(.55 + .45 * ramp(p.v[:, 1], 0, .3))
-            x += w
-    for a, b, c, e in ((MINX, x0 - .02, 0, H), (x1 + .02, MAXX, 0, H), (x0 - .02, x1 + .02, 0, y0 - .02), (x0 - .02, x1 + .02, y1 + .02, H)):
-        mortar((b - a, e - c, .04), ((a + b) / 2, (c + e) / 2, MINZ - .065), skip='budlr')
-    window(x0, x1, y0, y1)
-
-
-def window(x0, x1, y0, y1):
+def window(x0, x1, y0, y1, cols=4, rows_=5, seed=77):
     wx, wy, ww, wh = WINDOW
     inner = (wx - ww / 2, wx + ww / 2, wy - wh / 2, wy + wh / 2)
     back = MINZ - .27
     # The deep, splayed opening.
     corners_a = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
     corners_b = [(inner[0], inner[2]), (inner[1], inner[2]), (inner[1], inner[3]), (inner[0], inner[3])]
-    for k in range(1, 4):
+    for k in range(4):
         a0, a1, b0, b1 = corners_a[k], corners_a[(k + 1) % 4], corners_b[k], corners_b[(k + 1) % 4]
         p = sheet(8, 5, lambda s, t: (mix(mix(a0[0], a1[0], s), mix(b0[0], b1[0], s), t), mix(mix(a0[1], a1[1], s), mix(b0[1], b1[1], s), t), mix(MINZ + .02, back, t)),
                   lambda s, t: (s * .55 + k * .3, t * .2 + k * .41))
         p.rough(.008, 7, 2, k).tint(V([1.02, .99, .95]) * .92)
         S.add('plaster', p)
-    stone((x1 - x0 + .16, .085, .42), (wx, y0 - .038, MINZ - .1), radius=.022, jag=.007, skip='db', seed=77, step=.06)
+    stone((x1 - x0 + .16, .085, .42), (wx, y0 - .038, MINZ - .1), radius=.022, jag=.007, skip='db', seed=seed, step=.06)
     beam((x1 - x0 + .34, .15, .1), (wx, y1 + .072, MINZ + .018), jag=.01, step=.09, radius=.02, shade=.95)
     # Frame, lead and panes.
     f, z = .052, back + .03
@@ -316,7 +237,7 @@ def window(x0, x1, y0, y1):
     for y in (inner[2] + f / 2, inner[3] - f / 2):
         beam((ww - 2 * f, f, .06), (wx, y, z), jag=.003, radius=.008, step=.1, shade=.72)
     a0, a1, b0, b1 = inner[0] + f, inner[1] - f, inner[2] + f, inner[3] - f
-    dx, dy = (a1 - a0) / 4, (b1 - b0) / 5
+    dx, dy = (a1 - a0) / cols, (b1 - b0) / rows_
 
     def inside(poly):
         """Cuts a diamond to the frame."""
@@ -333,8 +254,8 @@ def window(x0, x1, y0, y1):
                 return []
         return poly
 
-    for j in range(-1, 12):
-        for i in range(-1, 6):
+    for j in range(-1, rows_ * 2 + 2):
+        for i in range(-1, cols + 2):
             cx, cy = a0 + (i + (.5 if j % 2 else 0)) * dx, b0 + j * dy / 2
             poly = inside([(cx - dx / 2, cy), (cx, cy - dy / 2), (cx + dx / 2, cy), (cx, cy + dy / 2)])
             if len(poly) < 3:
@@ -349,32 +270,6 @@ def window(x0, x1, y0, y1):
     for y in (b0 + (b1 - b0) * .33, b0 + (b1 - b0) * .67):
         S.add('iron', tube([(a0 - .01, y, z + .014), (a1 + .01, y, z + .014)], .0055, 8, .2, steps=2).tint(.8))
     return
-
-
-def frame():
-    """Posts, rails and the ceiling."""
-    for x in (-3.0, 2.86):
-        beam((.2, H, .16), (x, H / 2, MINZ + .06), along='y', jag=.014, step=.14, radius=.026)
-    beam((1.6, .17, .13), (-2.12, 2.64, MINZ + .05), jag=.012, step=.14, radius=.022)
-    beam((1.5, .17, .13), (2.08, 2.64, MINZ + .05), jag=.012, step=.14, radius=.022)
-    for x0, x1 in ((MINX, -3.1), (2.96, MAXX)):
-        beam((x1 - x0, .17, .13), ((x0 + x1) / 2, 2.64, MINZ + .05), jag=.012, step=.3, radius=.022)
-    for x, d in ((-2.62, 1), (2.5, -1)):
-        beam((.13, 1.0, .1), (x, 3.08, MINZ + .06), (0, 0, d * .72), along='y', jag=.01, step=.12, radius=.02, shade=.86)
-    for x in (MINX + .06, MAXX - .06):
-        beam((.24, H, .24), (x, H / 2, MINZ + .06), along='y', jag=.014, step=.3, radius=.03)
-    for z in (-2.35, -.8, .8, 2.4):
-        beam((MAXX - MINX, .27, .23), (0, 3.18, z), jag=.02, step=.2 if z < -1 else .45, radius=.036, shade=.9)
-    for x in (-2.75, 2.75):
-        beam((.24, .2, MAXZ - MINZ), (x, H - .08, 0), along='z', jag=.016, step=.4, radius=.03, shade=.86)
-    x = MINX
-    while x < MAXX:
-        w = min(R.uniform(.24, .36), MAXX - x)
-        p = sheet(1, 14, lambda s, t: (x + .004 + s * (w - .008), H + .02 + .006 * mnoise.noise(Vector((x * 3 + s, t * 4, 0))), mix(MINZ, MAXZ, t)), lambda s, t: ((x + s * w) / 1.25 + x * 1.7, t * 6.8 + x * 3.1))
-        p.tint(R.uniform(.5, .82) * V([1, .97, .94]))
-        S.add('timber', p)
-        x += w
-    S.add('dark', sheet(1, 1, lambda s, t: (mix(MINX, MAXX, s), H + .05, mix(MINZ, MAXZ, t))).tint(.02))
 
 
 def cylinder_log(length, r, seed, half=False):
@@ -426,7 +321,7 @@ def lay_log(scene, length, r, at, turn, seed, half=False):
 
 def table():
     x, z, w, d, top = TABLE
-    widths = [.29, .25, .275]
+    widths = [.30, .26, .28]
     k = z - d / 2
     for i, b in enumerate(widths):
         p = block((w + R.uniform(-.015, .015), .056, b - .005), .009, .06, .95, 'd', 30 + i, .0035)
@@ -448,7 +343,7 @@ def table():
     for row, count in enumerate((7, 6, 4)):
         for i in range(count):
             r = R.uniform(.052, .078)
-            lay_log(S, R.uniform(.5, .6), r, (x - .47 + i * .148 + row * .07 + R.uniform(-.012, .012), .068 + row * .118 + R.uniform(-.004, .012), z + R.uniform(-.05, .06)), (0, math.pi / 2 + R.uniform(-.07, .07), 0), R.randrange(9999), R.random() < .3)
+            lay_log(S, R.uniform(.5, .6), r, (x - .1 + i * .148 + row * .07 + R.uniform(-.012, .012), .068 + row * .118 + R.uniform(-.004, .012), z + R.uniform(-.05, .06)), (0, math.pi / 2 + R.uniform(-.07, .07), 0), R.randrange(9999), R.random() < .3)
 
 
 def take(model, *parts, tris=None, sheet_name='props'):
@@ -457,12 +352,16 @@ def take(model, *parts, tris=None, sheet_name='props'):
     bpy.ops.import_scene.gltf(filepath=f'{ORIGINALS}/{model}/{model}.gltf')
     fresh = [o for o in bpy.data.objects if o not in known]
     cx, cy, side = cell_of(sheet_name, model)
+    wanted = json.load(open(f'{ORIGINALS}/{model}/{model}.gltf'))['materials'][material_of(sheet_name, model)]['name']
     bpy.context.view_layer.update()
     out = []
     for o in fresh:
         if o.type != 'MESH' or (parts and not any(o.name.startswith(n) for n in parts)):
             continue
         mesh = o.data
+        slots = [m.material.name.rsplit('.', 1)[0] if m.material.name[-3:].isdigit() and m.material.name[-4] == '.' else m.material.name for m in o.material_slots]
+        if wanted not in slots:
+            continue
         count = sum(len(p.vertices) - 2 for p in mesh.polygons)
         if tris and count > tris:
             m = o.modifiers.new('less', 'DECIMATE'); m.ratio = tris / count
@@ -473,9 +372,14 @@ def take(model, *parts, tris=None, sheet_name='props'):
         uv = np.empty(len(mesh.loops) * 2); mesh.uv_layers[0].data.foreach_get('uv', uv)
         uv = np.clip(uv.reshape(-1, 2), .003, .997)
         uv = (uv + V([cx, side - 1 - cy])) / side
-        out.append(Piece(np.stack([co[:, 0], co[:, 2], -co[:, 1]], 1), [tuple(p.vertices) for p in mesh.polygons], uv))
+        p = Piece(np.stack([co[:, 0], co[:, 2], -co[:, 1]], 1), [tuple(p.vertices) for p in mesh.polygons], uv)
+        if len(slots) > 1:
+            p.keep([slots[q.material_index] == wanted for q in mesh.polygons])
+        out.append(p)
     for o in fresh:
         bpy.data.objects.remove(o)
+    if not out:
+        raise ValueError(f'{model} {parts}: the sheet {sheet_name} holds the picture of another material')
     p = join(out)
     low, high = p.v.min(0), p.v.max(0)
     p.v -= V([(low[0] + high[0]) / 2, low[1], (low[2] + high[2]) / 2])
@@ -488,6 +392,8 @@ def put(p, at, turn=(0, 0, 0), scale=1.0, shade=1.0, material='props'):
 
 def rope(points, r, material='sackcloth', turns=24, steps=None, scene=None):
     """Three strands, twisted."""
+    if r < .0045:                      # a string: too thin to see its strands
+        return (scene or S).add(material, tube(points, r * 1.05, 4, .03, steps or len(points) * 3, cap=False).tint(V([.92, .86, .74])))
     p = tube(points, r * .62, 5, .1, steps or len(points) * 6, cap=False)
     for k in range(3):
         line = V([p.v[i * 5:(i + 1) * 5].mean(0) for i in range(len(p.v) // 5)])
@@ -505,7 +411,7 @@ def candle(at, height, r=.021, seed=1, dish=True, scene=None):
     base = y - .012 - height
     runs = [(q.random() * math.tau, q.uniform(.25, 1), q.uniform(.004, .0085), q.uniform(.14, .26)) for _ in range(11)]
     profile = [(r * 1.35, 0), (r * 1.2, .006), (r * 1.06, .02)] + [(r * (1.03 - .06 * t), height * t) for t in np.linspace(.12, .96, 18)] + [(r * .93, height), (r * .8, height + .0015), (r * .5, height - .004), (.0004, height - .005)]
-    p = lathe(profile, 44, .25)
+    p = lathe(profile, 30, .25)
     ang = np.arctan2(p.v[:, 2], p.v[:, 0]); h = p.v[:, 1] / height
     rad = np.hypot(p.v[:, 0], p.v[:, 2])
     extra = np.zeros(len(ang))
@@ -529,7 +435,7 @@ def jar(at, r, h, tint, seed, lid=True, label=None, turn=0.0):
     """Stoneware, thrown by hand, tied with linen."""
     q = random.Random(seed)
     b, s = q.uniform(.68, .85), q.uniform(.5, .75)
-    p = lathe(smooth_profile([(r * b * .96, 0), (r * b, .004), (r, h * (.35 + q.random() * .2)), (r * .97, h * .7), (r * s, h * .9), (r * s * 1.02, h * .955), (r * s * 1.1, h), (r * s * .9, h), (r * s * .85, h * .9)], 26), 40, .5, seed, .025)
+    p = lathe(smooth_profile([(r * b * .96, 0), (r * b, .004), (r, h * (.35 + q.random() * .2)), (r * .97, h * .7), (r * s, h * .9), (r * s * 1.02, h * .955), (r * s * 1.1, h), (r * s * .9, h), (r * s * .85, h * .9)], 17), 26, .5, seed, .025)
     p.uv += q.random()
     glaze = ramp(p.v[:, 1] + noise3(p.v, 9, 2, seed) * .03, h * .3, h * .42)[:, None]
     S.add('clay', p.move((at[0], at[1], at[2]), (0, turn, 0)).tint(V(tint) * (.72 + .28 * glaze)))
@@ -550,10 +456,10 @@ def jar(at, r, h, tint, seed, lid=True, label=None, turn=0.0):
                 k, y = cr * (.98 + u * (.3 + .16 * fold)), h * .93 - u * r * (.32 + .14 * fold)
             return (math.cos(a) * k, y, math.sin(a) * k)
 
-        p = sheet(44, 13, cloth, lambda s_, t: (.5 + math.cos(s_ * math.tau) * t * cr * 2.4, .5 + math.sin(s_ * math.tau) * t * cr * 2.4), closed_u=True)
+        p = sheet(30, 9, cloth, lambda s_, t: (.5 + math.cos(s_ * math.tau) * t * cr * 2.4, .5 + math.sin(s_ * math.tau) * t * cr * 2.4), closed_u=True)
         S.add('linen', p.flip().move(at).tint(V([1, .94, .84]) * q.uniform(.7, 1.05)))
         for k in range(2):
-            rope([(at[0] + math.cos(a) * cr * 1.05, at[1] + h * (.93 + .012 * k), at[2] + math.sin(a) * cr * 1.05) for a in np.linspace(0, math.tau, 13)], .0026, turns=16, steps=32)
+            rope([(at[0] + math.cos(a) * cr * 1.05, at[1] + h * (.93 + .012 * k), at[2] + math.sin(a) * cr * 1.05) for a in np.linspace(0, math.tau, 13)], .0026, turns=16, steps=20)
     if label is not None:
         paper(label, (.062, .046), (at[0], at[1] + h * .42, at[2]), turn, widest + .0016)
 
@@ -574,20 +480,22 @@ def paper(cell, size, at, turn, around=None, tilt=.04, sag=0.0):
     S.add('paper', sheet(10, 4, at_, lambda s, t: (u0 + .012 + s * .226, v0 + .02 + t * .21)).move(at, (0, turn, 0)))
 
 
-GLASS = []
+def contents(pts, wall_, fill, at, colour):
+    top = fill * pts[-1][1]
+    inner = [(max(r - wall_, .0005), max(y, .007)) for r, y in pts if y < top and r > wall_]
+    r_top = inner[-1][0]
+    inner += [(r_top, top + .002), (r_top * .93, top), (.0004, top - .0005)]
+    S.add('liquid', lathe([(.0004, .006)] + inner, 20, None).move(at).tint(V(colour)))
 
 
 def bottle(profile, at, fill, colour, seed, cork=True, label=None, turn=0.0, tint=(.75, .9, .8)):
     """Thick, uneven glass. The liquid inside ends in a flat top that climbs a little at the wall."""
-    outer = smooth_profile(profile, 34)
-    p = lathe(outer, 40, None, seed, .018)
+    outer = smooth_profile(profile, 16)
+    p = lathe(outer, 22, None, seed, .018)
     S.add('glass', p.move(at).tint(V(tint)))
     pts = V(outer); wall_ = .0045
-    top = fill * pts[-1][1]
-    inner = [(max(r - wall_, .0005), max(y, .007)) for r, y in outer if y < top and r > wall_]
-    r_top = inner[-1][0]
-    inner += [(r_top, top + .002), (r_top * .93, top), (.0004, top - .0005)]
-    S.add('liquid', lathe([(.0004, .006)] + inner, 32, None).move(at).tint(V(colour)))
+    if fill > .01:
+        contents(pts, wall_, fill, at, colour)
     if cork:
         r, h = pts[-1][0] * .84, pts[-1][1]
         c = block((r * 1.85, .036, r * 1.85), r * .8, .008, .1, '', seed, .0012).move((at[0], at[1] + h + .004, at[2]), (.05, seed, .06))
@@ -607,9 +515,9 @@ def book(size, at, turn, tint, seed, stand=False):
             p.v = np.stack([-p.v[:, 1], p.v[:, 2] + d / 2, -p.v[:, 0]], 1)
         return p.move(at, turn)
     for y in (t / 2, h - t / 2):
-        S.add('leather', lay(block((w, t, d), .002, .05, .4, '', seed + int(y * 1000), .0007).move((0, y, 0))).tint(V(tint)))
-    spine = sheet(8, 14, lambda s, u: (-w / 2 - math.sin(s * math.pi) * h * (.22 + .07 * (abs((u * 5) % 1 - .5) < .1)), h * s, (u - .5) * d), lambda s, u: (s * .2, u * d / .4))
-    S.add('leather', lay(spine).tint(V(tint) * .9))
+        S.add('leather', lay(block((w, t, d), .002, .07, .4, '', seed + int(y * 1000), .0007).move((0, y, 0))).tint(V(tint) * 1.35))
+    spine = sheet(8, 14, lambda s, u: (-w / 2 - math.sin(s * math.pi) * h * (.22 + .07 * (abs((u * 5) % 1 - .5) < .1)), h * s, (u - .5) * d), lambda s, u: (s * .2, u * d / .4)).flip()
+    S.add('leather', lay(spine).tint(V(tint) * 1.25))
     S.add('paper', lay(block((w - .012, h - 2 * t, d - .012), .001, .05, .9, 'ud' if not stand else 'd', seed).move((.003, h / 2, 0))).tint(V([1, .95, .84]) * .86))
     fix = S.parts['paper'][-1]
     fix.uv = np.mod(fix.uv * V([.02, 3]), 1) * V([.05, .04]) + V([.0, .955])
@@ -620,7 +528,7 @@ def herbs(at, length, seed, kind='nettle_plant', count=9, spread=.3, tint=(1, 1,
     q = random.Random(seed)
     names = {'nettle_plant': ['nettle_plant_tall_a', 'nettle_plant_tall_b'], 'flower_heliophila': ['flower_heliophila_small'], 'celandine_01': ['celandine_01_a', 'celandine_01_b'], 'weed_plant_02': ['weed_plant_02_c']}[kind]
     if kind not in PLANTS:
-        PLANTS[kind] = [take(kind, n, tris=900, sheet_name='herbs') for n in names]
+        PLANTS[kind] = [take(kind, n, tris=300, sheet_name='herbs') for n in names]
     for i in range(count):
         p = PLANTS[kind][i % len(names)].copy()
         k = length / (p.v[:, 1].max() + 1e-6) * q.uniform(.75, 1.1)
@@ -630,7 +538,7 @@ def herbs(at, length, seed, kind='nettle_plant', count=9, spread=.3, tint=(1, 1,
         a, lean = i / count * math.tau + q.random(), q.uniform(.3, 1) * spread
         p.move((at[0] + math.cos(a) * .008, at[1] + .012, at[2] + math.sin(a) * .008), (math.sin(a) * -lean, 0, math.cos(a) * lean))
         S.add('herbs', p.tint(V(tint) * q.uniform(.6, 1.05)))
-    for i in range(count * 2):
+    for i in range(count):
         a = i * 2.4
         S.add('timber', tube([(at[0] + math.cos(a) * .012, at[1] - .03, at[2] + math.sin(a) * .012), (at[0] + math.cos(a) * .007, at[1], at[2] + math.sin(a) * .007), (at[0] + math.cos(a) * .016, at[1] + q.uniform(.04, .09), at[2] + math.sin(a) * .016)], .0021, 4, .2, 4).tint(V([1.5, 1.5, 1.0])))
     if tie:
@@ -644,7 +552,7 @@ PLANTS = {}
 def table_things():
     x, z, w, d, top = TABLE
     y = top + .001
-    jug = take('ceramic_vase_04', tris=3200)
+    jug = take('ceramic_vase_04', tris=1500)
     put(jug, (-2.71, y, -4.0), (0, 2.3, 0), .95)
     jar((-2.46, y, -4.02), .072, .165, (.62, .46, .34), 5, label=4, turn=.12)
     jar((-2.28, y, -4.06), .052, .125, (.5, .55, .5), 9, label=5, turn=-.18)
@@ -677,12 +585,12 @@ def table_things():
 def drape():
     """A linen cloth, dropped over the front edge of the table."""
     x, z, w, d, top = TABLE
-    edge, flat, length = z - d / 2 + .815 + .007, .2, .47
+    edge, flat, length = z + d / 2 + .009, .2, .47
 
     def at(s, t):
         run = t * length + .05 * (s - .5)
         fold = math.sin(s * 15.5 + 1.1 * mnoise.noise(Vector((s * 3, t * 2, 4)))) + .5 * mnoise.noise(Vector((s * 9, t * 4, 8)))
-        side = -1.98 + s * .33 + .05 * (t - .3)
+        side = -2.28 + s * .33 + .05 * (t - .3)
         if run < flat:
             rise = .0035 + .010 * max(0, mnoise.noise(Vector((s * 5, t * 9, 2)))) + .004 * max(0, fold) * (run / flat)
             return (side, top + .002 + rise, edge - (flat - run))
@@ -710,7 +618,7 @@ def shelf():
     jar((-2.68, y, -4.1), .062, .19, (.42, .3, .22), 12, label=0, turn=.08)
     jar((-2.52, y, -4.13), .05, .115, (.68, .62, .5), 13, lid=False)
     bottle([(.0004, .006), (.036, .0), (.042, .01), (.041, .13), (.034, .155), (.013, .178), (.012, .21), (.016, .214), (.016, .224), (.011, .224)], (-2.39, y, -4.09), .72, (.5, .3, .05), 21, label=7, turn=-.05, tint=(.72, .82, .6))
-    vase = take('ceramic_vase_02', tris=2600)
+    vase = take('ceramic_vase_02', tris=1100)
     put(vase, (-2.2, y, -4.11), (0, 1, 0), .62)
     book((.13, .04, .19), (-2.0, y, -4.12), (0, 0, 0), (.3, .34, .42), 31, stand=True)
     book((.12, .032, .175), (-1.925, y + .004, -4.12), (0, 0, .2), (.5, .34, .16), 32, stand=True)
@@ -746,16 +654,16 @@ def mantel_things():
 
 def side_things():
     """East of the hearth: a barrel with a bucket on it, a besom, a coil of rope."""
-    barrel = take('wine_barrel_01', tris=5200)
-    put(barrel, (2.02, 0, -3.74), (0, .5, 0), 1.0, V([.9, .86, .82]))
-    bucket = take('wooden_bucket_01', tris=3400)
+    barrel = take('wine_barrel_01', tris=3600, sheet_name='furniture')
+    put(barrel, (2.02, 0, -3.74), (0, .5, 0), 1.0, V([.9, .86, .82]), 'furniture')
+    bucket = take('wooden_bucket_01', tris=2200)
     put(bucket, (1.98, .872, -3.74), (0, .9, 0), .92, V([.86, .84, .84]))
     S.add('liquid', sheet(24, 3, lambda s, t: (1.98 + math.cos(-s * math.tau) * .135 * t, 1.09, -3.74 + math.sin(-s * math.tau) * .135 * t), closed_u=True).flip().tint(V([.05, .08, .09])))
     # The besom: twigs round a pole.
     bx, bz = 2.6, -4.0
     pole = [(bx + .02, .3, bz + .1), (bx + .035, .8, bz + .03), (bx + .05, 1.5, bz - .08)]
     S.add('timber', tube(pole, lambda t: .0135 - .002 * t, 9, 1.0, 10).tint(V([1.5, 1.35, 1.1])))
-    for i in range(70):
+    for i in range(52):
         a, r = R.random() * 6.3, math.sqrt(R.random())
         e = (bx + math.cos(a) * .095 * r, .012 + R.random() * .05, bz + .13 + math.sin(a) * .06 * r)
         m = (bx + .012 + math.cos(a) * .05 * r, .24, bz + .11 + math.sin(a) * .035 * r)
@@ -779,7 +687,7 @@ def side_things():
 
 def garlic():
     """A plait of garlic on the post by the table."""
-    gx, gz = -3.0, MINZ + .19
+    gx, gz = -1.86, MINZ + .19
     S.add('timber', tube([(gx, 2.2, gz - .07), (gx, 2.215, gz + .03)], .01, 8, .5))
     rope([(gx, 2.2, gz), (gx + .006, 1.9, gz + .004), (gx - .004, 1.62, gz)], .008, turns=16)
     for i in range(11):
@@ -799,7 +707,7 @@ def hearth_things():
     shape = smooth_profile([(.0004, .553), (.14, .56), (.27, .6), (.37, .68), (.424, .79), (.416, .88), (.39, .925), (.386, .938), (.41, .962), (.428, .974), (.43, .984), (.42, .99)], 46)
     inner = smooth_profile([(.42, .99), (.398, .984), (.372, .955), (.366, .93), (.392, .87), (.398, .79), (.346, .69), (.25, .622), (.13, .59), (.0004, .584)], 34)
     p = lathe(shape + inner[1:], 88, .42, 2, .006).move((x, 0, z))
-    p.tint(.42 + .58 * ramp(p.v[:, 1] + noise3(p.v, 5, 3, 1) * .06, .62, .86))
+    p.tint(.50 + .50 * ramp(p.v[:, 1] + noise3(p.v, 5, 3, 1) * .06, .60, .80))
     S.add('iron', p)
     for s in (-1, 1):
         S.add('iron', block((.05, .05, .075), .012, .012, .3, '', 5 + s, .002).move((x + s * .432, .905, z)))
@@ -822,7 +730,7 @@ def hearth_things():
         p = block((R.uniform(.03, .1), R.uniform(.02, .035), R.uniform(.02, .04)), .008, .02, .3, '', i, .006).move((x + math.cos(a) * q, SLAB + .03, z + math.sin(a) * q * .84), (0, R.random() * 6, R.uniform(-.2, .2)))
         S.add('ash', p.tint(.16))
     # Kindling in a basket, an axe, tongs and a poker on the slab.
-    basket = take('wicker_basket_02', 'wicker_basket_02_base', tris=8000)
+    basket = take('wicker_basket_02', 'wicker_basket_02_base', tris=3600)
     put(basket, (-1.2, SLAB + .004, -2.76), (0, .4, 0), 1.35, V([.8, .74, .68]))
     twigs = take('dry_branches_medium_01', 'dry_branches_medium_01_c', tris=700)
     for i in range(8):
@@ -842,10 +750,10 @@ def webs():
         at, a, b = V(at), V(a, float), V(b, float)
         sag = np.cross(a, b)
         S.add('web', sheet(6, 6, lambda s, t: at + a * s * size + b * t * size + sag * (.05 * math.sin(s * 3.1) * math.sin(t * 3.1)), lambda s, t: (s, 1 - t)))
-    web((-2.9, H - .02, MINZ + .06), (1, 0, .25), (0, -1, .12), .5)
+    web((-3.62, H - .02, MINZ + .10), (1, 0, .25), (0, -1, .12), .5)
     wx, wy, ww, wh = WINDOW
     web((wx - ww / 2 - .04, wy + wh / 2 + .02, MINZ - .06), (1, 0, -.1), (0, -1, 0), .3)
-    web((1.42, 2.5, -3.45), (.8, 0, -.6), (0, -1, 0), .34)
+    web((1.30, 2.5, -3.45), (.8, 0, -.6), (0, -1, 0), .34)
 
 
 def bellows():
@@ -898,7 +806,17 @@ def moving():
     return {'log': log, 'bellows_base': base, 'bellows_lid': lid, 'bellows_bag': bag}
 
 
-def build():
-    fireplace(); mantel(); planks(); wall(); frame(); table(); table_things(); shelf()
+def hearth():
+    """All of it, in the coordinates of this file."""
+    fireplace(); mantel(); planks(); table()
+    before = {k: len(v) for k, v in S.parts.items()}
+    table_things()
+    for k, pieces in S.parts.items():
+        for p in pieces[before.get(k, 0):]:
+            p.v[:, 0] += .07; p.v[:, 1] += .04
+    before = {k: len(v) for k, v in S.parts.items()}
+    shelf()
+    for k, pieces in S.parts.items():
+        for p in pieces[before.get(k, 0):]:
+            p.v[:, 0] -= .42
     mantel_things(); side_things(); garlic(); hearth_things(); webs()
-    return S.build(), {name: {k: o for k, o in scene.build().items()} for name, scene in moving().items()}

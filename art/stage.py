@@ -7,6 +7,7 @@ PLAIN = {'glass': (.8, .9, .85), 'liquid': (1, 1, 1), 'wax': (.86, .78, .62)}
 
 
 ALIAS = {'mortar': 'plaster'}
+CUT = ('herbs', 'web', 'stain')
 
 
 def picture(name, kind, data=False):
@@ -39,7 +40,7 @@ def material(name):
     if c:
         mul = t.nodes.new('ShaderNodeMix'); mul.data_type = 'RGBA'; mul.blend_type = 'MULTIPLY'; mul.inputs[0].default_value = 1
         link(c.outputs[0], mul.inputs[6]); link(colour.outputs[0], mul.inputs[7]); link(mul.outputs[2], b.inputs['Base Color'])
-        if name in ('herbs', 'web'):
+        if name in CUT:
             link(c.outputs[1], b.inputs['Alpha'])
     else:
         link(colour.outputs[0], b.inputs['Base Color'])
@@ -63,12 +64,10 @@ def material(name):
     return m
 
 
-CANDLES = [(-1.76, 1.051, -3.97), (1.02, 2.131, -3.03), (1.13, 2.031, -3.08)]
-LAMP = [(math.cos(i * 1.2566) * .5, 2.86, .8 + math.sin(i * 1.2566) * .5) for i in range(5)]
 
 
-def lights():
-    """Three groups, one for each kind of light in the room."""
+def lights(candles):
+    """Three groups, one for each kind of light in the room. candles are the tips of all wicks, by place."""
     groups = {'fire': [], 'window': [], 'candles': []}
 
     def point(group, at, watts, radius, name):
@@ -77,12 +76,11 @@ def lights():
         bpy.context.scene.collection.objects.link(o); groups[group].append(o)
 
     # The fire: a low heap of flames under and in front of the pot.
-    for i, (x, y, z, w) in enumerate(((-.2, .34, -2.72, 34), (.22, .36, -2.7, 34), (0, .44, -2.5, 44), (.02, .32, -3.2, 30), (-.36, .4, -3.0, 16), (.38, .4, -3.02, 16))):
+    for i, (x, y, z, w) in enumerate(((-.2, .34, -1.47, 34), (.22, .36, -1.45, 34), (0, .44, -1.25, 44), (.02, .32, -1.95, 30), (-.36, .4, -1.75, 16), (.38, .4, -1.77, 16))):
         point('fire', (x, y, z), w, .11, f'fire{i}')
-    for i, at in enumerate(CANDLES):
-        point('candles', (at[0], at[1] + .025, at[2]), 3.4, .012, f'candle{i}')
-    for i, at in enumerate(LAMP):
-        point('candles', (at[0], at[1] + .03, at[2]), 4.0, .02, f'lamp{i}')
+    for place, wicks in candles.items():
+        for i, at in enumerate(wicks):
+            point('candles', (at[0], at[1] + .026, at[2]), 5.0 if place == 'lamp' else 3.4, .014, f'{place}{i}')
 
     def area(at, look, size, watts, name):
         l = bpy.data.lights.new(name, 'AREA'); l.shape = 'RECTANGLE'; l.size, l.size_y = size; l.energy = watts
@@ -91,8 +89,8 @@ def lights():
         o.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
         bpy.context.scene.collection.objects.link(o); groups['window'].append(o)
 
-    area((2.12, 1.74, -4.47), (2.02, .9, -2.4), (.6, .86), 46, 'north window')
-    area((-5.62, 1.86, 2.35), (-3, .9, 1.9), (1.5, 1.3), 60, 'west window')
+    area((2.12, 1.74, -3.22), (2.02, .9, -1.15), (.6, .86), 34, 'north window')
+    area((-3.97, 1.86, 1.97), (-1.2, .7, 1.75), (1.16, 1.0), 46, 'west window')
     return groups
 
 
@@ -103,21 +101,6 @@ def tint(groups, on=True):
     for g, objs in groups.items():
         for o in objs:
             o.data.color = TINTS[g] if on else (1, 1, 1)
-
-
-def room_boxes():
-    """What the rest of the room still blocks: west, south and east walls, and the furniture of Phase 1."""
-    boxes = [((-5.62, 1.75, -1.4), (.1, 3.5, 5.9)), ((-5.62, 1.75, 3.75), (.1, 3.5, 1.2)), ((-5.62, .6, 2.35), (.1, 1.2, 1.6)), ((-5.62, 3.0, 2.35), (.1, 1.0, 1.6)),
-             ((5.6, 1.75, 0), (.1, 3.5, 8.7)), ((0, 1.75, 4.35), (11.2, 3.5, .1)),
-             ((-4.1, .9, -3.78), (1.9, .07, .9)), ((4.05, .9, -3.78), (2, .07, .9)), ((-5.17, 1.17, -.8), (.62, 2.3, 2.4)), ((-4.92, .78, 2.35), (1.14, .07, 2.08)),
-             ((4.98, .9, -.5), (1, .07, 2.08)), ((5.22, 1.1, 2.75), (.5, 2.2, 1.6)), ((3.2, .6, 3.86), (.92, .6, .66)), ((-2.3, .47, 3.78), (.66, .94, .66)), ((-1.45, .4, 3.8), (.6, .8, .6))]
-    m = bpy.data.materials.new('box'); m.use_nodes = True
-    m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.36, .27, .19, 1)
-    out = []
-    for at, size in boxes:
-        bpy.ops.mesh.primitive_cube_add(size=1, location=(at[0], -at[2], at[1]), scale=(size[0], size[2], size[1]))
-        o = bpy.context.object; o.data.materials.append(m); o.name = 'box'; out.append(o)
-    return out
 
 
 def camera(eye, look, fov, size):
