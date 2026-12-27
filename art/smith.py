@@ -157,7 +157,7 @@ head = pick(is_head)
 # The skull is seen from close by, the arms are not: they keep the points of the original mesh.
 arm_c, y_c, x_c = coarse.p.v, coarse.p.v[:, 1], np.abs(coarse.p.v[:, 0])
 down_c = np.where(x_c > .2, (arm_c * np.stack([np.sign(arm_c[:, 0]), np.ones(len(x_c)), np.ones(len(x_c))], 1) - elbow) @ arm_way, -1)
-arms = coarse.copy().only(((coarse.group('(hand|index|middle|ring|pinky|thumb).*') > .3) | (down_c > -.10)) & (x_c > .2))
+arms = coarse.copy().only(((coarse.group('(hand|index|middle|ring|pinky|thumb).*') > .3) | (down_c > -.17)) & (x_c > .2))   # far up into the sleeve, which slides when he sits
 arms.shapes = {}
 ALL = {'body/head': (head, 'skin'), 'body/arms': (arms, 'skin'), 'body/eyes': (eyes, 'eye')}
 
@@ -466,6 +466,11 @@ for _ in range(3):
     path[1:-1] = (path[:-2] + path[1:-1] * 2 + path[2:]) / 4
 pieces_, _ = strap(path, outs, .026, .003, 60)
 leather += pieces_
+# Leather presses linen down: under the strap the shirt lies lower, so that it does not come through when his chest moves.
+q, n_ = shirt_all.p.v, shirt_all.p.normals()
+lane = np.vstack([(a + (b - a) * t)[None] for a, b in zip(path, path[1:]) for t in (0, .33, .67)])
+gap = np.min(np.linalg.norm(q[:, None] - lane[None], axis=2), axis=1)
+q -= n_ * (.011 * np.clip(1 - (gap - .018) / .030, 0, 1))[:, None]
 for sgn in (-1, 1):
     r_ = lathe([(.0078, 0), (.0074, .0016), (.0050, .0034), (.0001, .004)], 14, .1).move((0, 0, 0), (math.pi / 2, 0, 0)).move(tuple(on_bib(.5 + sgn * .30, .962, .0085)))
     r_.uv = r_.uv * 0 + V([.96, .97])
