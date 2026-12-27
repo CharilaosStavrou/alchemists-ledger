@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { listenToPointer } from '../input/pointer'
 import { FrameRate, wantsFrameRate } from '../ui/FrameRate'
-import { startLoading } from './art/load'
+import { refine, startLoading } from './art/load'
 import { useLoading } from './art/progress'
 import { pixelDensity, useLevel } from './quality'
 import { World } from './World'
@@ -39,14 +39,27 @@ function Loaded({ ready }: { ready: () => void }) {
   const gl = useThree((s) => s.gl)
   const art = useLoading((s) => s.art)
   const [failure, setFailure] = useState<Error | null>(null)
+  const [running, setRunning] = useState(false)
+  const plain = useLevel() === 'low'
   useEffect(() => void startLoading(gl).catch(setFailure), [gl])
+  // Low does without the finer pictures. Whoever turns it up later gets them then.
+  useEffect(() => {
+    if (!running || plain) return
+    const soon = setTimeout(() => void refine(gl), 1500)
+    return () => clearTimeout(soon)
+  }, [running, plain, gl])
   // Thrown here, so that the page can say so.
   if (failure) throw failure
   if (!art) return null
   return (
     <>
       <World />
-      <FirstFrames done={ready} />
+      <FirstFrames
+        done={() => {
+          ready()
+          setRunning(true)
+        }}
+      />
       {wantsFrameRate && <FrameRate />}
     </>
   )

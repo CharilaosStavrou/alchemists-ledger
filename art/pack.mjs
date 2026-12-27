@@ -44,7 +44,22 @@ if (what === 'mesh') {
         if (a) p.setAttribute(name, toBytes(a))
       }
     }
-  await doc.transform(dedup(), weld(), prune({ keepAttributes: true }), reorder({ encoder: MeshoptEncoder }), meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 14, quantizeColor: 8 }))
+  // Corners of repeating pictures run past 1. Divided by the largest they fit into two bytes, and the game multiplies them back.
+  for (const node of doc.getRoot().listNodes())
+    for (const p of node.getMesh()?.listPrimitives() ?? []) {
+      const uv = p.getAttribute('TEXCOORD_0')
+      const a = uv?.getArray()
+      if (!a) continue
+      // Whole turns make no difference to a picture that repeats, so nothing has to lie below zero.
+      const low = [0, 0]
+      a.forEach((v, i) => (low[i % 2] = Math.min(low[i % 2], Math.floor(v + 1e-5))))
+      const most = a.reduce((m, v, i) => Math.max(m, v - low[i % 2]), 0)
+      if (most <= 1 && !low[0] && !low[1]) continue
+      const tile = Math.max(1, Math.ceil(most - 1e-5))
+      uv.setArray(a.map((v, i) => Math.min(1, Math.max(0, (v - low[i % 2]) / tile))))
+      node.setExtras({ ...node.getExtras(), tile })
+    }
+  await doc.transform(dedup(), weld(), prune({ keepAttributes: true }), reorder({ encoder: MeshoptEncoder }), meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 14, quantizeNormal: from.includes('person') ? 10 : 8, quantizeTexcoord: 15, quantizeColor: 8 }))
   // For the Low setting: the same points, fewer triangles. Only the short lists of corners are new.
   let few = 0
   for (const node of doc.getRoot().listNodes()) {
@@ -63,25 +78,78 @@ if (what === 'mesh') {
       const q = p.clone().setIndices(doc.createAccessor().setType('SCALAR').setArray(points.length / 3 > 65535 ? kept : new Uint16Array(kept)).setBuffer(place.getBuffer()))
       light.addPrimitive(q)
     }
-    const twin = doc.createNode(`low/${node.getName()}`).setMesh(light).setSkin(node.getSkin()).setMatrix(node.getMatrix())
+    const twin = doc.createNode(`low/${node.getName()}`).setExtras(node.getExtras()).setMesh(light).setSkin(node.getSkin()).setMatrix(node.getMatrix())
     const parent = node.getParentNode()
     if (parent) parent.addChild(twin)
     else doc.getRoot().listScenes()[0].addChild(twin)
   }
+  // Medium and High skip what is out of view, chunk by chunk. A chunk is only a list of corners: the points stay shared.
+  let chunks = 0
+  for (const node of doc.getRoot().listNodes()) {
+    const name = node.getName()
+    const mesh = node.getMesh()
+    if (!mesh || name.startsWith('low/') || name.startsWith('loose/') || node.getSkin() || from.includes('person')) continue
+    const p = mesh.listPrimitives()[0]
+    const place = p.getAttribute('POSITION')
+    const corners = p.getIndices().getArray()
+    const metre = 1 / node.getScale()[0]
+    const spot = (i, el = []) => place.getElement(corners[i], el)
+    const split = (list) => {
+      const low = [1e9, 1e9, 1e9]
+      const high = [-1e9, -1e9, -1e9]
+      for (const t of list) for (let k = 0; k < 3; k++) { const v = spot(t * 3 + k); for (let a = 0; a < 3; a++) { low[a] = Math.min(low[a], v[a]); high[a] = Math.max(high[a], v[a]) } }
+      const wide = high.map((v, a) => v - low[a])
+      const axis = wide.indexOf(Math.max(...wide))
+      if (list.length > 4200 && wide[axis] > 1.9 * metre) {
+        const mid = (low[axis] + high[axis]) / 2
+        const at = (t) => (spot(t * 3)[axis] + spot(t * 3 + 1)[axis] + spot(t * 3 + 2)[axis]) / 3
+        const [a, b] = [list.filter((t) => at(t) < mid), list.filter((t) => at(t) >= mid)]
+        if (a.length && b.length) return [...split(a), ...split(b)]
+      }
+      return [{ list, low, high }]
+    }
+    const parts = split(Array.from({ length: corners.length / 3 }, (_, i) => i))
+    parts.forEach(({ list, low, high }, n) => {
+      const mine = new corners.constructor(list.length * 3)
+      list.forEach((t, i) => mine.set(corners.subarray(t * 3, t * 3 + 3), i * 3))
+      const middle = low.map((v, a) => (v + high[a]) / 2)
+      const reach = Math.hypot(...high.map((v, a) => v - middle[a]))
+      const q = p.clone().setIndices(doc.createAccessor().setType('SCALAR').setArray(mine).setBuffer(place.getBuffer()))
+      const label = parts.length > 1 ? `${name}#${n}` : name
+      const chunk = doc.createNode(label).setMesh(doc.createMesh(label).addPrimitive(q)).setMatrix(node.getMatrix()).setExtras({ ...node.getExtras(), ball: [...middle, reach] })
+      doc.getRoot().listScenes()[0].addChild(chunk)
+      chunks++
+    })
+    mesh.dispose()
+    node.dispose()
+  }
+  if (chunks) console.log(`${chunks} chunks`)
+  await doc.transform(prune({ keepAttributes: true, keepExtras: true }))
   await io.write(to, doc)
   console.log(`${to}: ${Math.round(triangles)} triangles, ${Math.round(few)} on Low, ${kB(from)} -> ${kB(to)}`)
 } else {
   mkdirSync(to, { recursive: true })
   const run = promisify(execFile)
   const jobs = readdirSync(from).filter((f) => f.endsWith('.png') && (!rest.length || rest.includes(f.slice(0, -4))))
+  // The game starts with these at half their size, and fetches the full ones once it runs.
+  const FINE = [
+    ...['stone', 'timber', 'plaster', 'table', 'floor', 'props', 'props2', 'furniture', 'skin', 'apron', 'rug', 'ledger', 'robe', 'bark', 'ash', 'wool', 'cloak', 'sackcloth', 'leather', 'linen', 'herbs'].map((n) => `${n}.normal`),
+    ...['stone', 'timber', 'plaster', 'table', 'floor', 'props', 'props2', 'furniture'].map((n) => `${n}.surface`),
+    ...['furniture.colour', 'props.colour', 'props2.colour', 'room.light'],
+  ]
+  const fine = to.replace(/tex$/, 'fine')
+  mkdirSync(fine, { recursive: true })
   const one = async (file) => {
     const [name, kind] = file.split('.')
-    const out = `${to}/${name}.${kind}.ktx2`
+    if (FINE.includes(`${name}.${kind}`)) await encode(`${from}/${file}`, name, kind, `${fine}/${name}.${kind}.ktx2`, [])
+    await encode(`${from}/${file}`, name, kind, `${to}/${name}.${kind}.ktx2`, FINE.includes(`${name}.${kind}`) ? ['--scale', '0.5'] : [])
+  }
+  const encode = async (source, name, kind, out, scale) => {
     const colour = kind === 'colour' || kind === 'alpha'
     const small = ['--encode', 'etc1s', '--clevel', '4', '--qlevel', '210']
     const sharp = (loss) => ['--encode', 'uastc', '--uastc_quality', '2', '--uastc_rdo_l', loss, '--zcmp', '19']
     const how = kind === 'normal' ? sharp('2.2') : kind === 'light' ? sharp('.5') : small
-    await run(process.env.TOKTX ?? 'toktx', ['--t2', ...how, ...(kind === 'light' ? [] : ['--genmipmap']), '--assign_oetf', colour ? 'srgb' : 'linear', out, `${from}/${file}`])
+    await run(process.env.TOKTX ?? 'toktx', ['--t2', ...how, ...(kind === 'light' ? [] : ['--genmipmap']), '--assign_oetf', colour ? 'srgb' : 'linear', ...scale, out, source])
     console.log(out, kB(out))
   }
   await Promise.all(Array.from({ length: os.cpus().length }, async () => { while (jobs.length) await one(jobs.shift()) }))

@@ -2,5 +2,5 @@
 import { create } from 'zustand'
 import type { Art } from './load'
 
-/** `share` of the download that has arrived, 0 to 1. */
-export const useLoading = create<{ share: number; art: Art | null }>()(() => ({ share: 0, art: null }))
+/** `share` of the first download that has arrived, 0 to 1. `later` counts the bytes that came after the start. */
+export const useLoading = create<{ share: number; art: Art | null; later: number }>()(() => ({ share: 0, art: null, later: 0 }))
