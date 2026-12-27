@@ -4,18 +4,18 @@ Needs MAKEHUMAN (folder with the unpacked CC0 packs), ANIMATIONS (folder with th
 
 Slots stay apart: every mesh is called slot/thing, and all of them share one skeleton.
 """
-import glob, json, math, os, random, re, sys
+import glob, json, math, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import numpy as np
-from mathutils import Matrix, Quaternion, Vector
+from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 bpy.ops.wm.read_homefile(use_empty=True)
 bpy.ops.preferences.addon_enable(module='bl_ext.user_default.mpfb')
 from bl_ext.user_default.mpfb.services.humanservice import HumanService
 from bl_ext.user_default.mpfb.services.targetservice import TargetService
-from bake_uv import charts, corners, pack
-from kit import Piece, V, block, join, lathe, mnoise, noise3, sheet, smooth_profile, tube
+from bake_uv import pack
+from kit import Piece, V, block, join, lathe, mnoise, noise3, sheet, tube
 
 OUT = sys.argv[sys.argv.index('--') + 1]
 MH, UAL, TEX = os.environ['MAKEHUMAN'], os.environ['ANIMATIONS'], os.environ['TEX']
@@ -77,7 +77,6 @@ class Skin:
     def only(self, vertex_ok, whole=True):
         p = self.p
         test = all if whole else any
-        used_before = np.arange(len(p.v))
         which = [test(vertex_ok[i] for i in f) for f in p.f]
         used = sorted({i for f, ok in zip(p.f, which) if ok for i in f})
         p.keep(which)
@@ -305,13 +304,13 @@ for side, x_ in (('l', 1), ('r', -1)):
     v = robe.p.v
     mine = (v[:, 0] * x_ > .3) & (v[:, 1] > .95)
     d_ = (v[mine] - wrist) @ along
-    new_ = np.where(d_ < .17, .066 + (d_ - d_.min()) * (.17 - .066) / (.17 - d_.min()), d_)
+    new_ = np.where(d_ < .19, .074 + (d_ - d_.min()) * (.19 - .074) / (.19 - d_.min()), d_)
     v[mine] += np.outer(new_ - d_, along)
     mid = wrist + np.outer((v[mine] - wrist) @ along, along)
     off = v[mine] - mid
     r_ = np.linalg.norm(off, axis=1)
-    room = .034 + np.clip((new_ - .06) / .16, 0, 1) * .05
-    k = np.clip((.24 - new_) / .06, 0, 1)
+    room = .031 + np.clip((new_ - .085) / .14, 0, 1) * .05
+    k = np.clip((.25 - new_) / .06, 0, 1)
     v[mine] = mid + off * (1 - k + k * np.minimum(1, room / np.maximum(r_, 1e-4)))[:, None]
 HEM = .285
 skirt = robe.p.v[:, 1] < HEM + .3
@@ -733,7 +732,7 @@ if hat.normals()[84 * 12][2] * hat.v[84 * 12][2] < 0 and hat.normals()[84 * 12][
     hat.flip()
 q = hat.v
 hat.tint(np.clip(1 + noise3(q, 12, 3, 5) * .28, .7, 1.2)).tint(np.where(np.arange(len(q)) // 84 < 8, .82, 1.0))
-hat.c = hat.c * V([.15, .034, .030]) / .4
+hat.c = hat.c * V([.130, .021, .019]) / .4
 ALL['hat/cap'] = (rigid(hat, 'head'), 'wool')
 
 # ---------------------------------------------------------------- spectacles
@@ -743,6 +742,7 @@ bpy.context.view_layer.update()
 specs = next(o for o in bpy.data.objects if o not in known and o.type == 'MESH')
 eye = ALL['body/eyes'][0].p.v
 eye_y, eye_z = float(eye[:, 1].mean()), float(eye[:, 2].max())
+SPEC0 = None
 for want, name, ratio in ((0, 'hat/spectacles', .24), (1, 'hat/lenses', 1)):
     mesh = specs.data.copy()
     o = bpy.data.objects.new('t', mesh); bpy.context.scene.collection.objects.link(o); o.matrix_world = specs.matrix_world
@@ -974,7 +974,7 @@ def bring(path, wanted, rename=lambda n: n):
         f0, f1 = (int(round(v)) for v in act.frame_range)
         done = bpy.data.actions.new(new)
         rig.animation_data_create(); rig.animation_data.action = done
-        feet = []
+        feet, last = [], {}
         for f in range(f0, f1 + 1):
             scene.frame_set(f)
             w = np.array(src.matrix_world.to_3x3()); w /= np.cbrt(np.linalg.det(w))
