@@ -11,6 +11,7 @@ const screens: Record<string, Record<string, unknown>> = {
   title: { phase: 'title' },
   intro: { phase: 'intro' },
   walking: { near: 'desk', hand: { kind: 'brew', brew } },
+  fireside: { station: 'fireside' },
   shelf: { station: 'shelf' },
   mortar: { station: 'mortar', hand: { kind: 'ingredient', portion: { ingredient: 'willowBark', measures: 3, fineness: 0 } } },
   cauldron: { station: 'cauldron', hand: { kind: 'ingredient', portion: { ingredient: 'willowBark', measures: 3, fineness: 0.8 } } },
@@ -129,17 +130,22 @@ for (const [name, viewport, textSize] of [
       })
       const read = (r: { read: boolean; fulfilled: boolean }) => ({ ...r, read: true })
       const progress = { requests: { feverDraught: read({ read: true, fulfilled: false }), fieldTonic: read({ read: true, fulfilled: false }), rustRemover: read({ read: true, fulfilled: false }) }, notes: { feverDraught: { best: 0, brewed: 0 }, fieldTonic: { best: 0, brewed: 0 }, rustRemover: { best: 0, brewed: 0 } } }
-      for (const station of ['shelf', 'mortar', 'cauldron', 'alembic']) {
-        await setGame(page, { ...quiet, progress, brewery: brewing, station })
+      const world = await page.evaluate(() => (window as unknown as { ledger: Ledger }).ledger.useGame.getState().world as Record<string, unknown>)
+      // In a storm there are two more tools at the hearth, and one more thing to read.
+      const storm = { ...world, begun: true, weather: 'storm', before: 'storm', since: 0, until: 1e6, damp: 1 }
+      const drying = { ...brewing, drying: { logs: 2, damp: 0.5 } }
+      for (const [station, more] of [['shelf', {}], ['mortar', {}], ['cauldron', {}], ['cauldron', { world: storm }], ['cauldron', { world: storm, brewery: drying }], ['alembic', {}], ['fireside', { world, brewery: { ...brewing, cauldron: { ...brewing.cauldron, charge: null }, alembic: { ...brewing.alembic, charge: null } } }]] as const) {
+        await setGame(page, { ...quiet, progress, world, brewery: brewing, station, ...more })
         await page.waitForTimeout(400)
         const clashes = await page.evaluate(() => {
-          const parts = [...document.querySelectorAll('.hint, .corner, .reading, .slip, .says, .gauge, .grains, .jars, .tools')]
+          const parts = [...document.querySelectorAll('.hint, .corner, .dial, .reading, .slip, .says, .gauge, .grains, .jars, .tools')]
             .map((e) => ({ name: e.className, box: e.getBoundingClientRect() }))
             .filter(({ box }) => box.width > 0 && box.height > 0)
           const out: string[] = []
           parts.forEach((a, i) => {
             if (a.box.left < -1 || a.box.right > innerWidth + 1 || a.box.top < -1 || a.box.bottom > innerHeight + 1) out.push(`${a.name} leaves the screen`)
             parts.slice(i + 1).forEach((b) => {
+              if (b.name === 'dial' && a.name === 'corner') return
               const wide = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left)
               const tall = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top)
               if (wide > 2 && tall > 2) out.push(`${a.name} and ${b.name} by ${Math.round(wide)} x ${Math.round(tall)}`)
@@ -176,3 +182,29 @@ test('the intro is written on its own solid sheet, over the open book', async ({
   const paper = await sheet.evaluate((e) => getComputedStyle(e).backgroundColor)
   expect(paper).toMatch(/^rgb\(/) // No transparency: nothing behind can show through.
 })
+
+for (const [name, viewport] of [['a small window', { width: 1000, height: 600 }], ['a laptop', { width: 1280, height: 720 }], ['a phone, upright', { width: 390, height: 844 }], ['a phone, on its side', { width: 844, height: 390 }]] as const) {
+  test.describe(`walking about, in ${name}`, () => {
+    test.use({ viewport, hasTouch: viewport.width < 1000, isMobile: viewport.width < 1000 })
+    test('nothing at the edge of the screen covers anything else', async ({ page }) => {
+      const player = new Player(page)
+      await player.open({ settings: { reducedMotion: true } })
+      const portion = { ingredient: 'willowBark', measures: 3, fineness: 0.8 }
+      for (const hand of [null, { kind: 'ingredient', portion }, { kind: 'brew', brew }]) {
+        await setGame(page, { ...quiet, hand })
+        await page.waitForTimeout(300)
+        const clashes = await page.evaluate(() => {
+          const parts = [...document.querySelectorAll('.hint, .corner, .holding, .whisper, .stick, .act')].map((e) => ({ name: e.className, box: e.getBoundingClientRect() }))
+          return parts.flatMap((a, i) =>
+            parts.slice(i + 1).flatMap((b) => {
+              const wide = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left)
+              const tall = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top)
+              return wide > 2 && tall > 2 ? [`${a.name} and ${b.name} by ${Math.round(wide)} x ${Math.round(tall)}`] : []
+            }),
+          )
+        })
+        expect(clashes).toEqual([])
+      }
+    })
+  })
+}

@@ -46,6 +46,8 @@ const potionOf = (i: IngredientId): PotionId => BALANCE.ingredients[i].potion
 interface Tool extends StationAction {
   label: string
   main?: boolean
+  /** For something that is either on or off. */
+  on?: boolean
   /** The key works, but the button is drawn elsewhere. */
   silent?: boolean
 }
@@ -60,8 +62,9 @@ function ToolButton({ tool }: { tool: Tool }) {
   return (
     <button
       type="button"
-      className={`board${tool.main ? ' main' : ''}${held ? ' is-held' : ''}`}
+      className={`board${tool.main ? ' main' : ''}${held ? ' is-held' : ''}${tool.on ? ' is-on' : ''}`}
       disabled={tool.disabled}
+      aria-pressed={tool.on}
       data-key={tool.key}
       // Keep the keyboard focus on the game, so the space bar never presses a button twice.
       onMouseDown={(e) => e.preventDefault()}
@@ -82,25 +85,22 @@ function ToolButton({ tool }: { tool: Tool }) {
   )
 }
 
-function Bench({ says, tools, children, back = t.station.back }: { says?: string | null; tools: Tool[]; children?: ReactNode; back?: string }) {
+/** `beside` stands on the panel: the thermometer on its left, the recipe on its right, whatever its height. */
+function Bench({ says, tools, children, beside, back = t.station.back }: { says?: string | null; tools: Tool[]; children?: ReactNode; beside?: ReactNode; back?: string }) {
   useStationActions(tools)
   const panel = useRef<HTMLDivElement>(null)
-  // The camera and the side panels make room for this one, whatever its height on this screen.
+  // The camera makes room for the panel, whatever its height on this screen.
   useLayoutEffect(() => {
-    const measure = (height: number) => {
-      onScreen.panel = height
-      // The thermometer and the recipe slip stand on the panel, so they can never slide under it.
-      document.documentElement.style.setProperty('--panel', `${height}px`)
-    }
-    const watcher = new ResizeObserver(([entry]) => measure(entry?.borderBoxSize[0]?.blockSize ?? 0))
+    const watcher = new ResizeObserver(([entry]) => void (onScreen.panel = entry?.borderBoxSize[0]?.blockSize ?? 0))
     watcher.observe(panel.current!)
     return () => {
       watcher.disconnect()
-      measure(0)
+      onScreen.panel = 0
     }
   }, [])
   return (
-    <div className="bench" ref={panel}>
+    <div className={`bench${tools.length > 8 ? ' is-full' : ''}`} ref={panel}>
+      {beside}
       <div className="facts">
         {says && <p className="says">{says}</p>}
         {children}
@@ -190,16 +190,16 @@ function MortarBench() {
     const liquid = hand?.kind === 'ingredient' && BALANCE.ingredients[hand.portion.ingredient].liquid
     const ready = hand?.kind === 'ingredient' && !liquid
     return (
-      <>
-        {ingredient && <Slip potion={potionOf(ingredient)} />}
-        <Bench says={ready ? describeHand(hand) : liquid ? t.station.mortar.liquid : t.station.mortar.empty} tools={[{ key: 'E', label: t.station.mortar.pour, run: tipIntoMortar, main: true, disabled: !ready }]} />
-      </>
+      <Bench
+        says={ready ? describeHand(hand) : liquid ? t.station.mortar.liquid : t.station.mortar.empty}
+        tools={[{ key: 'E', label: t.station.mortar.pour, run: tipIntoMortar, main: true, disabled: !ready }]}
+        beside={ingredient && <Slip potion={potionOf(ingredient)} />}
+      />
     )
   }
   return (
-    <>
-      <Slip potion={potionOf(load.ingredient)} />
       <Bench
+        beside={<Slip potion={potionOf(load.ingredient)} />}
         says={hand ? t.station.handsFull : t.station.mortar.howTo}
         tools={[
           { key: 'Space', label: t.station.mortar.grind, hold: (down) => void (controls.hold = down), main: load.fineness < wanted![0] },
@@ -216,12 +216,11 @@ function MortarBench() {
           ))}
         </div>
       </Bench>
-    </>
   )
 }
 
 /** What the weather is doing to the fire, in one plain sentence, or nothing. */
-function weatherNote(s: ReturnType<typeof useGame.getState>): string | null {
+export function weatherNote(s: ReturnType<typeof useGame.getState>): string | null {
   const text = t.station.cauldron
   const { cauldron, drying } = s.brewery
   if (cauldron.damper) return text.steadied
@@ -232,7 +231,6 @@ function weatherNote(s: ReturnType<typeof useGame.getState>): string | null {
 }
 
 function CauldronBench() {
-  const note = useGame(weatherNote)
   const windy = useGame((g) => airOf(g.world).wind > BALANCE.weather.windy)
   const damp = useGame((g) => g.world.damp > BALANCE.weather.damp)
   const drying = useGame((g) => g.brewery.drying?.logs ?? 0)
@@ -249,10 +247,13 @@ function CauldronBench() {
       : text.emptyPot
   const done = charge !== null && s.extracted >= BALANCE.scoring.potStrength[1]
   return (
-    <>
-      <Thermometer temp={s.temp} edges={BALANCE.cauldron.zones} words={t.station.thermometer.pot} wanted={potion && BALANCE.potions[potion].vessel === 'cauldron' ? BALANCE.potions[potion].idealTemp : null} />
-      {potion && <Slip potion={potion} {...(charge ? { now: cssRgb(brewRgb(charge.ingredient, potLook(s))) } : {})} />}
       <Bench
+        beside={
+          <>
+            <Thermometer temp={s.temp} edges={BALANCE.cauldron.zones} words={t.station.thermometer.pot} wanted={potion && BALANCE.potions[potion].vessel === 'cauldron' ? BALANCE.potions[potion].idealTemp : null} />
+            {potion && <Slip potion={potion} {...(charge ? { now: cssRgb(brewRgb(charge.ingredient, potLook(s))) } : {})} />}
+          </>
+        }
         says={contents}
         tools={[
           { key: '1', label: text.water, run: potAddWater, disabled: s.water >= BALANCE.limits.water, main: charge !== null && s.water === 0 },
@@ -262,15 +263,13 @@ function CauldronBench() {
           { key: 'Space', label: text.bellows, run: potPump },
           // Only offered when the weather asks for them, so on a clear day there is nothing more to learn.
           ...(damp ? [{ key: '5', label: text.dry, run: dryLogs, disabled: drying >= BALANCE.cauldron.dryingLogs }] : []),
-          ...(windy || s.damper ? [{ key: '6', label: s.damper ? text.damperOpen : text.damperShut, run: potTurnDamper }] : []),
+          ...(windy || s.damper ? [{ key: '6', label: text.damper, run: potTurnDamper, on: s.damper === true }] : []),
           { key: 'E', label: text.take, run: potTake, disabled: !charge || s.water === 0 || hand !== null, main: done },
           { key: 'X', label: hand && charge ? t.station.pourAway : text.empty, run: hand && charge ? emptyHands : potEmpty, disabled: s.water === 0 && !charge },
         ]}
       >
         <Logs fuel={s.fuel} />
-        {note && <p className="says weather">{note}</p>}
       </Bench>
-    </>
   )
 }
 
@@ -310,10 +309,13 @@ function AlembicBench() {
       : text.emptyStill
   const done = s.collected >= BALANCE.scoring.stillStrength[1]
   return (
-    <>
-      <Thermometer temp={s.temp} edges={BALANCE.alembic.zones} words={t.station.thermometer.still} wanted={potion && BALANCE.potions[potion].vessel === 'alembic' ? BALANCE.potions[potion].idealTemp : null} />
-      {potion && <Slip potion={potion} {...(s.collected > 0.01 && charge?.ingredient === 'vinegar' ? { now: cssRgb(brewRgb('vinegar', stillLook(s))) } : {})} />}
       <Bench
+        beside={
+          <>
+            <Thermometer temp={s.temp} edges={BALANCE.alembic.zones} words={t.station.thermometer.still} wanted={potion && BALANCE.potions[potion].vessel === 'alembic' ? BALANCE.potions[potion].idealTemp : null} />
+            {potion && <Slip potion={potion} {...(s.collected > 0.01 && charge?.ingredient === 'vinegar' ? { now: cssRgb(brewRgb('vinegar', stillLook(s))) } : {})} />}
+          </>
+        }
         says={contents}
         tools={[
           { key: '1', label: text.water, run: stillAddWater, disabled: s.water >= BALANCE.limits.water || s.collected > 0, main: charge !== null && s.water === 0 && s.collected === 0 },
@@ -326,7 +328,6 @@ function AlembicBench() {
       >
         <Flame level={s.flame} />
       </Bench>
-    </>
   )
 }
 

@@ -4,14 +4,20 @@ import { useTouch } from '../input/touch'
 import { canWalk, openLedger, setSettingsOpen, useGame, enterStation } from '../state/game'
 import { nextHint, type HintId } from '../state/guide'
 import { controls, onScreen } from '../world/runtime'
-import { describeHand } from './Benches'
+import { describeHand, weatherNote } from './Benches'
+import { Dial } from './Dial'
 import { BookIcon, GearIcon, Key } from './icons'
 
 const ALARMS: readonly HintId[] = ['potTooHot', 'potSpoiled', 'stillTooFast', 'stillSpoiled']
 
+/** At the cauldron, what the weather does to the fire comes before the usual advice, but not before these. */
+const FIRST: readonly HintId[] = [...ALARMS, 'addWater', 'potReady']
+
 /** The current hint as one string, so the interface only redraws when it changes. */
 const hintKey = (s: ReturnType<typeof useGame.getState>): string => {
   const h = nextHint(s)
+  const weather = s.station === 'cauldron' && !(h && FIRST.includes(h.id)) ? weatherNote(s) : null
+  if (weather) return `| ${weather}`
   // "Go there" is no help to someone who is already there.
   return h && !(h.id.startsWith('go') && h.station === s.station) ? `${h.id} ${h.potion}` : ''
 }
@@ -19,6 +25,14 @@ const hintKey = (s: ReturnType<typeof useGame.getState>): string => {
 function HintNote() {
   const key = useGame(hintKey)
   if (!key) return null
+  if (key.startsWith('| '))
+    return (
+      <div className="hint-wrap" role="status">
+        <p key={key} className="hint">
+          {key.slice(2)}
+        </p>
+      </div>
+    )
   const [id, potion] = key.split(' ') as [HintId, keyof (typeof t.hints)[HintId]]
   return (
     <div className="hint-wrap" role="status">
@@ -86,11 +100,14 @@ export function Hud() {
   const hand = useGame((s) => s.hand)
   const saving = useGame((s) => s.saving)
   const { touch } = useTouch()
+  // At a station the clock stands still, and so there is nothing to read.
+  const passing = useGame((s) => canWalk(s) || s.station === 'fireside')
   if (phase !== 'play' || covered) return null
   return (
     <div className="layer">
       <HintNote />
       <div className="corner">
+        {passing && <Dial />}
         <button type="button" className="round" aria-label={t.hud.openLedger} title={`${t.hud.openLedger} (Tab)`} onMouseDown={(e) => e.preventDefault()} onClick={() => openLedger()}>
           <BookIcon />
         </button>
@@ -102,13 +119,16 @@ export function Hud() {
       {walking && (
         <>
           <Prompt />
-          <Controls touch={touch} />
-          {hand && (
-            <p className="holding" style={touch ? { bottom: 'max(1rem, env(safe-area-inset-bottom))' } : undefined}>
-              <span className="unseen">{t.hud.handLabel}: </span>
-              {describeHand(hand)}
-            </p>
-          )}
+          {/* One above the other, so that neither can ever lie on the other. */}
+          <div className="foot">
+            {hand && (
+              <p className="holding">
+                <span className="unseen">{t.hud.handLabel}: </span>
+                {describeHand(hand)}
+              </p>
+            )}
+            {!(touch && hand) && <Controls touch={touch} />}
+          </div>
           {touch && (
             <>
               <Stick />

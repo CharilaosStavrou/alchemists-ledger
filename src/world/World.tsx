@@ -19,6 +19,7 @@ import { Bottling } from './stations/Bottling'
 import { Cauldron } from './stations/Cauldron'
 import { Delivery } from './stations/Delivery'
 import { Desk } from './stations/Desk'
+import { Fireside } from './stations/Fireside'
 import { Mortar } from './stations/Mortar'
 
 const dark = new THREE.MeshBasicMaterial({ vertexColors: true })
@@ -45,6 +46,7 @@ export function World() {
       <Alembic />
       <Bottling />
       <Delivery />
+      <Fireside />
       <Cat />
       <Alchemist />
       <Moments />

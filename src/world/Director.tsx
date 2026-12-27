@@ -140,7 +140,8 @@ export function Director() {
       want.to.set(-1.3 + drift, 1.05, -1.5)
       fov = 58
     } else if (s.station) {
-      const { from, to } = STATIONS[s.station].camera
+      const { camera: usual, tall } = STATIONS[s.station]
+      const { from, to } = (aspect < 0.8 && tall) || usual
       want.eye.set(...from)
       want.to.set(...to)
       fov = 46

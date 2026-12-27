@@ -61,6 +61,8 @@ export interface Station {
   /** Where the prompt floats. */
   prompt: readonly [number, number, number]
   camera: { from: readonly [number, number, number]; to: readonly [number, number, number] }
+  /** The same for a phone held upright, where the usual one would leave him out of the picture. */
+  tall?: Station['camera']
 }
 
 const NORTH = 0
@@ -132,6 +134,7 @@ export const STATIONS: Readonly<Record<StationId, Station>> = {
     stand: { x: 0.83, z: 1.82, yaw: SOUTH + 0.55 },
     prompt: [1.75, 1.6, 2.52],
     camera: { from: [2.23, 1.84, 0.92], to: [1.69, 0.82, 2.56] },
+    tall: { from: [2.3, 1.9, -0.55], to: [1.28, 0.86, 2.3] },
   },
   fireside: {
     id: 'fireside',
