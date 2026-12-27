@@ -1,7 +1,7 @@
 // Takes the pictures for the README from a running preview (npm run preview -- --port 4173).
 // Usage: [SIZE=390x844] [SCALE=2] node scripts/screenshots.mjs <folder> [name ...]
 // A SIZE narrower than a laptop is shown as a phone.
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { chromium } from '@playwright/test'
 
 const [folder = 'docs', ...only] = process.argv.slice(2)
@@ -43,7 +43,13 @@ const page = await browser.newPage({ viewport: { width, height }, isMobile: phon
 page.on('pageerror', (e) => console.log('page error:', e.message))
 await page.addInitScript(() => localStorage.setItem('alchemists-ledger/settings', JSON.stringify({ quality: 'high', sensitivity: 1, textSize: 'normal', reducedMotion: true })))
 await page.goto('http://localhost:4173/?debug')
-await page.locator('.loading.is-done').waitFor({ state: 'attached', timeout: 60_000 })
+await page.locator('.loading.is-done').waitFor({ state: 'attached', timeout: 120_000 })
+// The finer pictures arrive after the start, one for each frame. In a small window that takes seconds, not minutes.
+const { later } = JSON.parse(readFileSync(new URL('../src/world/art/files.json', import.meta.url), 'utf8'))
+await page.setViewportSize({ width: Math.round(width / 4), height: Math.round(height / 4) })
+await page.waitForFunction((n) => performance.getEntriesByType('resource').filter((e) => e.name.includes('/art/fine/')).length >= n, Object.keys(later).length, { timeout: 180_000 })
+await page.waitForTimeout(2000)
+await page.setViewportSize({ width, height })
 const start = await page.evaluate(() => JSON.stringify(window.ledger.useGame.getState()))
 for (const [name, scene] of Object.entries(scenes)) {
   if (only.length && !only.includes(name)) continue
@@ -52,14 +58,15 @@ for (const [name, scene] of Object.entries(scenes)) {
       const { useGame, player, view, STATIONS } = window.ledger
       const clean = JSON.parse(start)
       for (const r of Object.values(clean.progress.requests)) r.read = true
-      const s = scene.station ? STATIONS[scene.station].stand : { x: 1.4, z: 1.5, yaw: 0.62 }
+      const s = scene.station ? STATIONS[scene.station].stand : { x: 0.25, z: 0.95, yaw: 0.62 }
       Object.assign(player, s)
       Object.assign(view, { yaw: s.yaw, pitch: 0.24, sinceLook: 0 })
       useGame.setState({ ...clean, phase: 'play', ...scene, brewery: { ...clean.brewery, ...scene.brewery }, progress: { ...clean.progress, ...scene.progress } })
     },
     [start, scene],
   )
-  await page.waitForTimeout(name === 'closing' ? 7500 : 1500 * Number(process.env.SCALE ?? 1))
+  // Without a graphics card a frame can take seconds, and the camera needs a few.
+  await page.waitForTimeout(name === 'closing' ? 9000 : 3000 * Number(process.env.SCALE ?? 1))
   await page.screenshot({ path: `${folder}/${name}.jpg`, type: 'jpeg', quality: 86 })
 }
 await browser.close()
