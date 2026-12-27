@@ -49,15 +49,16 @@ def limb(bone, a, b, ra, rb, k=.012, flat=(1, 1, 1)):
     FORMS.append((bone, f, k))
 at = lambda n: BONES[n][0]
 
-# Trunk: a deep chest, a slim waist, a round rump, and the loose skin that every cat has under its belly.
-ball('chest', (0, .214, .068), (.0465, .0600, .062), .03)
-ball('chest', (0, .207, .102), (.0360, .0450, .040), .03)
-ball('spine2', (0, .216, .012), (.0455, .0530, .060), .03)
-ball('spine1', (0, .218, -.045), (.0425, .0480, .055), .03)
-ball('pelvis', (0, .220, -.103), (.0430, .0480, .052), .03)
-ball('pelvis', (0, .226, -.142), (.0300, .0330, .030), .02)
-ball('spine1', (0, .178, -.040), (.0220, .0180, .055), .03)
-limb('neck', (0, .238, .108), (0, .288, .168), .0370, .0320, .024)
+# Trunk: a deep chest, a broad back, a round rump, and the loose skin that every grown cat has under its belly.
+# A kitten is a large head on a thin body. So the head stays as it is, and everything behind it is strong.
+ball('chest', (0, .212, .066), (.0555, .0660, .066), .03)
+ball('chest', (0, .206, .102), (.0440, .0510, .043), .03)
+ball('spine2', (0, .214, .010), (.0560, .0600, .064), .03)
+ball('spine1', (0, .216, -.045), (.0540, .0560, .060), .03)
+ball('pelvis', (0, .218, -.104), (.0530, .0550, .056), .03)
+ball('pelvis', (0, .225, -.146), (.0370, .0390, .033), .02)
+ball('spine1', (0, .168, -.040), (.0310, .0210, .062), .03)
+limb('neck', (0, .236, .104), (0, .287, .168), .0450, .0360, .026)
 # Head.
 ball('head', (0, .3040, .1960), (.0440, .0390, .0430), .014)
 for k in SIDES.values():
@@ -83,23 +84,23 @@ for s, k in SIDES.items():
     ear(f'ear_{s}', k)
     x = lambda n: at(f'{n}_{s}')
     # Foreleg.
-    ball(f'scapula_{s}', (.0330 * k, .222, .092), (.0175, .0440, .0300), .018)
-    limb(f'upperarm_{s}', x('upperarm') + V(-.004 * k, .008, 0), x('forearm'), .0240, .0165, .014)
-    limb(f'forearm_{s}', x('forearm'), x('hand'), .0162, .0106, .010)
+    ball(f'scapula_{s}', (.0385 * k, .220, .092), (.0200, .0470, .0330), .018)
+    limb(f'upperarm_{s}', x('upperarm') + V(-.004 * k, .008, 0), x('forearm'), .0265, .0180, .014)
+    limb(f'forearm_{s}', x('forearm'), x('hand'), .0176, .0116, .010)
     limb(f'hand_{s}', x('hand'), x('fingers') + V(0, .001, -.004), .0106, .0112, .008)
     ball(f'fingers_{s}', x('fingers') + V(0, -.001, .006), (.0148, .0105, .0165), .006)
     for j, (dx, dz) in enumerate(((-.0092, .0150), (-.0034, .0195), (.0034, .0195), (.0092, .0150))):
         ball(f'fingers_{s}', x('fingers') + V(dx, -.0040, dz), (.0050, .0062, .0078), .0025)
     # Hind leg: a big thigh, a thin hock.
-    ball(f'thigh_{s}', (.0330 * k, .184, -.106), (.0210, .0460, .0400), .018)
-    limb(f'thigh_{s}', x('thigh'), x('shin'), .0300, .0205, .016)
-    limb(f'shin_{s}', x('shin'), x('foot'), .0195, .0105, .012)
+    ball(f'thigh_{s}', (.0385 * k, .183, -.106), (.0250, .0500, .0440), .018)
+    limb(f'thigh_{s}', x('thigh'), x('shin'), .0335, .0225, .016)
+    limb(f'shin_{s}', x('shin'), x('foot'), .0208, .0114, .012)
     limb(f'foot_{s}', x('foot'), x('toes') + V(0, .002, -.004), .0104, .0108, .008)
     ball(f'toes_{s}', x('toes') + V(0, -.002, .006), (.0142, .0100, .0170), .006)
     for j, (dx, dz) in enumerate(((-.0088, .0150), (-.0032, .0190), (.0032, .0190), (.0088, .0150))):
         ball(f'toes_{s}', x('toes') + V(dx, -.0048, dz), (.0048, .0058, .0074), .0025)
 for i in range(7):
-    limb(f'tail{i + 1}', TAIL[i], TAIL[i + 1], .0128 - i * .00055, .0128 - (i + 1) * .00055, .010 if i else .02)
+    limb(f'tail{i + 1}', TAIL[i], TAIL[i + 1], .0148 - i * .00060, .0148 - (i + 1) * .00060, .010 if i else .02)
 
 EYES = {s: V(.0180 * k, .3080, .2248) for s, k in SIDES.items()}
 EYE = .0112

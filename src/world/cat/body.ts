@@ -1,7 +1,7 @@
 /** The cat as a thing: skin, layers of fur, eyes and whiskers. Its bones are moved by pose.ts. */
 import * as THREE from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { sunlit } from '../art/surfaces'
+import { also, sunlit } from '../art/surfaces'
 import type { Level } from '../quality'
 import { BLOCKS } from '../sky/beam'
 import type { Skeleton } from './pose'
@@ -53,13 +53,31 @@ const spread = (l: number, layers: number): number => {
 
 const read = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, i: number, into: THREE.Vector3) => into.set(a.getX(i), a.getY(i), a.getZ(i))
 
+/** While it sleeps, the skin is not only bent by the bones but wrapped round a soft loaf, made by art/cat_sleep.mjs. This says how far, 0 to 1. */
+export interface Asleep {
+  sleep: THREE.IUniform<number>
+  breath: THREE.IUniform<number>
+}
+/** Moves each point from where the bones have it to where it lies asleep. Head and tail belong to the bones always. */
+function sleeps(m: THREE.Material, { sleep, breath }: Asleep): void {
+  also(m, 'sleeps', (s) => {
+    Object.assign(s.uniforms, { sleep, breath })
+    s.vertexShader = s.vertexShader
+      .replace('void main() {', 'uniform float sleep, breath; attribute vec4 lies; attribute vec3 faces;\nvoid main() {\n float laid = smoothstep(0.0, 0.35, lies.w) * sleep;')
+      .replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\n objectNormal = normalize(mix(objectNormal, faces, laid) + vec3(0.0, 0.0001, 0.0));')
+      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed = mix(transformed, lies.xyz + faces * breath * smoothstep(0.02, 0.10, lies.y), laid);')
+  })
+}
+
 /** Copies the skin outward, layer by layer. Hair lies down the way it was combed. Every copy keeps its bones. */
-function grown(skin: THREE.BufferGeometry, layers: number, toMetres: THREE.Matrix4): THREE.BufferGeometry {
+function grown(skin: THREE.BufferGeometry, layers: number, toMetres: THREE.Matrix4, reach: number): THREE.BufferGeometry {
   const [place, normal, uv, fur, joints, weights] = ['position', 'normal', 'uv', 'color', 'skinIndex', 'skinWeight'].map((k) => skin.getAttribute(k)) as THREE.BufferAttribute[] as [THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute]
   const n = place.count
   const all = n * layers
   const [at, no, tex, high] = [new Float32Array(all * 3), new Float32Array(all * 3), new Float32Array(all * 2), new Float32Array(all)]
   const [ji, jw] = [new Uint8Array(all * 4), new Float32Array(all * 4)]
+  const [lying, facing, combed] = ['_lies', '_faces', '_combed'].map((k) => skin.getAttribute(k)) as [THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute]
+  const [lies, faces] = [new Float32Array(all * 4), new Float32Array(all * 3)]
   const [p, q, comb] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
   const source = skin.index!
   const index = new Uint32Array(source.count * layers)
@@ -75,6 +93,13 @@ function grown(skin: THREE.BufferGeometry, layers: number, toMetres: THREE.Matri
       const k = l * n + i
       p.toArray(at, k * 3)
       q.toArray(no, k * 3)
+      // The same once more, asleep.
+      read(lying, i, p).multiplyScalar(reach)
+      read(facing, i, q).normalize()
+      read(combed, i, comb)
+      p.addScaledVector(q, long * h * (0.95 - 0.52 * h)).addScaledVector(comb, long * h * h * 0.95).toArray(lies, k * 4)
+      lies[k * 4 + 3] = lying.getW(i)
+      q.addScaledVector(comb, h * 0.35).normalize().toArray(faces, k * 3)
       tex[k * 2] = uv.getX(i)
       tex[k * 2 + 1] = uv.getY(i)
       high[k] = long < 0.0009 && l > 0 ? -1 : h
@@ -95,14 +120,20 @@ function grown(skin: THREE.BufferGeometry, layers: number, toMetres: THREE.Matri
   add('normal', no, 3)
   add('uv', tex, 2)
   add('high', high, 1)
+  add('lies', lies, 4)
+  add('faces', faces, 3)
   add('skinIndex', ji, 4)
   add('skinWeight', jw, 4)
   g.setIndex(new THREE.BufferAttribute(index, 1))
   return g
 }
 
-function coat(map: THREE.Texture, level: Level): THREE.Material {
-  if (level === 'low') return new THREE.MeshLambertMaterial({ map })
+function coat(map: THREE.Texture, level: Level, asleep: Asleep): THREE.Material {
+  if (level === 'low') {
+    const plain = new THREE.MeshLambertMaterial({ map })
+    sleeps(plain, asleep)
+    return plain
+  }
   const m = new THREE.MeshStandardMaterial({ map, roughness: 0.9, envMapIntensity: 0.5 })
   m.onBeforeCompile = (s) => {
     s.uniforms.hairs = { value: hairs }
@@ -125,6 +156,7 @@ function coat(map: THREE.Texture, level: Level): THREE.Material {
   }
   m.customProgramCacheKey = () => 'cat-coat'
   sunlit(m)
+  sleeps(m, asleep)
   return m
 }
 
@@ -149,14 +181,48 @@ function eyeMaterial(wide: THREE.IUniform<number>): THREE.Material {
   return m
 }
 
+/**
+ * A whisker is a third of a millimetre thick, less than a pixel from nearly everywhere. Drawn a whole pixel wide it would be a
+ * white stick. So where it is thinner than a pixel it is as much fainter instead, and from across the room it is not there.
+ */
+function whiskerMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { screen: { value: new THREE.Vector2(1280, 720) }, light: { value: 0.1 } },
+    vertexShader: /* glsl */ `
+      attribute vec3 ahead; attribute float edge, tip; uniform vec2 screen; varying float vSeen;
+      void main() {
+        vec4 view = modelViewMatrix * vec4(position, 1.0), a = projectionMatrix * view, b = projectionMatrix * modelViewMatrix * vec4(ahead, 1.0);
+        vec2 way = (b.xy / b.w - a.xy / a.w) * screen; way = dot(way, way) > 1e-8 ? normalize(way) : vec2(1.0, 0.0);
+        float real = 0.00034 * (1.0 - 0.75 * tip) * projectionMatrix[1][1] * screen.y * 0.5 / max(-view.z, 0.05), drawn = max(real, 1.0);
+        vSeen = real / drawn * (1.0 - smoothstep(1.1, 2.4, -view.z)) * (1.0 - tip * 0.6);
+        a.xy += vec2(-way.y, way.x) * edge * drawn / screen * a.w;
+        gl_Position = a;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float light; varying float vSeen;
+      void main() {
+        gl_FragColor = vec4(vec3(0.92, 0.86, 0.76) * light, vSeen * 0.8);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  })
+}
+
 export interface CatBody {
   /** Everything, to be put into the room. */
   object: THREE.Group
   skeleton: Skeleton
   /** Closes the eyes: 0 open, 1 closed. */
   setLids: (k: number) => void
+  /** How far it has settled into its sleeping shape, 0 to 1, and how far its flank rises, in metres. */
+  setSleep: (k: number, breath: number) => void
   /** From far away a few layers of fur look the same as many. */
   setDistance: (metres: number) => void
+  /** How bright the room is, for the whiskers. */
+  setLight: (k: number) => void
   /** How wide the pupils are, 0 to 1. */
   wide: THREE.IUniform<number>
   dispose: () => void
@@ -165,7 +231,7 @@ export interface CatBody {
 /** Builds a cat from its file. The file is not changed, so another level of detail can build another. */
 export function makeCat(file: GLTF, map: THREE.Texture, level: Level): CatBody {
   const source = file.scene.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh
-  const { eyes, eye, turn } = source.userData as { eyes: Record<'l' | 'r', [number, number, number]>; eye: number; turn: [number, number, number] }
+  const { eyes, eye, turn, reach } = source.userData as { eyes: Record<'l' | 'r', [number, number, number]>; eye: number; turn: [number, number, number]; reach: number }
   const names = source.skeleton.bones.map((b) => b.name)
   // The file keeps points as whole numbers. The first bind matrix says how large they are.
   const first = source.skeleton.boneInverses[0]!
@@ -188,17 +254,26 @@ export function makeCat(file: GLTF, map: THREE.Texture, level: Level): CatBody {
   const object = new THREE.Group()
   object.add(bones.root!)
   const skeleton = new THREE.Skeleton(names.map((n) => bones[n]!), names.map((n) => new THREE.Matrix4().makeTranslation(bind[n]!.clone().negate())))
-  const fur = new THREE.SkinnedMesh(grown(source.geometry, LAYERS[level], toMetres), coat(map, level))
-  const skin = new THREE.SkinnedMesh(grown(source.geometry, 1, toMetres), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }))
+  const asleep: Asleep = { sleep: { value: 0 }, breath: { value: 0 } }
+  const fur = new THREE.SkinnedMesh(grown(source.geometry, LAYERS[level], toMetres, reach), coat(map, level, asleep))
+  const nothing = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
+  const skin = new THREE.SkinnedMesh(grown(source.geometry, 1, toMetres, reach), nothing)
   for (const m of [fur, skin]) {
     m.bind(skeleton, new THREE.Matrix4())
     m.frustumCulled = false
     object.add(m)
   }
   fur.receiveShadow = true
-  // The shadow needs only the skin.
-  skin.castShadow = true
-  skin.layers.enable(BLOCKS)
+  // The shadow needs only the skin. Asleep it is one that does not move, and has no bones.
+  const lump = new THREE.BufferGeometry().setIndex(skin.geometry.index)
+  const lying = skin.geometry.getAttribute('lies')
+  lump.setAttribute('position', new THREE.BufferAttribute(Float32Array.from({ length: lying.count * 3 }, (_, i) => lying.getComponent(Math.floor(i / 3), i % 3)), 3))
+  const sleeper = new THREE.Mesh(lump, nothing)
+  object.add(sleeper)
+  for (const m of [skin, sleeper]) {
+    m.castShadow = true
+    m.layers.enable(BLOCKS)
+  }
 
   const wide = { value: 0.5 }
   const ball = new THREE.SphereGeometry(1, 28, 20)
@@ -217,24 +292,35 @@ export function makeCat(file: GLTF, map: THREE.Texture, level: Level): CatBody {
     socket.scale.setScalar(eye)
     const [upper, lower] = [new THREE.Mesh(half, lidLook), new THREE.Mesh(half, lidLook)]
     lower.rotation.x = Math.PI
+    // The upper one closes over the lower one. On the same ball they would fight for every pixel.
+    upper.scale.setScalar(1.035)
     socket.add(new THREE.Mesh(ball, look), upper, lower)
     bones.head!.add(socket)
     return [upper, lower]
   })
 
   // Whiskers: a few long, thin, drooping hairs on each side.
-  const lines: number[] = []
+  const [here, ahead, edge, tip, order] = [[], [], [], [], []] as [number[], number[], number[], number[], number[]]
   for (const k of [1, -1])
     for (const [y, z, up, long] of [[0.2880, 0.2475, 0.10, 0.052], [0.2858, 0.2480, -0.02, 0.056], [0.2835, 0.2465, -0.16, 0.050], [0.2868, 0.2440, 0.03, 0.046]] as const) {
-      let [x0, y0, z0]: [number, number, number] = [k * 0.0125, y, z]
-      for (let i = 1; i <= 6; i++) {
-        const t = i / 6
-        const [x1, y1, z1] = [k * (0.0125 + long * t), y + up * long * t - 0.010 * t * t, z - 0.012 * t * t]
-        lines.push(...[x0, y0, z0, x1, y1, z1].map((v, j) => v - bind.head!.getComponent(j % 3)))
-        ;[x0, y0, z0] = [x1, y1, z1]
+      const along = (t: number) => [k * (0.0125 + long * t), y + up * long * t - 0.010 * t * t, z - 0.012 * t * t].map((v, j) => v - bind.head!.getComponent(j))
+      for (let i = 0; i <= 6; i++) {
+        const n = here.length / 3
+        for (const side of [-1, 1]) {
+          here.push(...along(i / 6))
+          ahead.push(...along(i / 6 + 0.05))
+          edge.push(side)
+          tip.push(i / 6)
+        }
+        if (i < 6) order.push(n, n + 1, n + 2, n + 1, n + 3, n + 2)
       }
     }
-  const whiskers = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lines, 3)), new THREE.LineBasicMaterial({ color: '#d8cdbb', transparent: true, opacity: 0.2 }))
+  const hair = new THREE.BufferGeometry().setIndex(order)
+  for (const [name, list, size] of [['position', here, 3], ['ahead', ahead, 3], ['edge', edge, 1], ['tip', tip, 1]] as const) hair.setAttribute(name, new THREE.Float32BufferAttribute(list, size))
+  const whiskers = new THREE.Mesh(hair, whiskerMaterial())
+  whiskers.frustumCulled = false
+  whiskers.renderOrder = 6
+  whiskers.onBeforeRender = (gl) => void gl.getDrawingBufferSize(whiskers.material.uniforms.screen!.value as THREE.Vector2)
   bones.head!.add(whiskers)
 
   const setLids = (k: number) => {
@@ -244,22 +330,31 @@ export function makeCat(file: GLTF, map: THREE.Texture, level: Level): CatBody {
     }
   }
   setLids(0)
+  const setSleep = (k: number, breath: number) => {
+    asleep.sleep.value = k
+    asleep.breath.value = breath
+    skin.visible = k < 0.5
+    sleeper.visible = k >= 0.5
+  }
+  setSleep(0, 0)
   return {
     object,
     skeleton: { bones, bind },
     setLids,
+    setSleep,
     setDistance: (metres) => {
       const layers = LAYERS[level]
       const shown = Math.min(layers, Math.max(3, Math.round(layers * 1.9 / Math.max(metres, 0.5))))
       fur.geometry.setDrawRange(0, source.geometry.index!.count * shown)
     },
+    setLight: (k) => void (whiskers.material.uniforms.light!.value = k),
     wide,
     dispose: () => {
       for (const m of [fur, skin]) {
         m.geometry.dispose()
         ;(m.material as THREE.Material).dispose()
       }
-      for (const g of [ball, half, whiskers.geometry]) g.dispose()
+      for (const g of [ball, half, lump, whiskers.geometry]) g.dispose()
       for (const m of [look, lidLook, whiskers.material as THREE.Material]) m.dispose()
       skeleton.dispose()
     },

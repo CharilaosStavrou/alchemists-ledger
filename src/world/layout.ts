@@ -143,7 +143,7 @@ export const STATIONS: Readonly<Record<StationId, Station>> = {
     zone: { x: 1.5, z: 0.45 },
     stand: { x: 1.5, z: 0.35, yaw: STOOL.yaw },
     prompt: [1.5, 1.02, -0.15],
-    camera: { from: [2.4, 1.52, 1.4], to: [0.5, 0.82, -1.7] },
+    camera: { from: [2.4, 1.52, 1.4], to: [0.34, 0.80, -1.7] },
   },
 }
 

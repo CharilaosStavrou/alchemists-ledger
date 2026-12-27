@@ -2,7 +2,7 @@
  "first": {
   "room.glb": 10259616,
   "person.glb": 1171164,
-  "cat.glb": 210924,
+  "cat.glb": 312180,
   "probe.png": 163537,
   "tex/apron.colour.ktx2": 213162,
   "tex/apron.normal.ktx2": 259377,
@@ -27,7 +27,7 @@
   "tex/floor.colour.ktx2": 227278,
   "tex/floor.normal.ktx2": 131680,
   "tex/floor.surface.ktx2": 64564,
-  "tex/fur.colour.ktx2": 177571,
+  "tex/fur.colour.ktx2": 176362,
   "tex/furniture.colour.ktx2": 239229,
   "tex/furniture.normal.ktx2": 230144,
   "tex/furniture.surface.ktx2": 85692,

@@ -1,10 +1,10 @@
-import { NodeIO } from '@gltf-transform/core'
+import { NodeIO, type Accessor } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder } from 'meshoptimizer'
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { newGait, stance, step } from '../../src/world/cat/gait'
-import { fits, live, newMind, PLACES, SHELTER, SPEED, wayTo, type Mind, type Senses } from '../../src/world/cat/mind'
+import { FACE_ASLEEP, fits, live, newMind, PLACES, SHELTER, SPEED, wayTo, type Mind, type Senses } from '../../src/world/cat/mind'
 import { applyPose, PAWS, POSES, type Pose, type Skeleton } from '../../src/world/cat/pose'
 import { STATIONS } from '../../src/world/layout'
 
@@ -37,6 +37,21 @@ describe('the cat', () => {
     watch(1800, () => s, (m) => (seen.add(m.doing), places.add(m.place)))
     for (const doing of ['curl', 'loaf', 'sit', 'wash', 'stand', 'stretch', 'walk']) expect(seen, doing).toContain(doing)
     expect([...places].sort()).toEqual(Object.keys(PLACES).sort())
+  })
+
+  it('turns round before it lies down, and sleeps with its face to the room', () => {
+    const s = alone(seeded(5))
+    let [slept, was] = [0, 'curl']
+    watch(3600, () => s, (m) => {
+      if (m.doing === 'curl' && was !== 'curl') {
+        const off = m.yaw + FACE_ASLEEP - PLACES[m.place as keyof typeof PLACES].yaw
+        expect(Math.abs(Math.atan2(Math.sin(off), Math.cos(off)))).toBeLessThan(0.08)
+        expect(was).toBe('stand')
+        slept++
+      }
+      was = m.doing
+    })
+    expect(slept).toBeGreaterThan(3)
   })
 
   it('goes round the furniture, whichever way it goes', () => {
@@ -162,6 +177,32 @@ async function skeleton(): Promise<{ body: THREE.Group; bones: Skeleton }> {
   body.updateMatrixWorld(true)
   return { body, bones: { bones, bind: Object.fromEntries(Object.entries(bones).map(([n, b]) => [n, b.getWorldPosition(new THREE.Vector3())])) } }
 }
+describe('its sleeping shape', () => {
+  it('is a low round loaf that lies on the floor, with every leg inside', async () => {
+    const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }).read('public/art/cat.glb')
+    const node = doc.getRoot().listNodes().find((n) => n.getMesh())!
+    const { reach } = node.getExtras() as { reach: number }
+    const [lies, faces] = ['_LIES', '_FACES'].map((k) => node.getMesh()!.listPrimitives()[0]!.getAttribute(k)!) as [Accessor, Accessor]
+    const box = new THREE.Box3()
+    const p = new THREE.Vector3()
+    let onFloor = 0
+    for (let i = 0; i < lies.getCount(); i++) {
+      const at = lies.getElement(i, [])
+      expect(at.every(Number.isFinite)).toBe(true)
+      if (at[3]! < 0.99) continue
+      box.expandByPoint(p.set(at[0]!, at[1]!, at[2]!).multiplyScalar(reach))
+      if (p.y < 0.006) onFloor++
+      expect(Math.hypot(...faces.getElement(i, []).slice(0, 3))).toBeCloseTo(1, 1)
+    }
+    const size = box.getSize(new THREE.Vector3())
+    expect(box.min.y).toBeGreaterThanOrEqual(0)
+    expect(size.y).toBeLessThan(0.16)
+    // As long as it is wide, give or take a third: a ring, not a sausage.
+    expect(Math.max(size.x, size.z) / Math.min(size.x, size.z)).toBeLessThan(1.34)
+    expect(onFloor).toBeGreaterThan(200)
+  })
+})
+
 const TIPS = { fl: 'fingers_l', fr: 'fingers_r', hl: 'toes_l', hr: 'toes_r' } as const
 
 describe('its legs', () => {

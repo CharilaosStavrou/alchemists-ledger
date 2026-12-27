@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { daylight, partOf } from '../sim/day'
 import { useGame } from '../state/game'
 import { useSettings } from '../state/settings'
+import { glow } from './art/light'
 import { art } from './art/load'
 import { makeCat } from './cat/body'
 import { newGait, stance, step } from './cat/gait'
@@ -14,7 +15,9 @@ import { useLevel } from './quality'
 import { player } from './runtime'
 import { onThunder } from './sky/lightning'
 
-const { clamp, damp, smoothstep } = THREE.MathUtils
+const { clamp, damp, lerp, smoothstep } = THREE.MathUtils
+/** It is a grown tomcat, and a big one. Its poses and its paws are counted in its own size, the room in metres. */
+const SIZE = 1.25
 
 /** Seconds to get into each posture. */
 const TAKES: Record<PoseName, number> = { stand: 0.9, walk: 0.7, run: 0.25, sit: 1.15, loaf: 1.5, curl: 2.4, stretch: 1.1, crouch: 0.7 }
@@ -33,7 +36,7 @@ export function Cat() {
     const mind = newMind()
     return {
       mind,
-      gait: newGait(mind.x, mind.z, mind.yaw),
+      gait: newGait(mind.x / SIZE, mind.z / SIZE, mind.yaw),
       pose: { ...POSES.curl } as Pose,
       from: { ...POSES.curl } as Pose,
       shown: { ...POSES.curl } as Pose,
@@ -41,6 +44,8 @@ export function Cat() {
       since: 9,
       /** How much of its weight is on its own four feet: then the paws belong to the floor, not to the posture. */
       feet: 0,
+      /** How far it has settled down to sleep. */
+      asleep: 1,
       neck: 0,
       nod: 0,
       blink: 3,
@@ -77,16 +82,16 @@ export function Cat() {
     const upright = wanted === 'stand' || wanted === 'walk' || wanted === 'run'
     const before = life.feet
     life.feet = clamp(life.feet + (upright ? dt : -dt) / (TAKES[wanted] * 0.8), 0, 1)
-    if (before === 0 && life.feet > 0) Object.assign(gait, newGait(mind.x, mind.z, mind.yaw))
+    if (before === 0 && life.feet > 0) Object.assign(gait, newGait(mind.x / SIZE, mind.z / SIZE, mind.yaw))
     // It gets up before it goes anywhere.
     const speed = mind.speed
-    if (life.feet > 0) step(gait, dt, mind.x, mind.z, mind.yaw, speed)
+    if (life.feet > 0) step(gait, dt, mind.x / SIZE, mind.z / SIZE, mind.yaw, speed / SIZE)
     copyPose(pose, shown)
 
     const [sin, cos] = [Math.sin(mind.yaw), Math.cos(mind.yaw)]
     for (const p of PAWS) {
       const f = gait.feet[p]
-      const [dx, dz] = [f.x - mind.x, f.z - mind.z]
+      const [dx, dz] = [f.x - mind.x / SIZE, f.z - mind.z / SIZE]
       const on = smoothstep(life.feet, 0, 1)
       shown[`${p}X`] += (dx * cos - dz * sin - shown[`${p}X`]) * on
       shown[`${p}Z`] += (dx * sin + dz * cos - shown[`${p}Z`]) * on
@@ -176,13 +181,20 @@ export function Cat() {
     const breath = Math.sin(t * pace) * 0.014 + (mind.purrs ? Math.sin(t * 160) * 0.0022 : 0)
     body.object.position.set(mind.x, 0.002, mind.z)
     body.object.rotation.y = mind.yaw
-    body.setDistance(camera.position.distanceTo(body.object.position))
+    body.object.scale.setScalar(SIZE)
+    const { r, g, b } = glow.glowWindow.value
+    body.setLight(0.05 + (r * 0.3 + g * 0.5 + b * 0.2) * 0.012)
+    life.asleep = clamp(life.asleep + (wanted === 'curl' ? dt : -dt * 1.6) / TAKES.curl, 0, 1)
+    body.setSleep(smoothstep(life.asleep, 0.12, 0.95), breath * 0.22)
+    body.setDistance(camera.position.distanceTo(body.object.position) / SIZE)
     applyPose(body.skeleton, shown, body.object, { shoulders, breath })
     const low = 1 - smoothstep(shown.y, 0.07, 0.23)
-    const middle = shown.z * 0.35
+    const middle = shown.z * 0.35 * SIZE
     shade.current.position.set(mind.x + sin * middle, 0.012, mind.z + cos * middle)
     shade.current.rotation.z = mind.yaw
-    shade.current.scale.set(0.24 + low * 0.10, 0.52 - low * 0.08, 1)
+    // Curled up it lies on a round spot.
+    const round_ = smoothstep(life.asleep, 0.12, 0.95)
+    shade.current.scale.set(SIZE * lerp(0.27 + low * 0.10, 0.46, round_), SIZE * lerp(0.54 - low * 0.08, 0.46, round_), 1)
     ;(shade.current.material as THREE.MeshBasicMaterial).opacity = 0.5 + low * 0.42
   })
   return (

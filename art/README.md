@@ -28,7 +28,7 @@ Two things do not need Blender, and can be made again on their own:
 
 | Script | Makes |
 |---|---|
-| `cat.py`, then `cat_pack.mjs` | The cat: `public/art/cat.glb` and its coat |
+| `cat.py`, then `cat_pack.mjs` | The cat: `public/art/cat.glb` and its coat. `cat_sleep.mjs` shapes it for sleeping, from the pose `curl` in `src/world/cat/pose.ts`: after a change there, pack again |
 | `sound.py`, with `lute.py` | Every sound, in `public/sound`. It prints peak, mean level, clipping and the seam of each loop |
 
 `node scripts/listen.mjs` then measures the finished mix, from a quiet evening to the loudest storm.

@@ -7,9 +7,9 @@ import { OBSTACLES } from '../layout'
 export type Doing = 'curl' | 'loaf' | 'sit' | 'wash' | 'stand' | 'stretch' | 'walk' | 'crouch'
 type Spot = { x: number; z: number; yaw: number }
 
-/** Favourite places: by the warm slab, under the lantern beside the door, and on the edge of the rug. Nobody has to stand there to work. */
+/** Favourite places: on the warm floor by the hearth, where it is in the first picture of the game, under the lantern beside the door, and on the edge of the rug. Nobody has to stand there to work. */
 export const PLACES: Record<'hearth' | 'lantern' | 'rug', Spot> = {
-  hearth: { x: -1.42, z: -0.86, yaw: 0.75 },
+  hearth: { x: -1.95, z: -0.55, yaw: 0.75 },
   lantern: { x: -1.78, z: 2.5, yaw: 2.5 },
   rug: { x: 1.02, z: 1.05, yaw: -2.5 },
 }
@@ -40,6 +40,9 @@ export const SPEED = { walk: 0.42, run: 1.5 } as const
 /** Someone this near makes it look up, and purr. Someone this near on foot makes it leave. */
 const [NEAR, TOO_NEAR] = [1.5, 0.42]
 
+/** Curled up, its face lies this far to the left of where its body began. So it turns the other way first, and sleeps with its face to the room. */
+export const FACE_ASLEEP = 2.05
+
 export interface Mind {
   x: number
   z: number
@@ -60,9 +63,11 @@ export interface Mind {
   waits: number
   looks: boolean
   purrs: boolean
+  /** It is on its feet only to turn round once and lie down. */
+  bed: boolean
 }
 
-export const newMind = (): Mind => ({ ...PLACES.hearth, speed: 0, doing: 'curl', left: 25, place: 'hearth', goal: null, way: [], afraid: 0, met: 0, waits: 0, looks: false, purrs: false })
+export const newMind = (): Mind => ({ ...PLACES.hearth, yaw: PLACES.hearth.yaw - FACE_ASLEEP, speed: 0, doing: 'curl', left: 25, place: 'hearth', goal: null, way: [], afraid: 0, met: 0, waits: 0, looks: false, purrs: false, bed: false })
 
 export interface Senses {
   player: { x: number; z: number; speed: number }
@@ -84,7 +89,7 @@ function next(m: Mind, late: boolean, c: () => number): [Doing, number] {
   const r = c()
   switch (m.doing) {
     case 'curl':
-      return ['sit', between(c, 3, 7)]
+      return ['stand', 0.8]
     case 'loaf':
       return r < 0.45 ? ['curl', between(c, 40, 90)] : ['sit', between(c, 4, 9)]
     case 'stretch':
@@ -105,6 +110,7 @@ function next(m: Mind, late: boolean, c: () => number): [Doing, number] {
 function setOut(m: Mind, to: Place): void {
   m.goal = to
   m.way = wayTo(m.place, to).slice(1)
+  m.bed = false
   m.doing = 'walk'
 }
 
@@ -129,7 +135,7 @@ export function live(m: Mind, dt: number, s: Senses): void {
   if (m.doing === 'walk') return void walk(m, dt, far, s)
   m.speed = 0
   // Arrived, it turns to where it likes to look, on its own four feet.
-  const { yaw } = spotOf(m.place)
+  const yaw = spotOf(m.place).yaw - (m.bed ? FACE_ASLEEP : 0)
   if (m.doing === 'stand' || m.doing === 'crouch') m.yaw = turnTo(m.yaw, yaw, dt * 1.5)
   if (m.doing === 'stand' && Math.abs(Math.atan2(Math.sin(yaw - m.yaw), Math.cos(yaw - m.yaw))) > 0.05) m.left = Math.max(m.left, 0.7)
   if (m.place === 'shelter') {
@@ -141,8 +147,10 @@ export function live(m: Mind, dt: number, s: Senses): void {
   // Whoever walks right into it finds it already on its feet.
   if (far < TOO_NEAR && s.player.speed > 0.5) return setOut(m, elsewhere(m, s))
   if (m.left > 0) return
+  if (m.bed) return void Object.assign(m, { doing: 'curl', left: between(s.chance, 40, 90), bed: false })
   const [doing, left] = next(m, s.late, s.chance)
   if (doing === 'walk') setOut(m, elsewhere(m, s))
+  else if (doing === 'curl') Object.assign(m, { doing: 'stand', left: 0.9, bed: true })
   else {
     m.doing = doing
     m.left = left

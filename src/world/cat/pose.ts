@@ -53,10 +53,10 @@ export const POSES = {
     paw('fl', 0.026, 0.012, 0.118, 1.45, 0.1), paw('fr', -0.026, 0.012, 0.114, 1.45, 0.1),
     paw('hl', 0.050, 0.012, -0.020, FLAT_FOOT), paw('hr', -0.050, 0.012, -0.020, FLAT_FOOT),
   ),
-  /** Asleep: lying in a soft curve to its left, chin on its paws, the tail drawn round. */
+  /** Asleep in a ring, turned to its left: chin down, the tail round the outside. Its skin is then laid over the bones, see art/cat_sleep.mjs. */
   curl: make(
-    { y: 0.066, z: -0.080, yaw: -0.20, roll: 0.09, pitch: 0.03, spine1P: 0.03, spine1Y: 0.20, spine2P: 0.02, spine2Y: 0.25, chestP: 0.07, chestY: 0.23, neckP: 0.43, neckY: 0.19, headP: -0.20, headY: 0.22, headR: 0.15, lids: 1, ears: 0.15 },
-    tail([-0.30, -0.06, 0.16, 0.16, 0.04, 0, 0], [-0.58, -0.70, -0.70, -0.64, -0.52, -0.40, -0.30]),
+    { y: 0.034, z: -0.075, yaw: -1.05, spine1Y: 0.70, spine2Y: 0.76, chestY: 0.76, neckP: 0.90, neckY: 0.64, headP: -0.72, headY: 0.36, headR: 0.20, lids: 1, ears: 0.2 },
+    tail([-0.45, -0.10, 0.34, 0.20, 0, 0, 0], [-0.22, -0.46, -0.52, -0.46, -0.38, -0.30, -0.24]),
     paw('fl', 0.104, 0.013, 0.150, 1.5), paw('fr', 0.056, 0.013, 0.166, 1.5),
     paw('hl', 0.056, 0.012, -0.018, FLAT_FOOT), paw('hr', -0.044, 0.012, -0.030, FLAT_FOOT),
   ),
