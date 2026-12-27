@@ -53,12 +53,12 @@ export const POSES = {
     paw('fl', 0.026, 0.012, 0.118, 1.45, 0.1), paw('fr', -0.026, 0.012, 0.114, 1.45, 0.1),
     paw('hl', 0.050, 0.012, -0.020, FLAT_FOOT), paw('hr', -0.050, 0.012, -0.020, FLAT_FOOT),
   ),
-  /** Curled up to its left, nose to tail. */
+  /** Asleep: lying in a soft curve to its left, chin on its paws, the tail drawn round. */
   curl: make(
-    { y: 0.058, z: -0.080, yaw: -0.62, roll: 0.34, pitch: 0.05, spine1Y: 0.42, spine2Y: 0.46, chestY: 0.44, chestR: -0.10, neckP: 0.70, neckY: 0.62, headP: 0.26, headY: 0.52, headR: 0.30, lids: 1, ears: 0.15 },
-    tail([-0.30, -0.10, 0.10, 0.15, 0.10, 0.05, 0], [0.46, 0.56, 0.58, 0.54, 0.48, 0.42, 0.36].map((v) => -v)),
-    paw('fl', 0.082, 0.013, 0.052, 1.3, 0.2), paw('fr', 0.030, 0.013, 0.088, 1.3, 0.2),
-    paw('hl', 0.088, 0.013, -0.010, FLAT_FOOT), paw('hr', 0.040, 0.013, -0.030, FLAT_FOOT),
+    { y: 0.066, z: -0.080, yaw: -0.20, roll: 0.09, pitch: 0.03, spine1P: 0.03, spine1Y: 0.20, spine2P: 0.02, spine2Y: 0.25, chestP: 0.07, chestY: 0.23, neckP: 0.43, neckY: 0.19, headP: -0.20, headY: 0.22, headR: 0.15, lids: 1, ears: 0.15 },
+    tail([-0.30, -0.06, 0.16, 0.16, 0.04, 0, 0], [-0.58, -0.70, -0.70, -0.64, -0.52, -0.40, -0.30]),
+    paw('fl', 0.104, 0.013, 0.150, 1.5), paw('fr', 0.056, 0.013, 0.166, 1.5),
+    paw('hl', 0.056, 0.012, -0.018, FLAT_FOOT), paw('hr', -0.044, 0.012, -0.030, FLAT_FOOT),
   ),
   /** Elbows down, rump up, everything long. */
   stretch: make(
