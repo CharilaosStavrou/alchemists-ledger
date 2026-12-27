@@ -41,7 +41,7 @@ test('out of the door, across the square, a talk with Bram, and home again', asy
 
   const { bram } = await game(page)
   expect(bram.indoors).toBe(false)
-  await player.near('bram')
+  await player.toBram()
   await expect(page.locator('.prompt')).toContainText('Talk to Bram')
   await page.keyboard.press('e')
   const talk = page.locator('.talk')
@@ -58,7 +58,7 @@ test('out of the door, across the square, a talk with Bram, and home again', asy
   await expect(talk).toHaveCount(0)
   expect((await game(page)).talks).toBe(1)
 
-  await player.along([-1.9, 11.2], [-0.5, 7])
+  await player.along([-4.9, 11.6], [-1.9, 11.2], [-0.5, 7])
   await player.through('in')
   expect((await game(page)).place).toBe('workshop')
 })

@@ -166,8 +166,7 @@ vec2 rings(vec2 p) {
   }
   return bend;
 }
-#include <common>
-#include <tonemapping_pars_fragment>`
+#include <common>`
 
 /** The light that all of them share, once colour, normal and roughness are known. */
 const LIT = /* glsl */ `

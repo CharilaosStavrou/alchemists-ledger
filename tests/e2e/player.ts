@@ -56,7 +56,7 @@ export class Player {
       const p = await this.where()
       const dx = goal.x - p.x
       const dz = goal.z - p.z
-      if (Math.hypot(dx, dz) < close || (near && p.near === near && Math.hypot(dx, dz) < 0.75)) {
+      if (Math.hypot(dx, dz) < close || (near && p.near === near && (near === 'bram' || Math.hypot(dx, dz) < 0.75))) {
         await this.press([])
         return
       }
@@ -79,16 +79,18 @@ export class Player {
     for (const [x, z] of points) await this.walk({ x, z }, null, 0.4)
   }
 
-  /** Walks after Bram until he is within reach. He may be on his way to somewhere else. */
-  async near(who: 'bram') {
+  /** Into the smithy and after Bram, until he is within reach. His work takes him from one end to the other. */
+  async toBram() {
+    const ways = [[[-3.4, 11.3]], [[-4.8, 11.2], [-6.6, 11.2]], [[-4.8, 11.2], [-4.9, 13.2], [-6.2, 13.6]]] as const
     for (let i = 0; i < 12; i++) {
-      const at = await this.page.evaluate((id) => (window as unknown as { ledger: Record<string, { x: number; z: number }> }).ledger[id]!, who)
-      // From the open side of the smithy.
-      await this.walk({ x: Math.max(at.x + 1.1, -4.9), z: Math.min(Math.max(at.z - 0.2, 10.6), 13.1) }, null, 0.45)
-      if ((await this.where()).near === who) return
-      await this.page.waitForTimeout(400)
+      const at = await this.page.evaluate(() => (window as unknown as { ledger: { bram: { x: number; z: number } } }).ledger.bram)
+      const far = (way: (typeof ways)[number]) => Math.hypot(way.at(-1)![0] - at.x, way.at(-1)![1] - at.z)
+      const way = ways.reduce<(typeof ways)[number]>((best, w) => (far(w) < far(best) ? w : best), ways[0])
+      for (const [x, z] of way) await this.walk({ x, z }, 'bram', 0.4)
+      if ((await this.where()).near === 'bram') return
+      await this.along([-4.9, 11.6])
     }
-    throw new Error(`${who} was never near enough`)
+    throw new Error('Bram was never near enough')
   }
 
   /** Out of the front door, or in again. */

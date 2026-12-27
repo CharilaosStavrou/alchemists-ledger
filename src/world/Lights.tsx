@@ -95,7 +95,7 @@ export function Lights() {
         around.current.color.copy(sky).add(openAir.skyTop.value)
         const strong = Math.max(around.current.color.r, around.current.color.g, around.current.color.b, 0.001)
         around.current.color.multiplyScalar(1 / strong)
-        around.current.intensity = (strong * 0.5 + Math.max(openAir.sunLight.value.r, 0) * 0.45) * Math.PI * open
+        around.current.intensity = (strong * 0.24 + Math.max(openAir.sunLight.value.r, 0) * 0.13) * Math.PI * open
       }
       return
     }
