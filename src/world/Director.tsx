@@ -273,7 +273,7 @@ export function Director() {
     } else if (talk.current) {
       want.eye.copy(talk.current.eye)
       want.to.copy(talk.current.to)
-      fov = 38
+      fov = 34
     } else {
       // Behind the shoulder, pulled in by whatever is in the way.
       const area = areaOf(s)

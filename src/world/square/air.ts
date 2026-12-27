@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { hourOf } from '../../sim/day'
 import { clamp, smooth } from '../../sim/maths'
 import type { World } from '../../sim/weather'
-import { flicker } from '../art/light'
+import { flicker, glow as glow_ } from '../art/light'
 import { art } from '../art/load'
 import { useLoading } from '../art/progress'
 import { beamNow } from '../sky/beam'
@@ -16,11 +16,11 @@ import { forgeAt } from './bram/mind'
 
 const a = new THREE.Color()
 const b = new THREE.Color()
-const FORGE = new THREE.Color(1, 0.36, 0.095)
+const FORGE = new THREE.Color(1, 0.42, 0.15)
 const LAMP = new THREE.Color(1, 0.56, 0.24)
 const FLASH = new THREE.Color(0.55, 0.68, 1)
 /** Nobody can play in the dark. A night outdoors is blue, and never less than this. */
-const NIGHT = new THREE.Color(0.0155, 0.0250, 0.0480)
+const NIGHT = new THREE.Color(0.0200, 0.0320, 0.0600)
 const lum = (c: THREE.Color): number => c.r * 0.3 + c.g * 0.5 + c.b * 0.2
 
 export const airNow = { exposure: 1, forge: 0, lamps: 0 }
@@ -35,20 +35,25 @@ export function setAir(light: Light, world: World, flash: number, time: number, 
   o.airTime.value = time
 
   // From above comes the blue of the sky, or the grey of the clouds under it.
-  o.skyTop.value.copy(high).multiplyScalar(0.52).add(a.copy(low).multiplyScalar(0.44)).lerp(b.copy(bright).lerp(dull, 0.45), cloud * 0.8)
-  o.skySide.value.copy(low).multiplyScalar(0.52).add(a.copy(high).multiplyScalar(0.18)).add(a.copy(glow).multiplyScalar(0.10)).lerp(b.copy(bright).multiplyScalar(0.62), cloud * 0.8)
+  o.skyTop.value.copy(high).multiplyScalar(0.86).add(a.copy(low).multiplyScalar(0.36)).lerp(b.copy(bright).lerp(dull, 0.45), cloud * 0.8)
+  o.skySide.value.copy(low).multiplyScalar(0.33).add(a.copy(high).multiplyScalar(0.62)).add(a.copy(glow).multiplyScalar(0.07)).lerp(b.copy(bright).multiplyScalar(0.62), cloud * 0.8)
+  // The eye gets used to blue shade and sees white walls white. Part of the colour is taken out here for it.
+  for (const c of [o.skyTop.value, o.skySide.value]) c.lerp(b.setRGB(1, 1.02, 1.06).multiplyScalar(lum(c)), 0.42)
   const dark = Math.max(stars, 1 - smooth(lum(high), 0.02, 0.16))
-  o.skyTop.value.add(a.copy(NIGHT).multiplyScalar(dark * (1 - cloud * 0.25)))
-  o.skySide.value.add(a.copy(NIGHT).multiplyScalar(dark * 0.62))
+  // Clouds hide the moon, but they also send back what light there is.
+  o.skyTop.value.add(a.copy(NIGHT).multiplyScalar(dark * (1 + cloud * 0.35)))
+  o.skySide.value.add(a.copy(NIGHT).multiplyScalar(dark * (0.66 + cloud * 0.3)))
   const sunny = o.sunLight.value
   // What the ground sends back up, and with it a little of the sun into the shade.
-  o.skyBelow.value.copy(o.skyTop.value).multiplyScalar(0.20).add(a.copy(sunny).multiplyScalar(0.13 * Math.max(0, from.y))).multiply(b.setRGB(1, 0.92, 0.8))
-  o.skySide.value.add(a.copy(sunny).multiplyScalar(0.045))
+  o.skyBelow.value.copy(o.skyTop.value).multiplyScalar(0.20).add(a.copy(sunny).multiplyScalar(0.17 * Math.max(0.12, from.y))).multiply(b.setRGB(1, 0.92, 0.8))
+  // Sunlit walls and stones send warmth into every shadow: that is why shade by day is never black.
+  o.skySide.value.add(a.copy(sunny).multiplyScalar(0.075))
+  o.skyTop.value.add(a.copy(sunny).multiplyScalar(0.03))
 
   const k = calm ? 0 : 1
   airNow.forge = forgeAt(hour)
   o.coals.value = airNow.forge
-  o.forgeLight.value.copy(FORGE).multiplyScalar(2.1 * airNow.forge * (1 + (flicker(time, 2) - 1) * k * 1.6))
+  o.forgeLight.value.copy(FORGE).multiplyScalar(1.75 * airNow.forge * (1 + (flicker(time, 2) - 1) * k * 1.6))
   // In a storm by day somebody lights them as well.
   airNow.lamps = Math.max(smooth(hour, 18.9, 19.7), 1 - smooth(hour, 5.6, 6.3), lamps * 0.8 * smooth(rain, 0.5, 0.9))
   o.lampLight.value.copy(LAMP).multiplyScalar(airNow.lamps * 1.15 * (1 + (flicker(time, 7) - 1) * k * (0.7 + wind.gust)))
@@ -60,11 +65,12 @@ export function setAir(light: Light, world: World, flash: number, time: number, 
   o.raining.value = rain
   o.mist.value = mist
   // Air shows the colour of the sky behind it.
-  o.mistColour.value.copy(haze).lerp(a.copy(bright), cloud * 0.35).add(a.copy(NIGHT).multiplyScalar(dark * 0.55)).add(a.copy(FLASH).multiplyScalar(flash * 0.3))
+  o.mistColour.value.copy(haze).lerp(a.copy(bright), cloud * 0.35).multiplyScalar(1 - rain * 0.38).add(a.copy(NIGHT).multiplyScalar(dark * 0.55)).add(a.copy(FLASH).multiplyScalar(flash * 0.3))
 
   // The pupil. Wide at night, narrow at noon, and it never quite makes up for the difference.
-  const amount = lum(o.skyTop.value) * 0.8 + lum(o.skySide.value) * 0.4 + lum(sunny) * 0.5 * Math.max(0.15, from.y)
-  airNow.exposure = clamp(1.02 / Math.max(amount + 0.115, 0.05) ** 0.56, 0.5, 2.7)
+  const amount = lum(o.skyTop.value) * 0.62 + lum(o.skySide.value) * 0.36 + lum(sunny) * 0.42 * Math.max(0.04, from.y)
+  airNow.exposure = clamp(1.34 / Math.max(amount + 0.10, 0.05) ** 0.50, 0.6, 3.3) * (1 - rain * 0.16)
+  glow_.glowDeep.value = 0.25 * smooth(lum(sunny), 0.5, 2)
 
   // People read the same sun as the stones.
   beamNow.beamLight.value.copy(sunny).multiplyScalar(1 / 0.62)

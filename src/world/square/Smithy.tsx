@@ -15,7 +15,7 @@ import { SMITHY } from './plan'
 import { useLoose } from './Square'
 
 const { coals, bellows, shutters, anvil } = SMITHY
-const HANGING = [0.05, 0.10, 0.25] as const
+const HANGING = [0.03, 0.16, 0.05] as const
 const BESIDE = [0.35, 0.10, 0.25] as const
 /** Turned round the post at the back, so that its handle comes to where he stands. */
 const LEVER = { x: bellows.x, y: 2.24, z: bellows.z + 0.62, turn: -0.755, reach: -0.57 } as const
@@ -25,16 +25,35 @@ const PALE = [0.5, 0.8] as const
 
 const inSmithy = (x: number, z: number): boolean => x < -3.35 && z > 9 && z < 16.2
 
+const DARK = [0.10, 0.12, 0.15] as const
+/** The door to his stair. It opens for him, and for nobody else. */
+function StairDoor() {
+  const { parts } = useLoose('stair_door', DARK)
+  const hinge = useRef<THREE.Group>(null!)
+  useFrame((_, dt) => {
+    const m = smith.mind
+    const near = m !== null && !m.indoors && m.at === 'stair' && !(m.busy === 'away' && m.since > 0.75) && m.busy !== 'cool'
+    const open = near && (m.busy === 'away' || Math.hypot(m.x - SMITHY.stair.x, m.z - SMITHY.stair.z) < 1.1) ? 1.7 : 0
+    hinge.current.rotation.y = THREE.MathUtils.damp(hinge.current.rotation.y, -open, 5, dt)
+  })
+  return (
+    <group ref={hinge} position={[SMITHY.stair.x + 0.03, 0.03, SMITHY.stair.z + 0.31]}>
+      {parts.map((p) => (
+        <mesh key={p.name} geometry={p.geometry} material={p.material} />
+      ))}
+    </group>
+  )
+}
+
+/** Two boards side by side close one opening. */
 function Shutter({ name, at, width, turn }: { name: string; at: [number, number, number]; width: number; turn: number }) {
   const { parts } = useLoose(name, HANGING)
   const hinge = useRef<THREE.Group>(null!)
   useFrame(() => void (hinge.current.rotation.x = -(1 - smith.shut) * 1.49))
   return (
-    <group position={at} rotation={[0, turn, 0]} userData={{ width }}>
+    <group position={at} rotation={[0, turn, 0]}>
       <group ref={hinge}>
-        {parts.map((p) => (
-          <mesh key={p.name} geometry={p.geometry} material={p.material} />
-        ))}
+        {parts.flatMap((p) => [-1, 1].map((side) => <mesh key={`${p.name}${side}`} position-x={(side * width) / 4} geometry={p.geometry} material={p.material} />))}
       </group>
     </group>
   )
@@ -105,6 +124,7 @@ export function Smithy({ shown }: { shown: boolean }) {
     <>
       <Shutter name="shutter_east" at={[east.x, y, (east.z0 + east.z1) / 2]} width={east.z1 - east.z0} turn={-Math.PI / 2} />
       <Shutter name="shutter_north" at={[(north.x0 + north.x1) / 2, y, north.z]} width={north.x1 - north.x0} turn={0} />
+      <StairDoor />
       <group ref={skin} position={[bellows.x, 0.8, bellows.z + 0.1]}>
         {hide.parts.map((p) => (
           <mesh key={p.name} geometry={p.geometry} material={p.material} />

@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import type { Level } from '../quality'
 import { BEAM } from '../sky/beam'
 import { SWAY, windNow } from '../sky/wind'
-import { SUNSHINE, sunNow } from '../square/sun'
+import { HAZE, haze, SUNSHINE, sunNow } from '../square/sun'
 import { glow } from './light'
 import { art } from './load'
 
@@ -259,15 +259,17 @@ export function bakedMaterial(name: string, mapped: boolean, level: Level): THRE
  * So on what a person wears only a little of the light's own colour is kept.
  * It also adapts to the dark. In shade, what comes back from the walls counts for more, and in full light for no more than it is.
  */
+/** How much of the light's own colour stays on people: nearly none indoors, more outside, where fire and sky stand side by side. */
+export const tinge = { value: 0.05 }
 const constant = (own: string) => /* glsl */ `
   vec3 fell = reflectedLight.directDiffuse / max(${own}, vec3(0.004));
   vec3 around_ = reflectedLight.indirectDiffuse / max(${own}, vec3(0.004));
   float full = dot(fell, vec3(0.36, 0.50, 0.14));
-  fell = mix(vec3(full) * vec3(1.04, 1.0, 0.84), fell, 0.05);
+  fell = mix(vec3(full) * vec3(1.04, 1.0, 0.84), fell, tinge);
   // In the full sun it closes a little, or green wool would be white there.
   fell /= 1.0 + max(full - 1.0, 0.0) * 0.5;
   // The picture as a whole is graded cool in the dark (Picture.tsx). Here that is taken back.
-  around_ = mix(vec3(dot(around_, vec3(0.36, 0.50, 0.14))) * vec3(1.07, 1.0, 0.86), around_, 0.05);
+  around_ = mix(vec3(dot(around_, vec3(0.36, 0.50, 0.14))) * vec3(1.07, 1.0, 0.86), around_, tinge);
   around_ *= 1.0 + 3.2 * (1.0 - smoothstep(0.0, 0.3, dot(fell + around_, vec3(0.36, 0.50, 0.14))));
   reflectedLight.directDiffuse = fell * ${own};
   reflectedLight.indirectDiffuse = around_ * ${own};`
@@ -297,9 +299,9 @@ const SUN_POWER = Math.PI * 0.62
 export function sunlit(m: THREE.Material, wearer?: THREE.IUniform<THREE.Vector3>): void {
   also(m, wearer ? 'sunlit-worn' : 'sunlit', (s) => {
     if (wearer) s.uniforms.wearer = wearer
-    Object.assign(s.uniforms, { beamLight: glow.beamLight, beamFrom: glow.beamFrom, beamMap: glow.beamMap, beamView: glow.beamView, ...sunNow, inTheOpen })
+    Object.assign(s.uniforms, { beamLight: glow.beamLight, beamFrom: glow.beamFrom, beamMap: glow.beamMap, beamView: glow.beamView, ...sunNow, ...haze, inTheOpen })
     s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vBeam;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n vBeam = (modelMatrix * vec4(transformed, 1.0)).xyz;')
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vBeam;${wearer ? ' uniform vec3 wearer;' : ''} uniform float inTheOpen;\n${BEAM}\n${SUNSHINE}\nfloat arrives(vec3 at) { return inTheOpen > 0.5 ? sunAtPlace(at) : beamAt(at); }\nvoid main() {`).replace(
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vBeam;${wearer ? ' uniform vec3 wearer;' : ''} uniform float inTheOpen;\n${BEAM}\n${HAZE}\n${SUNSHINE}\nfloat arrives(vec3 at) { return inTheOpen > 0.5 ? sunAtPlace(at) : beamAt(at); }\nvoid main() {`).replace(
       '#include <lights_fragment_begin>',
       /* glsl */ `#include <lights_fragment_begin>
       {
@@ -319,18 +321,24 @@ export function sunlit(m: THREE.Material, wearer?: THREE.IUniform<THREE.Vector3>
           reflectedLight.directSpecular = shine + (reflectedLight.directSpecular - shine) * mix(1.0, 0.10, smoothstep(0.35, 0.8, material.roughness));
         }
       }`,
-    )
+    ).replace('#include <opaque_fragment>', 'if (inTheOpen > 0.5) outgoingLight = mix(outgoingLight, mistColour, airBefore(length(vViewPosition), vBeam.y));\n#include <opaque_fragment>')
   })
 }
 
-/** A surface that moves: lit by the lamps of the scene, with the same pictures. `worn` is for people, and for the Ledger. */
-export function movingMaterial(name: string, level: Level, more: THREE.MeshStandardMaterialParameters = {}, embers?: THREE.IUniform<number>, worn = false, wearer?: THREE.IUniform<THREE.Vector3>): THREE.Material {
+/**
+ * A surface that moves: lit by the lamps of the scene, with the same pictures. `worn` is for people, and for the Ledger.
+ * `shelter` says how much of the sky arrives where somebody stands: 1 in the open, less under a roof.
+ */
+export function movingMaterial(name: string, level: Level, more: THREE.MeshStandardMaterialParameters = {}, embers?: THREE.IUniform<number>, worn = false, wearer?: THREE.IUniform<THREE.Vector3>, shelter?: THREE.IUniform<number>): THREE.Material {
   const { map, normalMap, surface } = pictures(name)
   const look = LOOKS[name] ?? {}
   if (level === 'low') {
     const plain = new THREE.MeshLambertMaterial({ map, vertexColors: true, ...(worn && more.color ? { color: more.color } : {}), ...(more.alphaTest ? { alphaTest: more.alphaTest } : {}), ...(more.transparent ? { transparent: true, depthWrite: false } : {}), side: more.side ?? THREE.FrontSide })
     if (worn) {
-      plain.onBeforeCompile = (s) => void (s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${constant('material.diffuseColor')}`))
+      plain.onBeforeCompile = (s) => {
+        s.uniforms.tinge = tinge
+        s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float tinge;\nvoid main() {').replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${constant('material.diffuseColor')}`)
+      }
       plain.customProgramCacheKey = () => 'plain-worn'
     }
     return plain
@@ -344,7 +352,9 @@ export function movingMaterial(name: string, level: Level, more: THREE.MeshStand
     m.defines = { ...m.defines, SURFACE_MAP: '', ...(embers && name === 'ash' ? { COAL: '' } : {}) }
     m.onBeforeCompile = (s) => {
       s.uniforms.surfaceMap = { value: surface }
+      s.uniforms.tinge = tinge
       s.fragmentShader = oneSurfaceRead(s.fragmentShader)
+        .replace('void main() {', 'uniform float tinge;\nvoid main() {')
         // Rough cloth does not mirror the window at its edges the way glass would.
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90 *= 1.0 - 0.94 * smoothstep(0.3, 0.7, material.roughness);')
         .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= surfaceTexel.r; reflectedLight.indirectSpecular *= surfaceTexel.r * mix(${mirrored.toFixed(2)}, 1.0, metalnessFactor);${worn ? `reflectedLight.directSpecular *= mix(${mirrored.toFixed(2)}, 1.0, metalnessFactor);${constant('material.diffuseContribution')}` : ''}`)
@@ -356,7 +366,19 @@ export function movingMaterial(name: string, level: Level, more: THREE.MeshStand
         .replace('#include <emissivemap_fragment>', 'float crack = smoothstep(0.55, 0.12, surfaceTexel.r);\n // Coals wear grey ash on top and glow at the sides and below.\n #ifdef COAL\n float flake = texture2D(map, vMapUv).r;\n crack = smoothstep(0.5, -0.6, inverseTransformDirection(normal, viewMatrix).y + (flake - 0.12) * 3.0) * (0.45 + 0.6 * smoothstep(0.22, 0.03, flake));\n #endif\n totalEmissiveRadiance += vec3(1.0, 0.19, 0.015) * crack * crack * embers * 1.1 + vec3(0.9, 0.12, 0.01) * embers * 0.012;')
     }
     m.customProgramCacheKey = () => `moving-surface-${embers ? name : ''}-${worn}-${mirrored}`
+  } else if (shelter) {
+    // Hair has no picture of its roughness. Without this every strand would mirror the whole blue sky.
+    m.onBeforeCompile = (s) => {
+      s.uniforms.tinge = tinge
+      s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float tinge;\nvoid main() {').replace('#include <aomap_fragment>', `reflectedLight.indirectSpecular *= ${mirrored.toFixed(2)}; reflectedLight.directSpecular *= ${mirrored.toFixed(2)};${worn ? constant('material.diffuseContribution') : ''}`)
+    }
+    m.customProgramCacheKey = () => `moving-hair-${worn}-${mirrored}`
   }
+  if (shelter)
+    also(m, 'sheltered', (s) => {
+      s.uniforms.shelter = shelter
+      s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float shelter;\nvoid main() {').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.indirectDiffuse *= shelter; reflectedLight.indirectSpecular *= shelter;')
+    })
   sunlit(m, wearer)
   return m
 }

@@ -74,9 +74,19 @@ export function Room() {
   )
 }
 
+/** Points are stored as fractions of one metre. Something longer than that needs room before it is put in its place. */
+function inMetres(mesh: THREE.Mesh): THREE.BufferGeometry {
+  const g = mesh.geometry.clone()
+  const p = g.getAttribute('position')
+  const wide = new Float32Array(p.count * 3)
+  for (let i = 0; i < p.count; i++) wide.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3)
+  g.setAttribute('position', new THREE.BufferAttribute(wide, 3))
+  return g.applyMatrix4(mesh.matrixWorld)
+}
+
 /** The parts of a thing that moves, each with its own material name. */
 export function loose(thing: string, from: THREE.Object3D = art().room.scene): { name: string; geometry: THREE.BufferGeometry }[] {
   return meshesOf(from, 'high')
     .filter(({ name }) => name.startsWith(`loose/${thing}/`))
-    .map(({ name, mesh }) => ({ name: name.split('/')[2]!, geometry: mesh.geometry.clone().applyMatrix4(mesh.matrixWorld) }))
+    .map(({ name, mesh }) => ({ name: name.split('/')[2]!, geometry: inMetres(mesh) }))
 }

@@ -7,6 +7,7 @@ import { useGame } from '../../state/game'
 import { loose, meshesOf, nameOf } from '../art/Room'
 import { useLoading } from '../art/progress'
 import { type Level, useLevel } from '../quality'
+import { DOOR } from '../layout'
 import { player } from '../runtime'
 import { SKY, skyNow } from '../sky/sky'
 import { mirrorOf } from './air'
@@ -82,24 +83,31 @@ export function useLoose(thing: string, light: readonly [number, number, number]
 }
 
 const LEAF = [0.02, 0.55, 0.12] as const
+/** From the middle of the door to where each leaf hangs. art/village.py makes both leaves with their hinge at 0. */
+const HINGE = 0.75
 /** The front door. It stands open when he comes out, and falls shut behind him. */
 function Leaf() {
-  const { parts } = useLoose('leaf', LEAF)
-  const hinge = useRef<THREE.Group>(null!)
+  const [left, right] = [useLoose('leaf_left', LEAF), useLoose('leaf_right', LEAF)]
+  const hinges = useRef<(THREE.Group | null)[]>([])
   const open = useRef(0)
   useFrame((_, dt) => {
     const { passing } = useGame.getState()
     // He pulls it behind him once he is through.
     const wanted = passing ? 1 : player.z < 5.05 && Math.abs(player.x + 0.55) < 0.5 && open.current > 0.4 ? 0.8 : 0
     open.current = passing === 'square' ? Math.max(open.current, 0.92) : THREE.MathUtils.damp(open.current, wanted, wanted ? 7 : 3.4, dt)
-    hinge.current.rotation.y = open.current * 1.25
+    hinges.current[0]!.rotation.y = open.current * 1.35
+    hinges.current[1]!.rotation.y = open.current * -1.1
   })
   return (
-    <group ref={hinge} position={[-1.28, 0.045, 3.33]}>
-      {parts.map((p) => (
-        <mesh key={p.name} geometry={p.geometry} material={p.material} position={[0.73, 0, 0]} />
+    <>
+      {[left, right].map(({ parts }, i) => (
+        <group key={i} ref={(g) => void (hinges.current[i] = g)} position={[DOOR.x + (i ? HINGE : -HINGE), 0.045, 3.33]}>
+          {parts.map((p) => (
+            <mesh key={p.name} geometry={p.geometry} material={p.material} />
+          ))}
+        </group>
       ))}
-    </group>
+    </>
   )
 }
 

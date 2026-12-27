@@ -33,30 +33,30 @@ export function Rain({ level }: { level: Level }) {
       g.instanceCount = count
       return g
     }
-    const uniforms = { ...openAir, slant: { value: new THREE.Vector2() } }
+    const uniforms = { ...openAir, slant: { value: new THREE.Vector2() }, drift: { value: new THREE.Vector2() }, pixel: { value: 0.001 } }
     const LIGHT = 'uniform vec3 skyTop, skySide, lampLight, flashLight; vec3 lit() { return skyTop * 0.55 + skySide * 0.75 + vec3(0.012, 0.014, 0.018) + flashLight * 0.8; }'
-    const common = { uniforms, transparent: true, depthWrite: false, toneMapped: true }
-    /** A thin card from one end of a drop's path to the other, turned toward the eye. */
-    const STREAK = 'vec4 streak(vec3 at, vec3 along, float wide) { vec3 a = (viewMatrix * vec4(at, 1.0)).xyz, d = mat3(viewMatrix) * along; vec3 side = normalize(cross(d, a) + vec3(1e-5)); return projectionMatrix * vec4(a + d * (position.y + 0.5) + side * position.x * max(wide, -a.z * 0.0011), 1.0); }'
+    const common = { uniforms, transparent: true, depthWrite: false, toneMapped: true, side: THREE.DoubleSide }
+    /** A thin card from one end of a drop's path to the other, turned toward the eye. Never thinner than a pixel and a half, or it would vanish between them; what it gains in width it loses in strength. */
+    const STREAK = 'uniform float pixel; vec4 streak(vec3 at, vec3 along, float wide) { vec3 a = (viewMatrix * vec4(at, 1.0)).xyz, d = mat3(viewMatrix) * along; vec3 side = normalize(cross(d, a) + vec3(1e-5)); return projectionMatrix * vec4(a + d * (position.y + 0.5) + side * position.x * max(wide, -a.z * pixel * 1.6), 1.0); }'
     return {
       falls: {
         geometry: many(n.falls, (i) => [chance(i, 1), chance(i, 2), chance(i, 3), chance(i, 4)]),
         material: new THREE.ShaderMaterial({
           ...common,
           vertexShader: /* glsl */ `
-            attribute vec4 seed; uniform float airTime, raining; uniform vec2 slant; varying vec2 v; varying float vShown;
+            attribute vec4 seed; uniform float airTime, raining; uniform vec2 slant, drift; varying vec2 v; varying float vShown;
             ${STREAK}
             void main() {
               v = uv; float fast = 8.2 + seed.w * 2.4; vec3 box = vec3(${BOX.wide.toFixed(1)}, ${BOX.high.toFixed(1)}, ${BOX.wide.toFixed(1)}), fall = vec3(slant.x, -fast, slant.y);
-              vec3 p = seed.xyz * box + fall * airTime, c = cameraPosition - box * vec3(0.5, 0.42, 0.5);
+              vec3 p = seed.xyz * box + vec3(drift.x, -fast * airTime, drift.y), c = cameraPosition - box * vec3(0.5, 0.42, 0.5);
               p = mod(p - c, box) + c;
               // Under a roof it does not rain: in the smithy, and close to the front of the house.
               bool dry = (p.x < -2.75 && p.x > -11.2 && p.z > 8.5 && p.z < 16.7) || (p.z < 4.4 && abs(p.x) < 4.7 && p.y < 5.0) || (abs(p.x - 4.4) < 1.35 && abs(p.z - 12.6) < 0.95 && p.y < 3.0) || p.y < 0.0;
               float near = distance(p, cameraPosition);
               vShown = dry ? 0.0 : step(seed.w * 0.96, raining) * smoothstep(0.5, 1.8, near) * smoothstep(9.0, 5.0, near);
-              gl_Position = vShown > 0.0 ? streak(p, fall * 0.030, 0.0022) : vec4(2.0, 2.0, 2.0, 1.0);
+              gl_Position = vShown > 0.0 ? streak(p, fall * 0.040, 0.0034) : vec4(2.0, 2.0, 2.0, 1.0);
             }`,
-          fragmentShader: `${LIGHT} varying vec2 v; varying float vShown; void main() { float k = smoothstep(0.0, 0.3, v.y) * smoothstep(1.0, 0.6, v.y) * smoothstep(0.5, 0.1, abs(v.x - 0.5)); gl_FragColor = vec4(lit() * 1.5, k * 0.30 * vShown);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`,
+          fragmentShader: `${LIGHT} varying vec2 v; varying float vShown; void main() { float k = smoothstep(0.0, 0.3, v.y) * smoothstep(1.0, 0.6, v.y) * smoothstep(0.5, 0.1, abs(v.x - 0.5)); gl_FragColor = vec4(lit() * 2.4 + lampLight * 0.12, k * 0.62 * vShown);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`,
         }),
       },
       lands: {
@@ -70,10 +70,10 @@ export function Rain({ level }: { level: Level }) {
               vec2 s = fract(seed.xy + vec2(turn * 0.7548, turn * 0.5698)), c = cameraPosition.xz - 5.5; vec3 p = vec3(mod(s * 11.0 - c, 11.0) + c, 0.0).xzy;
               bool dry = (p.x < -2.75 && p.z > 8.5 && p.z < 16.7) || p.z < 4.45;
               vShown = dry ? 0.0 : step(seed.w * 0.95, raining);
-              vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]); float size = 0.030 + 0.045 * vAge;
+              vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]); float size = 0.016 + 0.034 * vAge;
               gl_Position = vShown > 0.0 ? projectionMatrix * viewMatrix * vec4(p + right * position.x * size * 1.7 + vec3(0.0, (position.y + 0.5) * size * 1.1 + 0.004, 0.0), 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
             }`,
-          fragmentShader: `${LIGHT} varying vec2 v; varying float vAge, vShown; void main() { float low = v.y + 0.5, r = abs(v.x) * 2.0, crown = smoothstep(0.24, 0.0, abs(r - (0.35 + low * 0.5) * (0.5 + vAge * 0.5))) * smoothstep(0.95, 0.2, low / max(1.0 - vAge * 0.4, 0.1)), base = smoothstep(0.22, 0.0, low) * smoothstep(1.0, 0.4, r); gl_FragColor = vec4(lit() * 1.6, (crown * 0.55 + base * 0.35) * (1.0 - vAge) * vShown);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`,
+          fragmentShader: `${LIGHT} varying vec2 v; varying float vAge, vShown; void main() { float low = v.y + 0.5, r = abs(v.x) * 2.0, crown = smoothstep(0.42, 0.0, abs(r - (0.35 + low * 0.5) * (0.5 + vAge * 0.5))) * smoothstep(0.95, 0.2, low / max(1.0 - vAge * 0.4, 0.1)), base = smoothstep(0.22, 0.0, low) * smoothstep(1.0, 0.4, r); gl_FragColor = vec4(lit() * 1.6, (crown * 0.30 + base * 0.34) * (1.0 - vAge) * vShown);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`,
         }),
       },
       drips: {
@@ -96,11 +96,16 @@ export function Rain({ level }: { level: Level }) {
         }),
       },
       slant: uniforms.slant.value,
+      drift: uniforms.drift.value,
+      pixel: uniforms.pixel,
     }
   }, [n])
-  useFrame(() => {
+  useFrame(({ gl, camera }, dt) => {
     const { raining, wet } = openAir
+    kit.pixel.value = (2 * Math.tan(((camera as THREE.PerspectiveCamera).fov * Math.PI) / 360)) / gl.domElement.height
     kit.slant.set(wind.strong * 2.6, wind.strong * 0.9)
+    // How far the wind has carried the rain so far. Were it reckoned from the wind of this moment, every gust would make the whole sky jump.
+    kit.drift.addScaledVector(kit.slant, Math.min(dt, 0.1)).set(kit.drift.x % BOX.wide, kit.drift.y % BOX.wide)
     const [falls, lands, drips] = group.current.children as THREE.Mesh[]
     falls!.visible = raining.value > 0.02
     lands!.visible = raining.value > 0.05 && n.lands > 0

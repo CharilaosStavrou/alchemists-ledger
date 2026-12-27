@@ -94,6 +94,13 @@ export const SMITHY = {
   shutters: { east: { x: -3.65, z0: 9.35, z1: 13.4 }, north: { z: 9.2, x0: -6.95, x1: -3.8 }, y: 2.52, low: 0.28 },
 } as const
 
+/** How much of the sky one sees from a place: all of it in the square, little under the roof of the smithy. */
+export function skyAbove(x: number, z: number): number {
+  const { x0, x1, z0, z1 } = houseOf('smithy')
+  const deep = Math.min(x1 + 0.7 - x, x - x0, z - z0 + 0.5, z1 - z)
+  return 1 - 0.72 * Math.max(0, Math.min(1, deep / 1.9))
+}
+
 /** Lamps outdoors, lit from dusk on. */
 export const LANTERNS: readonly (readonly [number, number, number])[] = [
   [0.62, 2.12, 3.86],

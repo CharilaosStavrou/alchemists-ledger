@@ -123,9 +123,9 @@
   "fine/wool.normal.ktx2": 259763
  },
  "village": {
-  "village/village.glb": 6687492,
+  "village/village.glb": 6707116,
   "village/smith.glb": 1605264,
-  "village/round.png": 276886,
+  "village/round.png": 279302,
   "village/cobble.colour.ktx2": 245185,
   "village/cobble.normal.ktx2": 1023004,
   "village/cobble.surface.ktx2": 276862,
@@ -157,6 +157,6 @@
   "village/turf.colour.ktx2": 81031,
   "village/turf.normal.ktx2": 79320,
   "village/turf.surface.ktx2": 26834,
-  "village/village.light.ktx2": 146055
+  "village/village.light.ktx2": 146640
  }
 }

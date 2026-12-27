@@ -214,6 +214,8 @@ def slope(material, a, b, c, d, rows_, cols, tile, lift, seed, sag=.0, wild=.0, 
         q.flip()
     k = noise3(q.v, .9, 3, seed)
     q.tint(np.clip(1 + k * .30, .7, 1.25))
+    if lift:                                             # each row lies in the shadow of the butts above it
+        q.tint(np.where((np.arange(len(q.v)) // (cols + 1)) % 2 == 1, .55, 1.0))
     return S.add(material, q)
 
 
@@ -439,12 +441,14 @@ def home():
     stack(0, -2.4, 5.5, 10.5, 1.15, .95, seed=1)
 
 
-def leaf():
-    """The door itself: the model that hangs inside, seen from outside. It turns round x = -.61 of its own middle."""
-    d = big('large_castle_door', tris=3000)
-    size = np.ptp(d.v, axis=0); k = 2.36 / size[1]
-    d.v = d.v * V([k, k, k * .8])
-    return d.tint(V([1.05, 1.0, .95]))
+def leaves():
+    """The door itself: the model that hangs inside, seen from outside. Each leaf hangs at x = 0, so that the game can turn it."""
+    k, out = 2.36 / 2.965, []
+    for side, x in (('left', -.75), ('right', .75)):
+        d = big('large_castle_door', f'large_castle_door_{side}', tris=1700); w = np.ptp(d.v[:, 0]) * k
+        d.v = d.v * V([k, k, k * .8]); d.v[:, 0] += (w / 2 + .012) * (1 if side == 'left' else -1)
+        out.append(d.tint(V([1.05, 1.0, .95])))
+    return out
 
 
 def front_things():
@@ -617,6 +621,9 @@ def smithy():
         rail(-W, W, top + .02, .22, .16, .07); brace(-W * 1.02, top, 0, h['ridge'], .2, .14, .08); brace(W * 1.02, top, 0, h['ridge'], .2, .14, .08)
     with wall_of(h, 's') as w:
         skin('table', -W, W, top, h['ridge'], tile=1.0, step=.5, top=high, tint=(.7, .66, .6), foot=0)
+    for z, side in ((z1 - .06, 'n'), (z0 + .08, 's')):    # and the same boards from inside, black with smoke
+        with Wall((x0 + x1) / 2, z, side):
+            skin('table', -W, W, top - .15, h['ridge'], tile=1.0, step=.5, top=high, tint=(.34, .31, .28), foot=0)
     roof(x0, x1, z0, z1, top, h['ridge'], 'z', 'shingle', over=.75, gable=.5, seed=5)
     c = P['CHIMNEYS'][1]
     stack(c['x'], c['z'], 3.6, 7.2, 1.0, 1.0, seed=3)
@@ -958,6 +965,9 @@ def fall(x, z):
     return -(west * (.62 - .30 * road) + west ** 2 * .012 * (1 - road * .6)) - out * .20
 
 
+GUTTER = [(3.2, 11.3), (1.2, 9.4), (-2.2, 7.7), (-6.0, 6.9), (-9.0, 6.5)]
+
+
 def ground():
     """
     One surface for everything underfoot. Its colour says what lies there: red mud, green turf, blue sand. What is left is cobbles.
@@ -984,6 +994,7 @@ def ground():
     track = np.minimum(np.abs(on_line(X, Z, P['STREETS'][0]['line']) - .72), 9)
     mud = np.maximum(mud, soft(track + n * .25, .34, .08) * soft(X, -3.0, -7.0) * .95)
     mud = np.maximum(mud, np.clip(paved * (X < -9.2) * .8, 0, 1))
+    mud = np.maximum(mud, soft(on_line(X, Z, GUTTER) + n * .12, .42, .22) * .8)   # what the water leaves behind on both sides of the gutter
     turf = np.where(mud > .5, turf * .35, turf)
     # Beyond the rope the old stones are out, and sand is spread for the new ones.
     side = np.full(X.shape, 9.0)
@@ -1010,14 +1021,14 @@ def ground():
     p.four = np.stack([mud.ravel(), turf.ravel(), sand.ravel(), puddle.ravel()], 1)
     GROUND.append(p)
     # A gutter of long stones carries the rain from the well to the valley.
-    q = random.Random(3); path = [V([3.2, 0, 11.3]), V([1.2, 0, 9.4]), V([-2.2, 0, 7.7]), V([-6.0, 0, 6.9]), V([-9.0, 0, 6.5])]
+    q = random.Random(3); path = [V([x, 0, z]) for x, z in GUTTER]
     k, t = 0, 0.0
     while k < len(path) - 1:
         a, b = path[k], path[k + 1]; L = np.linalg.norm(b - a); w = (b - a) / L; yaw = math.atan2(w[2], w[0]); s = 0.0
         while s < L - .1:
             l = min(q.uniform(.34, .62), L - s); m = a + w * (s + l / 2); off = V([-w[2], 0, w[0]])
             for e in (-1, 1):
-                c = m + off * e * .125; st = stone((l - .016, .13, .24), (c[0], -.052 + q.uniform(-.006, .006), c[2]), (-e * .16, -yaw, 0), skip='d', step=.16, radius=.03, jag=.008); st.tint(.72)
+                c = m + off * e * .150; st = stone((l - .012, .14, .29), (c[0], -.040 + q.uniform(-.004, .004), c[2]), (-e * .07, -yaw, 0), skip='d', step=.16, radius=.022, jag=.006); st.tint(q.uniform(.74, .9))
             s += l
         k += 1
 
@@ -1323,7 +1334,7 @@ def trees():
         tuft((x + q.uniform(-.12, .12), y, z + q.uniform(-.12, .12)), q.uniform(.3, .5), q.uniform(.2, .42), 'grass' if k < .72 else 'weed', 3, q.uniform(.75, 1.0))
     for _ in range(150):                                  # and on the slope beyond the wall
         x, z = q.uniform(-20, -9.7), q.uniform(-7, 24)
-        if on_line(np.array([x]), np.array([z]), P['STREETS'][0]['line'])[0] < 2.1:
+        if on_line(np.array([x]), np.array([z]), P['STREETS'][0]['line'])[0] < 2.1 or (x > -11.3 and 8.6 < z < 16.8):
             continue
         tuft((x, float(fall(np.array([x]), np.array([z]))[0]) - .03, z), q.uniform(.6, 1.1), q.uniform(.4, .8), 'grass', 2, q.uniform(.75, 1.05))
 
@@ -1338,7 +1349,12 @@ def loose():
             for p in list_:
                 s.add(m, p)
         parts[name] = s
-    part('leaf', {'furniture': [leaf()]})
+    left, right = leaves()
+    # Seen from the street, what the maker called left hangs on the other side.
+    part('leaf_left', {'furniture': [left]}); part('leaf_right', {'furniture': [right]})
+    planks = [block((.03, 1.98, .195), .005, .5, 1.0, '', 440 + i, .003, along='y').move((0, .99, -.10 - i * .20)).tint(R.uniform(.5, .75)) for i in range(3)]
+    planks += [block((.035, .11, .56), .006, .4, .9, '', 450, .003, along='z').move((.03, y, -.30)).tint(.55) for y in (.35, 1.6)]
+    part('stair_door', {'table': planks, 'iron': [tube([(.03, 1.0, -.52), (.09, 1.0, -.53), (.09, .88, -.53), (.03, .88, -.52)], .008, 6, .2, 10).tint(.6)]})
     H = SM['shutters']; tall = H['y'] - H['low']
     for name, wide in (('shutter_east', (H['east']['z1'] - H['east']['z0']) / 2), ('shutter_north', (H['north']['x1'] - H['north']['x0']) / 2)):
         boards, n = [], round(wide / .24)

@@ -31,6 +31,13 @@ const folk = { target: mapOf(TINY), eye: eyeOf(NEAR) }
 folk.eye.layers.set(BLOCKS)
 const plain = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })
 
+/** The air between the eye and whatever is far: how thick the mist lies, how hard it rains, and its colour. People stand in it as houses do. */
+export const haze = { mist: { value: 0 }, raining: { value: 0 }, mistColour: { value: new THREE.Color() } }
+export const HAZE = /* glsl */ `
+uniform float mist, raining; uniform vec3 mistColour;
+/** How much of something this far away the air has taken. */
+float airBefore(float far, float y) { return 1.0 - exp(-far * (0.0009 + raining * 0.0045 + mist * mist * 0.027 * exp(-max(y, 0.0) * 0.16))); }`
+
 export const sunNow = {
   /** What falls on a surface that faces the sun, and where it comes from. */
   sunLight: { value: new THREE.Color(0, 0, 0) },
@@ -71,7 +78,7 @@ export function drawSun(gl: THREE.WebGLRenderer, scene: THREE.Scene, still: THRE
   const strong = Math.max(beam.r, beam.g, beam.b)
   sunNow.sunFrom.value.copy(from)
   // Close to the horizon its light is gone before its shadows are longer than the square.
-  sunNow.sunLight.value.copy(beam).multiplyScalar(0.088 * THREE.MathUtils.smoothstep(from.y, 0.01, 0.09))
+  sunNow.sunLight.value.copy(beam).multiplyScalar(0.105 * THREE.MathUtils.smoothstep(from.y, 0.01, 0.09))
   if (strong < 0.02) return void sunNow.sunLight.value.setRGB(0, 0, 0)
   const before = { target: gl.getRenderTarget(), material: scene.overrideMaterial, background: scene.background, environment: scene.environment, shadows: gl.shadowMap.autoUpdate }
   gl.shadowMap.autoUpdate = false

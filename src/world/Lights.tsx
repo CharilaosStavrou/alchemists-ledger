@@ -7,9 +7,10 @@ import { average, CANDLES_AT, FIRE_AT, flicker, glow, LAMP, roomSeen, setGlow } 
 import { STILL } from './layout'
 import { DETAIL, useLevel } from './quality'
 import { burner } from './stations/Alembic'
+import { own } from './character/wardrobe'
 import { player } from './runtime'
 import { openAir } from './square/outdoor'
-import { LANTERNS, SMITHY } from './square/plan'
+import { LANTERNS, skyAbove, SMITHY } from './square/plan'
 import { firePower } from './stations/Cauldron'
 
 /** Even without logs the hearth keeps a bed of embers, so the room is never gloomy. */
@@ -80,24 +81,25 @@ export function Lights() {
     }
     if (outside) {
       const [forge, lamps] = [openAir.forgeLight.value, openAir.lampLight.value]
-      set(hearth.current, forge, 6.2)
+      set(hearth.current, forge, 4.4)
       set(lamp.current, lamps, 2.6)
       single.current.forEach((l) => l && set(l, lamps, 2.6))
       still.current.intensity = Math.max(lamps.r, 0) * 2.2
       west.current.intensity = north.current.intensity = 0
-      // Under the roof of the smithy one sees less of the sky, and it sees less of him.
-      const inside = THREE.MathUtils.smoothstep(-player.x, 2.6, 4.6) * THREE.MathUtils.smoothstep(player.z, 8.2, 9.8)
-      scene.environmentIntensity = 1 - inside * 0.62
+      // Under a roof he sees less of the sky, and it sees less of him.
+      const open = skyAbove(player.x, player.z)
+      scene.environmentIntensity = 1
+      own.value += (open - own.value) * 0.08
       if (around.current) {
         const sky = openAir.skySide.value
         around.current.color.copy(sky).add(openAir.skyTop.value)
         const strong = Math.max(around.current.color.r, around.current.color.g, around.current.color.b, 0.001)
         around.current.color.multiplyScalar(1 / strong)
-        around.current.intensity = (strong * 0.5 + Math.max(openAir.sunLight.value.r, 0) * 0.45) * Math.PI * (1 - inside * 0.6)
+        around.current.intensity = (strong * 0.5 + Math.max(openAir.sunLight.value.r, 0) * 0.45) * Math.PI * open
       }
       return
     }
-    scene.environmentIntensity = 1
+    scene.environmentIntensity = own.value = 1
     set(hearth.current, glow.glowFire.value, LAMP.fire.power * 0.8)
     set(west.current, glow.glowWindow.value, LAMP.window.power * 0.62)
     set(north.current, glow.glowWindow.value, LAMP.window.power * 0.1)

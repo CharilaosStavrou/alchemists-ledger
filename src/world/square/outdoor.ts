@@ -9,11 +9,12 @@ import { cloudy } from '../fx/noise'
 import { windNow } from '../sky/wind'
 import { art } from '../art/load'
 import baked from './light.json'
-import { SUNSHINE, sunNow } from './sun'
+import { HAZE, haze, SUNSHINE, sunNow } from './sun'
 
 /** The numbers every surface outdoors reads. One object, shared by all. */
 export const openAir = {
   ...sunNow,
+  ...haze,
   windNow,
   cloudy: { value: cloudy },
   bakeTop: { value: new THREE.Vector3(baked.top.forge, baked.top.sky, baked.top.lamps) },
@@ -23,12 +24,9 @@ export const openAir = {
   skyBelow: { value: new THREE.Color() },
   forgeLight: { value: new THREE.Color() },
   lampLight: { value: new THREE.Color() },
-  /** How wet the stones are, how full the puddles, how hard it rains, and how thick the mist lies. */
+  /** How wet the stones are, and how full the puddles. */
   wet: { value: 0 },
   pools: { value: 0 },
-  raining: { value: 0 },
-  mist: { value: 0 },
-  mistColour: { value: new THREE.Color() },
   hour: { value: 12 },
   airTime: { value: 0 },
   /** How hot the coals are, 0 to 1. */
@@ -84,6 +82,9 @@ varying vec3 vPlace, vFacing; varying vec2 vAt; varying vec4 vTint;
 uniform vec2 windNow;
 void main() {
   vAt = uv; vTint = color;
+  #ifdef ALONG
+    vAt = position.zx;
+  #endif
   vec4 p = modelMatrix * vec4(position, 1.0);
   #ifdef LEAVES
     // Grass bends at its tips. Leaves high up move with their whole twig, and each a little by itself.
@@ -113,9 +114,10 @@ const PARS = /* glsl */ `
 #endif
 varying vec3 vPlace, vFacing; varying vec2 vAt; varying vec4 vTint;
 uniform sampler2D map, normalMap, surfaceMap, cloudy, mirror;
-uniform vec3 bakeTop, skyTop, skySide, skyBelow, forgeLight, lampLight, mistColour, flashLight;
+uniform vec3 bakeTop, skyTop, skySide, skyBelow, forgeLight, lampLight, flashLight;
 uniform vec2 windNow;
-uniform float wet, pools, raining, mist, hour, airTime, coals, rough, relief, moss;
+uniform float wet, pools, hour, airTime, coals, rough, relief, moss;
+${HAZE}
 ${SUNSHINE}
 /** Red the forge, green the open sky, blue the lamps. */
 vec3 bakedLight() {
@@ -145,8 +147,7 @@ vec3 seenFrom(vec3 at, vec3 d, float blur) {
   return seen(normalize(o + d * (sqrt(max(b * b - c, 0.0)) - b)), blur);
 }
 vec3 inAir(vec3 c, float far) {
-  float low = exp(-max(vPlace.y, 0.0) * 0.16), thin = 0.0009 + raining * 0.006;
-  float k = 1.0 - exp(-far * (thin + mist * 0.036 * low));
+  float k = airBefore(far, vPlace.y);
   // Where the ground ends, the painted land begins: the air between hides the seam.
   k = max(k, smoothstep(34.0, 52.0, length(vPlace.xz - vec2(2.0, 11.0))) * 0.92);
   return mix(c, mistColour, k);
@@ -175,6 +176,10 @@ vec3 k = bakedLight();
 #ifdef SURFACE
   k *= mix(1.0, shade, 0.7);
 #endif
+#ifdef LEAVES
+  // Light comes through leaves from every side.
+  k.g = max(k.g, 0.36); albedo *= 1.3;
+#endif
 float open = k.g;
 // Under a deep roof the eye opens: half of what gets lost on the way in is given back.
 vec3 light = skyOn(n) * (open * 0.72 + 0.28 * sqrt(max(open, 0.0)));
@@ -188,8 +193,8 @@ vec3 c = albedo * light;
 #ifndef PLAIN
   // What is wet, or made of metal, mirrors the square and the sun.
   if (gloss < 0.62 || metal > 0.05) {
-    vec3 f0 = mix(vec3(0.035), albedo, metal), r = reflect(-eye, n); r.y = abs(r.y) + 0.001;
-    float nv = clamp(dot(n, eye), 0.0, 1.0), edge = fifth(1.0 - nv);
+    vec3 f0 = mix(vec3(0.035 + 0.05 * water), albedo, metal), r = reflect(-eye, n); r.y = abs(r.y) + 0.001;
+    float nv = clamp(dot(n, eye), 0.0, 1.0), edge = mix(fifth(1.0 - nv), (1.0 - nv) * (1.0 - nv) * (1.0 - nv) * 0.9, water);
     vec3 f = f0 + (max(vec3(1.0 - gloss), f0) - f0) * edge;
     float a = gloss * gloss, inside = clamp(open * 1.3 + 0.06, 0.0, 1.0);
     c *= 1.0 - metal * 0.75;
@@ -205,12 +210,12 @@ gl_FragColor = vec4(c, alpha);
 /** Water takes the light out of stone, makes it darker and its colour deeper, and lies in the hollows. */
 const SOAK = /* glsl */ `
 float outside = smoothstep(0.10, 0.34, bakedLight().g), damp_ = wet * outside;
-albedo *= mix(vec3(1.0), vec3(0.50, 0.52, 0.56), damp_ * soaks);`
+albedo *= mix(vec3(1.0), vec3(0.42, 0.44, 0.48), damp_ * soaks);`
 
 const SURFACE = /* glsl */ `
 ${PARS}
 void main() {
-  vec3 facing = normalize(vFacing); float alpha = 1.0, metal = 0.0, shade = 1.0, gloss = rough;
+  vec3 facing = normalize(vFacing); float alpha = 1.0, metal = 0.0, shade = 1.0, gloss = rough, water = 0.0;
   vec4 texel = texture2D(map, vAt);
   #ifdef LEAVES
     alpha = clamp((texel.a - 0.42) / max(fwidth(texel.a), 0.0001) + 0.5, 0.0, 1.0);
@@ -229,13 +234,17 @@ void main() {
       vec3 bump = texture2D(normalMap, vAt).xyz * 2.0 - 1.0; bump.xy *= relief; n = bent(facing, vAt, bump);
     #endif
     // Moss sits where rain stays: on top, in the shade, and never in the same way twice.
-    if (moss > 0.0) {
+    if (moss > 0.0 && vPlace.y > 0.06) {
       float where = texture2D(cloudy, vPlace.xz * 0.21 + vPlace.y * 0.13).r * 0.6 + texture2D(cloudy, vPlace.zy * 0.9 + vPlace.x * 0.4).g * 0.4;
       float grown = smoothstep(0.58, 0.82, where + (n.y - 0.45) * 0.36 + moss * 0.32 - 0.10) * smoothstep(0.05, 0.4, bakedLight().g);
       albedo = mix(albedo, vec3(0.095, 0.105, 0.036) * (0.6 + 0.9 * texel.g / max(texel.r + texel.b, 0.05)), grown * 0.72); gloss = mix(gloss, 1.0, grown);
     }
   #endif
-  float soaks = 0.75 * (1.0 - metal); ${SOAK}
+  #ifdef LEAVES
+    float soaks = 0.25; ${SOAK}
+  #else
+    float soaks = 0.75 * (1.0 - metal); ${SOAK}
+  #endif
   gloss = mix(gloss, gloss * (0.42 + 0.30 * step(facing.y, 0.35)), damp_);
   ${LIT}
 }`
@@ -245,7 +254,7 @@ const GROUND = /* glsl */ `
 ${PARS}
 uniform sampler2D mudMap, mudBump, mudSurface, turfMap, turfBump, sandMap, sandBump;
 void main() {
-  vec3 facing = normalize(vFacing); float alpha = 1.0, metal = 0.0;
+  vec3 facing = normalize(vFacing); float alpha = 1.0, metal = 0.0, water = 0.0;
   vec2 dx = dFdx(vAt), dy = dFdy(vAt);
   // The same stones never lie the same way round: large, slow changes of tone hide that the picture repeats.
   float slow = texture2D(cloudy, vPlace.xz * 0.045).r, quick = texture2D(cloudy, vPlace.xz * 0.31).g;
@@ -271,7 +280,7 @@ void main() {
   float soaks = 1.0 - 0.35 * g; ${SOAK}
   gloss = mix(gloss, 0.34 + 0.22 * high + 0.35 * g, damp_ * (1.0 - 0.5 * d));
   // Standing water fills the gaps first, then covers the lower stones, and the highest stay dry.
-  float deep = (vTint.a * 1.25 + (slow - 0.5) * 0.25) * pools * outside - high * 0.42 - g * 0.3, pool = smoothstep(0.0, 0.07, deep);
+  float deep = (vTint.a * 1.55 + (slow - 0.42) * 0.55) * pools * outside - high * 0.40 - g * 0.3 - d * 0.2, pool = smoothstep(0.0, 0.06, deep);
   if (pool > 0.0) {
     vec3 still_ = vec3(0.0, 1.0, 0.0);
     #ifndef PLAIN
@@ -279,7 +288,7 @@ void main() {
       if (raining > 0.02) blow += rings(w) * 0.34 * min(raining * 1.6, 1.0);
       still_ = normalize(vec3(blow.x, 1.0, blow.y));
     #endif
-    n = normalize(mix(n, still_, pool)); albedo *= mix(vec3(1.0), vec3(0.46, 0.44, 0.40), pool * smoothstep(0.0, 0.3, deep)); gloss = mix(gloss, 0.05, pool); shade = mix(shade, 1.0, pool);
+    n = normalize(mix(n, still_, pool)); albedo *= mix(vec3(1.0), vec3(0.46, 0.44, 0.40), pool * smoothstep(0.0, 0.3, deep)); gloss = mix(gloss, 0.05, pool); shade = mix(shade, 1.0, pool); water = pool;
   }
   ${LIT}
 }`
@@ -339,7 +348,9 @@ const COAL = /* glsl */ `
 ${PARS}
 void main() {
   float own = vTint.g * 40.0, breath = 0.80 + 0.20 * sin(airTime * (1.1 + vTint.g) + own) + 0.16 * (texture2D(cloudy, vPlace.xz * 1.9 + airTime * vec2(0.05, 0.08)).r - 0.5) * 2.0;
-  vec3 n = normalize(vFacing); float heat = clamp(vTint.r * (0.25 + 1.0 * coals) * breath, 0.0, 1.3), ash = smoothstep(0.2, 0.95, n.y) * (1.0 - 0.75 * coals);
+  // A crust that has cracked: dark scales, and between them the heart of the coal.
+  float crust = texture2D(cloudy, (vPlace.xz + vPlace.y * 0.7 + own) * 5.0).g * 0.62 + texture2D(cloudy, (vPlace.zy + vPlace.x * 0.6 + own) * 13.0).r * 0.48;
+  vec3 n = normalize(vFacing); float heat = clamp(vTint.r * (0.25 + 1.0 * coals) * breath * mix(0.35, 1.55, smoothstep(0.34, 0.72, crust)), 0.0, 1.3), ash = smoothstep(0.2, 0.95, n.y) * (1.0 - 0.75 * coals) * (0.5 + crust * 0.8);
   vec3 c = mix(vec3(0.62, 0.035, 0.004), vec3(1.0, 0.30, 0.045), smoothstep(0.15, 0.95, heat)) * heat * heat * 5.2 * (1.0 - 0.72 * ash) + vec3(0.05, 0.045, 0.04) * (skyTop * 0.4 + forgeLight * 0.05) * (0.4 + ash);
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
@@ -356,7 +367,7 @@ ${PARS}
 uniform float glows;
 void main() {
   // Hottest at its far end, where it lay in the coals.
-  float t = clamp(glows * smoothstep(-0.10, 0.13, vTint.a * 0.0 + vAt.x), 0.0, 1.0); vec3 k = bakedLight();
+  float t = clamp(glows * smoothstep(-0.13, 0.06, vAt.x), 0.0, 1.0); vec3 k = bakedLight();
   vec3 c = vec3(0.10, 0.09, 0.085) * (skyOn(normalize(vFacing)) * k.g + k.r * forgeLight) + mix(vec3(0.55, 0.02, 0.0), vec3(1.0, 0.42, 0.07), smoothstep(0.3, 1.0, t)) * t * t * 6.0;
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
@@ -382,6 +393,7 @@ export function outdoorMaterial(name: string, level: Level, { mapped = false, he
     ...(bumps ? { BUMPS: '' } : {}),
     ...(look.metal ? { METAL: '' } : {}),
     ...(leaves ? { LEAVES: '' } : {}),
+    ...(base === 'hot' ? { ALONG: '' } : {}),
   }
   const fragment = { ground: GROUND, panes: PANES, water: WATER, coal: COAL, dark: DARK, hot: HOT }[base] ?? SURFACE
   return new THREE.ShaderMaterial({

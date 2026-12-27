@@ -6,7 +6,7 @@ import { outsideNow, useGame } from '../../state/game'
 import { useSettings } from '../../state/settings'
 import { useLightning } from './lightning'
 import { roomSeen, setDaylight } from '../art/light'
-import { inTheOpen } from '../art/surfaces'
+import { inTheOpen, tinge } from '../art/surfaces'
 import { DETAIL, useLevel } from '../quality'
 import { bare, player } from '../runtime'
 import { airNow, hasVillage, mirrorOf, setAir } from '../square/air'
@@ -71,11 +71,13 @@ export function Firmament() {
       gl.toneMappingExposure = airNow.exposure
       seen.out = true
       inTheOpen.value = 1
+      tinge.value = 0.34
       return
     }
     if (seen.out) scene.environment = roomSeen(gl).environment
     seen.out = false
     inTheOpen.value = 0
+    tinge.value = 0.05
     setDaylight(gl, light, skyNow.flash.value)
     if (shadows && !bare) drawBeam(gl, scene, light)
   }, -2)
