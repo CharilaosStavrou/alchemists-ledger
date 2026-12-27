@@ -77,7 +77,7 @@ Add these to the address. All but `?fps` alone open the workshop at once with a 
 
 - **The clock** runs only while you walk about. At a station, in the Ledger, in a letter or in a menu it stands still. Sit down on the stool by the fire to let the hours pass.
 - **The sky** stays clear until your first potion is delivered. After that the weather changes in spells of a few hours, worked out from a seed that is saved, so a saved game goes on with the weather it had.
-- **Rain** makes the firewood damp. Set logs beside the hearth to dry. **Strong wind** pulls the fire up and down. Half-close the damper. A quality of 100 is possible in every weather, and a test proves it.
+- **Rain** makes the firewood damp. Set logs beside the hearth to dry. **Strong wind** pulls the fire up and down. Pull the brass chain beside the pot to half-close the damper; the game points it out the first time. A quality of 100 is possible in every weather, and a test proves it.
 
 ## How it looks
 

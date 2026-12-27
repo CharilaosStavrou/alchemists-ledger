@@ -122,7 +122,7 @@ vec3 bakedLight() {
   k /= 1.0 + k * vec3(0.05, 0.55, 0.12);
   // By day the light falls off more steeply into the room, and is held back more where it is strongest.
   float far = k.g / 0.075;
-  k.g *= pow(max(far, 0.0001), glowDeep * mix(0.42, -0.30, smoothstep(0.25, 2.6, far)));
+  k.g *= pow(max(far, 0.0001), glowDeep * mix(0.30, -0.30, smoothstep(0.25, 2.6, far)));
   return k;
 }`
 
