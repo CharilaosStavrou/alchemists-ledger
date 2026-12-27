@@ -52,7 +52,7 @@ const LOOKS: Record<string, Look> = {
   stone: { relief: 1.1, moss: 0.42, metal: true },
   sandheap: { set: 'sand' },
   timber: { relief: 1.2, metal: true, moss: 0.1 },
-  table: { rough: 0.95, metal: true },
+  table: { rough: 1.5, metal: true },
   plaster: { metal: true, relief: 1 },
   iron: { metal: true },
   copper: { metal: true },
@@ -188,7 +188,9 @@ float falls = dot(n, sunFrom), flat_ = dot(facing, sunFrom), sun = 0.0;
 #ifdef LEAVES
   falls = 0.38 + 0.62 * abs(falls); flat_ = 1.0;
 #endif
-if (falls > 0.0 && flat_ > 0.0 && sunLight.r + sunLight.b > 0.001) { sun = sunAtPlace(vPlace + facing * 0.03) * smoothstep(0.0, 0.10, flat_); light += sunLight * falls * sun; }
+if (falls > 0.0 && flat_ > 0.0 && sunLight.r + sunLight.b > 0.001) {
+  // The flatter the light falls, the further off the surface it is asked for, or walls would throw a fine pattern of shadow on themselves.
+  sun = sunAtPlace(vPlace + facing * mix(0.13, 0.03, smoothstep(0.0, 0.55, flat_))) * smoothstep(0.02, 0.16, flat_); light += sunLight * falls * sun; }
 vec3 c = albedo * light;
 #ifndef PLAIN
   // What is wet, or made of metal, mirrors the square and the sun.
@@ -198,7 +200,9 @@ vec3 c = albedo * light;
     vec3 f = f0 + (max(vec3(1.0 - gloss), f0) - f0) * edge;
     float a = gloss * gloss, inside = clamp(open * 1.3 + 0.06, 0.0, 1.0);
     c *= 1.0 - metal * 0.75;
-    c += seenFrom(vPlace, r, gloss * 7.0) * f * mix(1.0, 0.35, a) * mix(inside, 1.0, 0.2 * metal);
+    c += seenFrom(vPlace, r, gloss * 7.0) * f * mix(1.0, 0.35, a) * inside;
+    // Under the roof it is the fire and the lamp that iron and wet stone give back.
+    c += (k.r * forgeLight * (0.35 + 0.65 * smoothstep(-0.2, 0.9, dot(r, normalize(vec3(-8.72, 1.0, 12.4) - vPlace)))) + k.b * lampLight * 0.6) * f * mix(1.0, 0.35, a);
     if (sun > 0.0) { vec3 h = normalize(sunFrom + eye); float nh = clamp(dot(n, h), 0.0, 1.0), d = nh * nh * (a * a - 1.0) + 1.0; c += sunLight * f * min(a * a / (d * d) * 0.25, 9.0) * sun * falls; }
   }
 #endif
@@ -271,14 +275,15 @@ void main() {
   if (d > 0.01) {
     vec2 at = vAt * 1.17; albedo = mix(albedo, textureGrad(sandMap, at, dx * 1.17, dy * 1.17).rgb * (0.82 + 0.36 * slow), d); bump = mix(bump, textureGrad(sandBump, at, dx * 1.17, dy * 1.17).xyz * 2.0 - 1.0, d); gloss = mix(gloss, 0.95, d); shade = mix(shade, 1.0, d * 0.7); high = mix(high, 0.45, d);
   }
-  bump.xy *= relief;
+  // A film of water rounds off what is rough.
+  bump.xy *= relief * (1.0 - 0.42 * wet * smoothstep(0.10, 0.34, bakedLight().g));
   #ifdef PLAIN
     vec3 n = facing;
   #else
     vec3 n = bent(facing, vAt, normalize(bump));
   #endif
   float soaks = 1.0 - 0.35 * g; ${SOAK}
-  gloss = mix(gloss, 0.34 + 0.22 * high + 0.35 * g, damp_ * (1.0 - 0.5 * d));
+  gloss = mix(gloss, 0.26 + 0.20 * high + 0.40 * g, damp_ * (1.0 - 0.5 * d));
   // Standing water fills the gaps first, then covers the lower stones, and the highest stay dry.
   float deep = (vTint.a * 1.55 + (slow - 0.42) * 0.55) * pools * outside - high * 0.40 - g * 0.3 - d * 0.2, pool = smoothstep(0.0, 0.06, deep);
   if (pool > 0.0) {

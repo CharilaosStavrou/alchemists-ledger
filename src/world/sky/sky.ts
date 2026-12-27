@@ -28,13 +28,15 @@ export const skyNow = {
   flash: { value: 0 },
   flashAt: { value: new THREE.Vector3(-1, 0.1, 0) },
   cloudy: { value: cloudy },
+  /** More air before the land for whoever stands outdoors, where nothing frames it. */
+  landAir: { value: 0 },
   land: { value: null as THREE.Texture | null },
   marks: { value: null as THREE.Texture | null },
 }
 
 export const SKY = /* glsl */ `
 uniform vec3 skyHigh, skyLow, skyGlow, cloudBright, cloudDull, skyHaze, landLight, sunAt, moonAt, flashAt;
-uniform vec4 weather; uniform vec2 drift; uniform float lamps, skyTime, flash; uniform sampler2D cloudy, land, marks;
+uniform vec4 weather; uniform vec2 drift; uniform float lamps, skyTime, flash, landAir; uniform sampler2D cloudy, land, marks;
 
 vec3 starsAt(vec3 d) {
   // A grid on the sky with at most one star in each cell, each a little off its middle.
@@ -81,7 +83,7 @@ vec3 skyAt(vec3 d) {
   c = mix(c, mix(mix(landLight * vec3(0.30, 0.36, 0.48), air, 0.58), air, misty * 0.8), m.r * below * (1.0 - misty * 0.85));
   vec3 ground = l.rgb / max(l.a, 0.01) * landLight * (1.0 + flash * 1.5);
   float far = m.g;
-  ground = mix(ground, air, clamp(far * (0.34 + misty * 1.5) + misty * (0.16 + 0.40 * smoothstep(0.0, 0.14, far)), 0.0, 0.97));
+  ground = mix(ground, air, clamp(landAir + far * (0.34 - landAir * 0.5 + misty * 1.5) + misty * (0.16 + 0.40 * smoothstep(0.0, 0.14, far)), 0.0, 0.97));
   c = mix(c, ground, clamp(l.a, 0.0, 1.0) * below);
   // A warm window here and there, and its light in the damp air.
   float lit = m.b + textureLod(marks, at, 4.0).b * (0.8 + misty * 2.0);

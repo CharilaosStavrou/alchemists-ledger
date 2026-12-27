@@ -9,7 +9,7 @@ import { roomSeen, setDaylight } from '../art/light'
 import { inTheOpen, tinge } from '../art/surfaces'
 import { DETAIL, useLevel } from '../quality'
 import { bare, player } from '../runtime'
-import { airNow, hasVillage, mirrorOf, setAir } from '../square/air'
+import { airNow, getUsedTo, hasVillage, mirrorOf, setAir } from '../square/air'
 import { still } from '../square/Square'
 import { drawSun, forgetSun, setSunDetail } from '../square/sun'
 import { easeLight, emptyLight, lightAt } from './hours'
@@ -45,7 +45,7 @@ export function Firmament() {
   }, [gl])
 
   const seen = useMemo(() => ({ first: true, out: false }), [])
-  useFrame(({ clock }, frame) => {
+  useFrame(({ clock, camera }, frame) => {
     const dt = Math.min(frame, 0.1)
     const game = useGame.getState()
     const { phase, world } = game
@@ -65,6 +65,7 @@ export function Firmament() {
     if (play && game.place === 'square' && hasVillage()) {
       // Under the open sky: no window lets the light in, so sun, moon and shadows are another matter.
       drawSun(gl, scene, still, light, player, shadows)
+      getUsedTo(camera.position.x, camera.position.z, seen.out ? dt : 99)
       setAir(light, world, skyNow.flash.value, clock.elapsedTime, seen.out ? dt : 99, useSettings.getState().reducedMotion)
       mirrorOf(gl).redraw(light, !seen.out)
       scene.environment = mirrorOf(gl).environment()
@@ -72,12 +73,14 @@ export function Firmament() {
       seen.out = true
       inTheOpen.value = 1
       tinge.value = 0.34
+      skyNow.landAir.value = 0.24
       return
     }
     if (seen.out) scene.environment = roomSeen(gl).environment
     seen.out = false
     inTheOpen.value = 0
     tinge.value = 0.05
+    skyNow.landAir.value = 0
     setDaylight(gl, light, skyNow.flash.value)
     if (shadows && !bare) drawBeam(gl, scene, light)
   }, -2)

@@ -269,7 +269,7 @@ const constant = (own: string) => /* glsl */ `
   // In the full sun it closes a little, or green wool would be white there.
   fell /= 1.0 + max(full - 1.0, 0.0) * 0.5;
   // The picture as a whole is graded cool in the dark (Picture.tsx). Here that is taken back.
-  around_ = mix(vec3(dot(around_, vec3(0.36, 0.50, 0.14))) * vec3(1.07, 1.0, 0.86), around_, tinge);
+  around_ = mix(vec3(dot(around_, vec3(0.36, 0.50, 0.14))) * vec3(1.07, 1.0, 0.86), around_, tinge * 0.4);
   around_ *= 1.0 + 3.2 * (1.0 - smoothstep(0.0, 0.3, dot(fell + around_, vec3(0.36, 0.50, 0.14))));
   reflectedLight.directDiffuse = fell * ${own};
   reflectedLight.indirectDiffuse = around_ * ${own};`
@@ -367,12 +367,12 @@ export function movingMaterial(name: string, level: Level, more: THREE.MeshStand
     }
     m.customProgramCacheKey = () => `moving-surface-${embers ? name : ''}-${worn}-${mirrored}`
   } else if (shelter) {
-    // Hair has no picture of its roughness. Without this every strand would mirror the whole blue sky.
+    // Hair has no picture of its roughness. Without this the edge of every strand would mirror the whole blue sky.
     m.onBeforeCompile = (s) => {
       s.uniforms.tinge = tinge
-      s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float tinge;\nvoid main() {').replace('#include <aomap_fragment>', `reflectedLight.indirectSpecular *= ${mirrored.toFixed(2)}; reflectedLight.directSpecular *= ${mirrored.toFixed(2)};${worn ? constant('material.diffuseContribution') : ''}`)
+      s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float tinge;\nvoid main() {').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90 *= 0.12;').replace('#include <aomap_fragment>', `reflectedLight.indirectSpecular = vec3(dot(reflectedLight.indirectSpecular, vec3(0.36, 0.50, 0.14))) * ${mirrored.toFixed(2)}; reflectedLight.directSpecular *= ${mirrored.toFixed(2)};${worn ? constant('material.diffuseContribution') : ''}`)
     }
-    m.customProgramCacheKey = () => `moving-hair-${worn}-${mirrored}`
+    m.customProgramCacheKey = () => `moving-hair2-${worn}-${mirrored}`
   }
   if (shelter)
     also(m, 'sheltered', (s) => {

@@ -7,7 +7,7 @@ import type { Level } from '../quality'
 import { wind } from '../sky/wind'
 import { openAir } from './outdoor'
 
-const COUNT: Record<Level, { falls: number; lands: number; drips: number }> = { low: { falls: 260, lands: 0, drips: 60 }, medium: { falls: 900, lands: 160, drips: 150 }, high: { falls: 1700, lands: 420, drips: 260 } }
+const COUNT: Record<Level, { falls: number; lands: number; drips: number }> = { low: { falls: 420, lands: 0, drips: 60 }, medium: { falls: 1700, lands: 160, drips: 150 }, high: { falls: 3600, lands: 420, drips: 260 } }
 /** A box of rain that travels with the eye. */
 const BOX = { wide: 17, high: 9 }
 /** Where water runs off a roof: from, to, how high, and how low it falls. */
@@ -37,7 +37,7 @@ export function Rain({ level }: { level: Level }) {
     const LIGHT = 'uniform vec3 skyTop, skySide, lampLight, flashLight; vec3 lit() { return skyTop * 0.55 + skySide * 0.75 + vec3(0.012, 0.014, 0.018) + flashLight * 0.8; }'
     const common = { uniforms, transparent: true, depthWrite: false, toneMapped: true, side: THREE.DoubleSide }
     /** A thin card from one end of a drop's path to the other, turned toward the eye. Never thinner than a pixel and a half, or it would vanish between them; what it gains in width it loses in strength. */
-    const STREAK = 'uniform float pixel; vec4 streak(vec3 at, vec3 along, float wide) { vec3 a = (viewMatrix * vec4(at, 1.0)).xyz, d = mat3(viewMatrix) * along; vec3 side = normalize(cross(d, a) + vec3(1e-5)); return projectionMatrix * vec4(a + d * (position.y + 0.5) + side * position.x * max(wide, -a.z * pixel * 1.6), 1.0); }'
+    const STREAK = 'uniform float pixel; vec4 streak(vec3 at, vec3 along, float wide) { vec3 a = (viewMatrix * vec4(at, 1.0)).xyz, d = mat3(viewMatrix) * along; vec3 side = normalize(cross(d, a) + vec3(1e-5)); return projectionMatrix * vec4(a + d * (position.y + 0.5) + side * position.x * max(wide, -a.z * pixel * 1.4), 1.0); }'
     return {
       falls: {
         geometry: many(n.falls, (i) => [chance(i, 1), chance(i, 2), chance(i, 3), chance(i, 4)]),
@@ -54,9 +54,9 @@ export function Rain({ level }: { level: Level }) {
               bool dry = (p.x < -2.75 && p.x > -11.2 && p.z > 8.5 && p.z < 16.7) || (p.z < 4.4 && abs(p.x) < 4.7 && p.y < 5.0) || (abs(p.x - 4.4) < 1.35 && abs(p.z - 12.6) < 0.95 && p.y < 3.0) || p.y < 0.0;
               float near = distance(p, cameraPosition);
               vShown = dry ? 0.0 : step(seed.w * 0.96, raining) * smoothstep(0.5, 1.8, near) * smoothstep(9.0, 5.0, near);
-              gl_Position = vShown > 0.0 ? streak(p, fall * 0.040, 0.0034) : vec4(2.0, 2.0, 2.0, 1.0);
+              gl_Position = vShown > 0.0 ? streak(p, fall * 0.046, 0.0030) : vec4(2.0, 2.0, 2.0, 1.0);
             }`,
-          fragmentShader: `${LIGHT} varying vec2 v; varying float vShown; void main() { float k = smoothstep(0.0, 0.3, v.y) * smoothstep(1.0, 0.6, v.y) * smoothstep(0.5, 0.1, abs(v.x - 0.5)); gl_FragColor = vec4(lit() * 2.4 + lampLight * 0.12, k * 0.62 * vShown);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`,
+          fragmentShader: `${LIGHT} varying vec2 v; varying float vShown; void main() { float k = smoothstep(0.0, 0.3, v.y) * smoothstep(1.0, 0.6, v.y) * smoothstep(0.5, 0.1, abs(v.x - 0.5)); gl_FragColor = vec4(lit() * 1.7 + lampLight * 0.12, k * 0.34 * vShown);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`,
         }),
       },
       lands: {
@@ -92,7 +92,7 @@ export function Rain({ level }: { level: Level }) {
               vShown = (low > 0.0 ? 1.0 : 0.0) * step(0.04, wet) * step(seed.w * 0.9, raining * 2.0 + wet * 0.35);
               gl_Position = vShown > 0.0 ? streak(vec3(seed.x, low, seed.z), vec3(0.0, -0.03 - life * 0.11, 0.0), 0.0045) : vec4(2.0, 2.0, 2.0, 1.0);
             }`,
-          fragmentShader: `${LIGHT} varying vec2 v; varying float vShown; void main() { gl_FragColor = vec4(lit() * 1.7, smoothstep(0.0, 0.25, v.y) * smoothstep(0.5, 0.15, abs(v.x - 0.5)) * 0.5 * vShown);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`,
+          fragmentShader: `${LIGHT} varying vec2 v; varying float vShown; void main() { gl_FragColor = vec4(lit() * 1.5, smoothstep(0.0, 0.25, v.y) * smoothstep(0.5, 0.15, abs(v.x - 0.5)) * 0.36 * vShown);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`,
         }),
       },
       slant: uniforms.slant.value,

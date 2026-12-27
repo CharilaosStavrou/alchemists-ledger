@@ -27,14 +27,17 @@ const { damp, lerp, clamp } = THREE.MathUtils
 const { anvil, coals } = SMITHY
 const UP = new THREE.Vector3(0, 1, 0)
 
+/** Between orange walls a neutral grey looks blue. So his is a little warm. */
+const WARM = new THREE.Color(1.22, 1.0, 0.76)
+
 /** Which pictures each part of him wears. */
 const PAINT: Record<string, [string, THREE.MeshStandardMaterialParameters?]> = {
   'body/head': ['smithskin', { envMapIntensity: 0.9 }],
   'body/arms': ['smithskin', { envMapIntensity: 0.8 }],
   'body/eyes': ['smitheye', { roughness: 0.07, envMapIntensity: 1.5 }],
   'body/teeth': ['clay', { roughness: 0.5, envMapIntensity: 0.3 }],
-  'body/beard': ['smithhair', { roughness: 0.78, envMapIntensity: 0.55, alphaTest: 0.3, alphaToCoverage: true, side: THREE.DoubleSide }],
-  'body/lashes': ['smithhair', { roughness: 1, envMapIntensity: 0.3, transparent: true, depthWrite: false, opacity: 0.85, side: THREE.DoubleSide }],
+  'body/beard': ['smithhair', { color: WARM, roughness: 0.78, envMapIntensity: 0.55, alphaTest: 0.3, alphaToCoverage: true, side: THREE.DoubleSide }],
+  'body/lashes': ['smithhair', { color: WARM, roughness: 1, envMapIntensity: 0.3, transparent: true, depthWrite: false, opacity: 0.85, side: THREE.DoubleSide }],
   'outfit/shirt': ['linen', { envMapIntensity: 0.4, side: THREE.DoubleSide }],
   'outfit/trousers': ['wool', { envMapIntensity: 0.4 }],
   'outfit/boots': ['leather', { roughness: 0.92, envMapIntensity: 0.6 }],

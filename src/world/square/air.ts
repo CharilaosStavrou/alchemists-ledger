@@ -13,6 +13,7 @@ import { wind } from '../sky/wind'
 import baked from './light.json'
 import { openAir } from './outdoor'
 import { forgeAt } from './bram/mind'
+import { underRoof } from './underfoot'
 
 const a = new THREE.Color()
 const b = new THREE.Color()
@@ -23,7 +24,14 @@ const FLASH = new THREE.Color(0.55, 0.68, 1)
 const NIGHT = new THREE.Color(0.0200, 0.0320, 0.0600)
 const lum = (c: THREE.Color): number => c.r * 0.3 + c.g * 0.5 + c.b * 0.2
 
-export const airNow = { exposure: 1, forge: 0, lamps: 0 }
+/** `shade` is how far the eye has got used to the dark under the roof of the smithy, 0 to 1. */
+export const airNow = { exposure: 1, forge: 0, lamps: 0, shade: 0 }
+
+/** Whoever steps under a roof on a bright day sees little at first, and then more. At night there is nothing to get used to. */
+export function getUsedTo(x: number, z: number, dt: number): void {
+  const goal = underRoof(x, z)
+  airNow.shade += (goal - airNow.shade) * (1 - Math.exp(-1.6 * dt))
+}
 
 /** Sets every number that the surfaces of the square read. */
 export function setAir(light: Light, world: World, flash: number, time: number, dt: number, calm: boolean): void {
@@ -69,7 +77,7 @@ export function setAir(light: Light, world: World, flash: number, time: number, 
 
   // The pupil. Wide at night, narrow at noon, and it never quite makes up for the difference.
   const amount = lum(o.skyTop.value) * 0.62 + lum(o.skySide.value) * 0.36 + lum(sunny) * 0.42 * Math.max(0.04, from.y)
-  airNow.exposure = clamp(1.34 / Math.max(amount + 0.10, 0.05) ** 0.50, 0.6, 3.3) * (1 - rain * 0.16)
+  airNow.exposure = clamp(1.34 / Math.max(amount + 0.10, 0.05) ** 0.50, 0.6, 3.3) * (1 - rain * 0.16) * (1 + 0.5 * airNow.shade * smooth(amount, 0.12, 0.7))
   glow_.glowDeep.value = 0.25 * smooth(lum(sunny), 0.5, 2)
 
   // People read the same sun as the stones.
@@ -85,10 +93,14 @@ interface Mirror {
   environment: () => THREE.Texture
   redraw: (light: Light, force?: boolean) => void
   dispose: () => void
+  /** Is it on the graphics card right now? */
+  held: () => boolean
 }
 let made: Mirror | null = null
 /** The square as shiny things see it: the houses from a baked picture, the sky as it is now. */
 export const mirrorOf = (gl: THREE.WebGLRenderer): Mirror => (made ??= makeMirror(gl))
+/** What it holds on the graphics card, for the ?fps display. The blurred steps are made by three.js, 768 x 1024 at half precision. */
+export const mirrorBytes = (): number => (made?.held() ? (1024 * 512 + 512 * 256) * 8 * 1.33 + 768 * 1024 * 8 : 0)
 /** For ?debug: the darkest and brightest value in it, and how many are not numbers. */
 export function readMirror(): { least: number; most: number; broken: number } | null {
   if (!made) return null
@@ -155,6 +167,7 @@ function makeMirror(gl: THREE.WebGLRenderer): Mirror {
       seen = null
       useLoading.getState().village?.round.dispose()
     },
+    held: () => seen !== null,
   }
 }
 
