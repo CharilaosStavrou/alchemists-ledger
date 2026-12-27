@@ -74,6 +74,36 @@ export class Player {
     throw new Error(`never reached ${JSON.stringify(goal)}`)
   }
 
+  /** Along a few points in the square, where walls would be in the way of a straight line. */
+  async along(...points: readonly (readonly [number, number])[]) {
+    for (const [x, z] of points) await this.walk({ x, z }, null, 0.4)
+  }
+
+  /** Walks after Bram until he is within reach. He may be on his way to somewhere else. */
+  async near(who: 'bram') {
+    for (let i = 0; i < 12; i++) {
+      const at = await this.page.evaluate((id) => (window as unknown as { ledger: Record<string, { x: number; z: number }> }).ledger[id]!, who)
+      // From the open side of the smithy.
+      await this.walk({ x: Math.max(at.x + 1.1, -4.9), z: Math.min(Math.max(at.z - 0.2, 10.6), 13.1) }, null, 0.45)
+      if ((await this.where()).near === who) return
+      await this.page.waitForTimeout(400)
+    }
+    throw new Error(`${who} was never near enough`)
+  }
+
+  /** Out of the front door, or in again. */
+  async through(way: 'out' | 'in') {
+    const out = way === 'out'
+    if (out) await this.page.waitForFunction(() => (window as unknown as { ledger: { useGame: { getState(): { squareReady: boolean } } } }).ledger.useGame.getState().squareReady, null, { timeout: 90_000 })
+    await this.walk(out ? { x: -0.55, z: 2.3 } : { x: -0.55, z: 4.3 }, out ? 'door' : 'home', 0.3)
+    await expect(this.page.locator('.prompt')).toContainText(out ? 'Go outside' : 'Go in')
+    await this.page.keyboard.press('e')
+    await this.page.waitForFunction((to) => {
+      const s = (window as unknown as { ledger: { useGame: { getState(): { place: string; passing: unknown } } } }).ledger.useGame.getState()
+      return s.place === to && !s.passing
+    }, out ? 'square' : 'workshop', { timeout: 30_000 })
+  }
+
   async goTo(station: string) {
     const goal = await this.page.evaluate((id) => (window as unknown as { ledger: { STATIONS: Record<string, { zone: { x: number; z: number } }> } }).ledger.STATIONS[id]!.zone, station)
     const from = await this.where()
