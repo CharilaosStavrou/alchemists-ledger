@@ -1,11 +1,11 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
-import { useGame } from '../state/game'
 import { useSettings } from '../state/settings'
 import { AVERAGE, CANDLES_AT, EXPOSURE, FIRE_AT, flicker, glow, LAMP, roomSeen, setGlow } from './art/light'
 import { STILL } from './layout'
 import { DETAIL, useLevel } from './quality'
+import { burner } from './stations/Alembic'
 import { firePower } from './stations/Cauldron'
 
 /** Even without logs the hearth keeps a bed of embers, so the room is never gloomy. */
@@ -56,8 +56,7 @@ export function Lights() {
     set(north.current, LAMP.window.colour, LAMP.window.power * 0.1)
     set(lamp.current, glow.glowCandles.value, LAMP.lamp.power * 0.72)
     single.current.forEach((l) => l && set(l, glow.glowCandles.value, LAMP.candle.power * 1.5))
-    const heat = useGame.getState().brewery.alembic.heat
-    still.current.intensity = 0.55 * heat * (calm ? 1 : flicker(t, 13))
+    still.current.intensity = 0.55 * burner.now * (calm ? 1 : flicker(t, 13))
   })
 
   return (

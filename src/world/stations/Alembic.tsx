@@ -4,13 +4,15 @@ import * as THREE from 'three'
 import { brewRgb } from '../../data/look'
 import { bubbling, steaming, stillLook } from '../../sim/readings'
 import { useGame } from '../../state/game'
+import { useSettings } from '../../state/settings'
 import { liquidMaterial, turned } from '../art/glassware'
-import { roomSeen } from '../art/light'
+import { flicker, roomSeen } from '../art/light'
 import { Bubbles, type BrewState } from '../fx/Brew'
 import { Fire } from '../fx/Flames'
 import { chance, Instances } from '../fx/Instances'
 import { SoftPuffs } from '../fx/SoftPuffs'
 import { STILL } from '../layout'
+import { dot } from '../materials'
 import { useLevel } from '../quality'
 
 /** Where the drops leave the beak, relative to the still. Follows still() in art/room.py. */
@@ -56,7 +58,14 @@ const low0 = (shape: readonly (readonly [number, number])[]) => shape[0]![0] + 0
 
 const drop = turned([[0, 1.5], [0.18, 1.05], [0.62, 0.35], [0.95, -0.2], [0.72, -0.78], [0, -1]], 14, 12)
 
-const flame = (): number => useGame.getState().brewery.alembic.heat
+/**
+ * The flame under the still, 0 to 1. The player reads the setting from it, so it follows the setting at once,
+ * and not the heat of the glass, which comes seconds later.
+ */
+export const burner = { now: 0 }
+const burning = (): number => burner.now
+/** A weak flame is a small dim tongue on the wick, a strong one reaches the glass and is bright. */
+const [LEAST, GLOW] = [[0.3, 0.06], [0.85, 1.7]] as const
 
 export function Alembic() {
   const level = useLevel()
@@ -65,11 +74,16 @@ export function Alembic() {
   const looks = useMemo(() => ({ charge: liquidMaterial(), fill: liquidMaterial() }), [])
   const charge = useRef<THREE.Mesh>(null!)
   const fill = useRef<THREE.Mesh>(null!)
+  const [pool, under] = useMemo(() => [shine('#ff8a2e'), shine('#ff9a3c')] as const, [])
   const fallen = useRef(0)
   const boil = useMemo<BrewState>(() => ({ level: null, radius: 0.1, colour: new THREE.Color(), boil: 0, splash: 0, fire: 0, foul: 0 }), [])
 
-  useFrame((_, dt) => {
+  useFrame(({ clock }, dt) => {
     const s = useGame.getState().brewery.alembic
+    burner.now = THREE.MathUtils.damp(burner.now, s.flame, 9, dt)
+    if (burner.now < 0.004) burner.now = 0
+    const flutter = useSettings.getState().reducedMotion ? 1 : flicker(clock.elapsedTime, 13)
+    for (const m of [pool, under]) m.opacity = (m === pool ? 0.85 : 0.6) * burner.now ** 1.3 * flutter
     const volume = s.water + (s.charge?.measures ?? 0)
     charge.current.visible = volume > 0
     boil.level = null
@@ -99,8 +113,15 @@ export function Alembic() {
       <Bubbles at={[0, 0]} count={level === 'low' ? 14 : 34} state={() => boil} mirror={mirror} />
       <mesh ref={fill} geometry={parts.fill.geometry} material={looks.fill} position={[TIP[0], 0, TIP[2]]} renderOrder={1} frustumCulled={false} />
       <group position={[-STILL[0], -STILL[1], -STILL[2]]}>
-        <Fire at={LAMP_FLAME} radius={0.05} height={0.24} count={level === 'low' ? 5 : 9} power={flame} />
+        <Fire at={LAMP_FLAME} radius={0.046} height={0.215} sunk={0.012} least={LEAST} glow={GLOW} count={level === 'low' ? 5 : 8} power={burning} />
       </group>
+      {/* Its light on the table and on the bottom of the glass. */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.011, 0]} material={pool} renderOrder={1}>
+        <planeGeometry args={[0.95, 0.95]} />
+      </mesh>
+      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.3, 0]} material={under} renderOrder={3}>
+        <circleGeometry args={[0.13, 32]} />
+      </mesh>
       <Instances
         count={9}
         geometry={drop}
@@ -143,4 +164,6 @@ export function Alembic() {
   )
 }
 
-const LAMP_FLAME: [number, number, number] = [STILL[0], STILL[1] + 0.105, STILL[2]]
+const LAMP_FLAME: [number, number, number] = [STILL[0], STILL[1] + 0.076, STILL[2]]
+/** Light that falls on something: soft, round, and only ever brighter. */
+const shine = (color: string) => new THREE.MeshBasicMaterial({ color, map: dot, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })

@@ -20,11 +20,15 @@ function cards(places: number[][], extra: number[][]): THREE.InstancedBufferGeom
   return g
 }
 
+/** The hearth: a weak fire is low, but as bright as a strong one. */
+const HEARTH = { least: [0.62, 0.28], glow: [1, 1] } as const
+
 /**
  * A wood fire. The shapes were simulated in Blender (art/fire.py): 64 pictures in a loop,
  * shown on a few cards that each run at their own moment. `power()` is 0 when it is out, 1 when it is strong.
+ * `sunk` is how deep its foot lies below `at`, `least` how wide and high a very weak fire still is, `glow` how bright it is when weak and when strong.
  */
-export function Fire({ at, radius, height, power, count = 6 }: { at: [number, number, number]; radius: number; height: number; power: () => number; count?: number }) {
+export function Fire({ at, radius, height, power, count = 6, sunk = 0.17, least = HEARTH.least, glow = HEARTH.glow }: { at: [number, number, number]; radius: number; height: number; power: () => number; count?: number; sunk?: number; least?: readonly [number, number]; glow?: readonly [number, number] }) {
   const { geometry, material } = useMemo(() => {
     const places: number[][] = []
     const extra: number[][] = []
@@ -35,18 +39,18 @@ export function Fire({ at, radius, height, power, count = 6 }: { at: [number, nu
       extra.push([Math.floor(chance(i, 1) * 64), 0.72 + chance(i, 2) * 0.5, chance(i, 3) > 0.5 ? 1 : -1, 20 + chance(i, 5) * 8])
     }
     const m = new THREE.ShaderMaterial({
-      uniforms: { sheet: { value: art().pictures['fire.flame'] }, cloudy: { value: cloudy }, time: { value: 0 }, power: { value: 0 }, size: { value: new THREE.Vector2(radius * 2.3, height) } },
+      uniforms: { sheet: { value: art().pictures['fire.flame'] }, cloudy: { value: cloudy }, time: { value: 0 }, power: { value: 0 }, size: { value: new THREE.Vector2(radius * 2.3, height) }, sunk: { value: sunk }, least: { value: new THREE.Vector2(...least) }, glow: { value: new THREE.Vector2(...glow) } },
       vertexShader: /* glsl */ `
-        attribute vec3 place; attribute vec4 extra; uniform float power; uniform vec2 size; varying vec2 vUv; varying vec4 vExtra;
+        attribute vec3 place; attribute vec4 extra; uniform float power, sunk; uniform vec2 size, least; varying vec2 vUv; varying vec4 vExtra;
         ${CARD}
         void main() {
           vUv = uv; vExtra = extra;
           float p = min(power, 1.35);
-          vec2 s = size * extra.y * vec2(0.62 + 0.38 * p, 0.28 + 0.72 * p);
-          gl_Position = card(place + vec3(0.0, s.y * 0.46 - 0.17, 0.0), position.xy, s, 0.0, true);
+          vec2 s = size * extra.y * (least + (1.0 - least) * p);
+          gl_Position = card(place + vec3(0.0, s.y * 0.46 - sunk, 0.0), position.xy, s, 0.0, true);
         }`,
       fragmentShader: /* glsl */ `
-        uniform sampler2D sheet, cloudy; uniform float time, power; varying vec2 vUv; varying vec4 vExtra;
+        uniform sampler2D sheet, cloudy; uniform float time, power; uniform vec2 glow; varying vec2 vUv; varying vec4 vExtra;
         vec2 bent;
         vec2 cell(float f) { f = mod(f, 64.0); vec2 at = vec2(mod(f, 8.0), floor(f / 8.0)); vec2 u = vec2(vExtra.z > 0.0 ? bent.x : 1.0 - bent.x, 1.0 - bent.y); return texture2D(sheet, (at + clamp(u, 0.01, 0.99)) / 8.0).rg; }
         void main() {
@@ -63,7 +67,7 @@ export function Fire({ at, radius, height, power, count = 6 }: { at: [number, nu
           c += vec3(0.05, 0.12, 0.5) * smoothstep(0.16, 0.02, vUv.y) * a.r * 0.5;
           float k = bright * smoothstep(0.02, 0.2, power) * smoothstep(0.03, 0.15, vUv.y - 0.22 * texture2D(cloudy, vec2(vUv.x * 0.8 + vExtra.x * 0.23, time * 0.35 + vExtra.x)).g) * smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
           // Filmic tones turn strong orange pale, so only the hot heart is really bright.
-          gl_FragColor = vec4(c * k * mix(1.5, 4.2, smoothstep(0.35, 1.0, bright)), k * 0.6);
+          gl_FragColor = vec4(c * k * mix(1.5, 4.2, smoothstep(0.35, 1.0, bright)) * mix(glow.x, glow.y, min(power, 1.0)), k * 0.6);
         }`,
       transparent: true,
       depthWrite: false,
@@ -72,7 +76,7 @@ export function Fire({ at, radius, height, power, count = 6 }: { at: [number, nu
       blendDst: THREE.OneMinusSrcAlphaFactor,
     })
     return { geometry: cards(places, extra), material: m }
-  }, [at, radius, height, count])
+  }, [at, radius, height, count, sunk, least, glow])
 
   useFrame(({ clock }) => {
     material.uniforms.time!.value = clock.elapsedTime
