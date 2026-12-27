@@ -15,7 +15,8 @@ import { pestleNow } from '../stations/Mortar'
 import { brewColour, CarriedBottle } from '../stations/Bottling'
 import { turn } from './arms'
 import { CUPPED, FLAT, HAND_BONES, lay, readHand, ROUND, type Grip, type Hand } from './hands'
-import { paint, STARTING_LOOK, wardrobe, wears, type Look } from './wardrobe'
+import { BLOCKS } from '../sky/beam'
+import { lap, middle, paint, STARTING_LOOK, wardrobe, wears, type Look } from './wardrobe'
 
 const { damp, lerp, smoothstep, clamp } = THREE.MathUtils
 
@@ -87,6 +88,8 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
       for (const { name, mesh } of wardrobe('low')) {
         if (/lashes|brows|lenses|eyes|spectacles/.test(name) || !wears(name, look)) continue
         Object.assign(mesh, { material: unseen, visible: true, castShadow: true, receiveShadow: false, frustumCulled: false, renderOrder: 9 })
+        // Sun and moon are stopped by him as well.
+        mesh.layers.enable(BLOCKS)
       }
     return () => paints.forEach((p) => p.dispose())
   }, [worn, paints, look, level])
@@ -153,6 +156,12 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
     g.updateMatrixWorld(true)
 
     if (motion.sit > 0.002) sitDown(g, bones, motion.sit)
+    middle.value.copy(g.position)
+    lap.sits.value = smoothstep(motion.sit, 0.1, 0.8)
+    ;(['l', 'r'] as const).forEach((s, i) => {
+      bones[`thigh_${s}`]!.getWorldPosition(lap.hips.value[i]!)
+      bones[`calf_${s}`]!.getWorldPosition(lap.knees.value[i]!)
+    })
 
     // A shadow lies under each foot, and fades while that foot is in the air.
     ;(['l', 'r'] as const).forEach((s, i) => {

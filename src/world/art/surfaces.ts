@@ -254,15 +254,64 @@ export function bakedMaterial(name: string, mapped: boolean, level: Level): THRE
 const constant = (own: string) => /* glsl */ `
   vec3 fell = reflectedLight.directDiffuse / max(${own}, vec3(0.004));
   vec3 around_ = reflectedLight.indirectDiffuse / max(${own}, vec3(0.004));
-  fell = mix(vec3(dot(fell, vec3(0.36, 0.50, 0.14))) * vec3(1.04, 1.0, 0.84), fell, 0.05);
+  float full = dot(fell, vec3(0.36, 0.50, 0.14));
+  fell = mix(vec3(full) * vec3(1.04, 1.0, 0.84), fell, 0.05);
+  // In the full sun it closes a little, or green wool would be white there.
+  fell /= 1.0 + max(full - 1.0, 0.0) * 0.5;
   // The picture as a whole is graded cool in the dark (Picture.tsx). Here that is taken back.
   around_ = mix(vec3(dot(around_, vec3(0.36, 0.50, 0.14))) * vec3(1.07, 1.0, 0.86), around_, 0.05);
   around_ *= 1.0 + 3.2 * (1.0 - smoothstep(0.0, 0.3, dot(fell + around_, vec3(0.36, 0.50, 0.14))));
   reflectedLight.directDiffuse = fell * ${own};
   reflectedLight.indirectDiffuse = around_ * ${own};`
 
+type Shader = THREE.WebGLProgramParametersWithUniforms
+/** Adds one more change to the shader of a material, after those it has already. */
+export function also(m: THREE.Material, name: string, change: (s: Shader) => void): void {
+  const [before, key] = [m.onBeforeCompile, m.customProgramCacheKey()]
+  m.onBeforeCompile = (s, gl) => {
+    before.call(m, s, gl)
+    change(s)
+  }
+  m.customProgramCacheKey = () => `${key}|${name}`
+}
+
+/** How strongly the sun lights what moves, next to the floor it falls on. */
+const SUN_POWER = Math.PI * 0.62
+
+/**
+ * The beam of the sun or the moon on something that moves. It reads the same map as the floor, and stands in that map
+ * itself. A fold of cloth is finer than that map. On the side of the wearer that is turned away from the sun, single
+ * folds would still catch the light, as white threads. So clothes also ask on which side of the wearer they are.
+ */
+export function sunlit(m: THREE.Material, wearer?: THREE.IUniform<THREE.Vector3>): void {
+  also(m, wearer ? 'sunlit-worn' : 'sunlit', (s) => {
+    if (wearer) s.uniforms.wearer = wearer
+    Object.assign(s.uniforms, { beamLight: glow.beamLight, beamFrom: glow.beamFrom, beamMap: glow.beamMap, beamView: glow.beamView })
+    s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vBeam;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n vBeam = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vBeam;${wearer ? ' uniform vec3 wearer;' : ''}\n${BEAM}\nvoid main() {`).replace(
+      '#include <lights_fragment_begin>',
+      /* glsl */ `#include <lights_fragment_begin>
+      {
+        // A little off the skin: what throws the shadow is a simpler shape than what is seen.
+        float falls = beamAt(vBeam + inverseTransformDirection(nonPerturbedNormal, viewMatrix) * 0.022 + beamFrom * 0.018);
+        vec3 toSun = geometryNormal;
+        ${wearer ? 'vec3 round_ = normalize(vec3(vBeam.x - wearer.x, 1e-4, vBeam.z - wearer.z)); falls *= smoothstep(0.16, 0.70, dot(round_.xz, normalize(beamFrom.xz))); toSun = normalize(toSun + (viewMatrix * vec4(round_, 0.0)).xyz * 0.7);' : ''}
+        if (falls > 0.0) {
+          directLight.color = beamLight * falls * ${SUN_POWER.toFixed(4)};
+          directLight.direction = normalize((viewMatrix * vec4(beamFrom, 0.0)).xyz);
+          directLight.visible = true;
+          vec3 shine = reflectedLight.directSpecular;
+          RE_Direct(directLight, geometryPosition, toSun, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+          // Wool and leather do not mirror the sun, or they would be grey in it.
+          reflectedLight.directSpecular = shine + (reflectedLight.directSpecular - shine) * mix(1.0, 0.10, smoothstep(0.35, 0.8, material.roughness));
+        }
+      }`,
+    )
+  })
+}
+
 /** A surface that moves: lit by the lamps of the scene, with the same pictures. `worn` is for people, and for the Ledger. */
-export function movingMaterial(name: string, level: Level, more: THREE.MeshStandardMaterialParameters = {}, embers?: THREE.IUniform<number>, worn = false): THREE.Material {
+export function movingMaterial(name: string, level: Level, more: THREE.MeshStandardMaterialParameters = {}, embers?: THREE.IUniform<number>, worn = false, wearer?: THREE.IUniform<THREE.Vector3>): THREE.Material {
   const { map, normalMap, surface } = pictures(name)
   const look = LOOKS[name] ?? {}
   if (level === 'low') {
@@ -295,6 +344,7 @@ export function movingMaterial(name: string, level: Level, more: THREE.MeshStand
     }
     m.customProgramCacheKey = () => `moving-surface-${embers ? name : ''}-${worn}-${mirrored}`
   }
+  sunlit(m, wearer)
   return m
 }
 

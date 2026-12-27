@@ -7,7 +7,6 @@ import { STILL } from './layout'
 import { DETAIL, useLevel } from './quality'
 import { burner } from './stations/Alembic'
 import { firePower } from './stations/Cauldron'
-import { beamNow, WINDOW } from './sky/beam'
 
 /** Even without logs the hearth keeps a bed of embers, so the room is never gloomy. */
 const hearthPower = () => 0.3 + Math.min(1.35, firePower()) * 0.75
@@ -16,15 +15,13 @@ const hearthPower = () => 0.3 + Math.min(1.35, firePower()) * 0.75
 const CANDLES = [CANDLES_AT.bench, CANDLES_AT.desk, CANDLES_AT.bottles] as const
 const OWN = CANDLES.map((at) => Object.values(CANDLES_AT).indexOf(at))
 
-/** How far away the sun is hung, in metres, and how strongly it lights what moves, next to the floor it falls on. */
-const [SUN_AWAY, SUN_POWER] = [26, Math.PI * 0.62]
-
 /** The dusk is a wide sky, not a lamp in the window frame: it stands well outside, so the desk is not flooded. */
 const SKY = new THREE.Vector3(-5.6, 2.75, 2.1)
 
 /**
  * Lights for what moves: the alchemist, the cat, and what is carried. Everything that stands still has its light baked.
  * Each lamp is something you can see. The first two throw shadows, and only things that move are drawn into them.
+ * Sun and moon are not here: their beam has a map of its own, see sky/beam.ts and sunlit() in art/surfaces.ts.
  */
 export function Lights() {
   const { gl, scene } = useThree()
@@ -37,7 +34,6 @@ export function Lights() {
   const lamp = useRef<THREE.PointLight>(null!)
   const single = useRef<(THREE.PointLight | null)[]>([])
   const still = useRef<THREE.PointLight>(null!)
-  const sun = useRef<THREE.SpotLight>(null!)
   const around = useRef<THREE.AmbientLight>(null)
 
   useEffect(() => {
@@ -60,13 +56,6 @@ export function Lights() {
     set(hearth.current, glow.glowFire.value, LAMP.fire.power * 0.8)
     set(west.current, glow.glowWindow.value, LAMP.window.power * 0.62)
     set(north.current, glow.glowWindow.value, LAMP.window.power * 0.1)
-    // A lamp far outside, narrow enough to shine only through the opening of the window.
-    const { beamLight, beamFrom } = beamNow
-    sun.current.position.set(WINDOW.x, WINDOW.y, WINDOW.z).addScaledVector(beamFrom.value, SUN_AWAY)
-    sun.current.target.position.set(WINDOW.x, WINDOW.y, WINDOW.z)
-    sun.current.target.updateMatrixWorld()
-    if (beamLight.value.r + beamLight.value.b > 0) set(sun.current, beamLight.value, SUN_POWER)
-    else sun.current.intensity = 0
     if (around.current) average(around.current)
     const burns = glow.candleBreath.value
     set(lamp.current, glow.glowCandles.value, LAMP.lamp.power * 0.72 * burns[0]!)
@@ -78,7 +67,6 @@ export function Lights() {
     <>
       <spotLight ref={hearth} position={FIRE_AT} angle={1.35} penumbra={0.5} decay={1.7} distance={9} castShadow={shadows > 0} shadow-mapSize={[1024, 1024]} shadow-camera-near={0.12} shadow-camera-far={7} shadow-bias={-0.002} shadow-normalBias={0.02} />
       <spotLight ref={west} visible={all} position={SKY} angle={0.62} penumbra={0.7} decay={1.8} distance={12} castShadow={shadows > 1024} shadow-mapSize={[512, 512]} shadow-camera-near={1.6} shadow-camera-far={9} shadow-bias={-0.002} shadow-normalBias={0.02} />
-      <spotLight ref={sun} visible={all} angle={0.021} penumbra={0.35} decay={0} />
       <pointLight ref={north} visible={all} position={[2.1, 1.8, -2.7]} decay={1.9} distance={5} />
       <pointLight ref={lamp} position={CANDLES_AT.lamp} decay={1.8} distance={9} />
       {CANDLES.map((at, i) => (

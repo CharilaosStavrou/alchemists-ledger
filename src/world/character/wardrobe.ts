@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { meshesOf } from '../art/Room'
 import { art } from '../art/load'
-import { glassMaterial, movingMaterial } from '../art/surfaces'
+import { also, glassMaterial, movingMaterial } from '../art/surfaces'
 import type { Level } from '../quality'
 
 export type Slot = 'hat' | 'outfit' | 'gloves'
@@ -35,6 +35,54 @@ const PAINT: Record<string, [name: string, more?: THREE.MeshStandardMaterialPara
   'outfit/pouch': ['leather', { envMapIntensity: 0.55 }],
 }
 
+/** Where he stands. */
+export const middle = { value: new THREE.Vector3() }
+/** His lap, in the room: where his thighs begin and end while he sits, and how far he has sat down. */
+export const lap = {
+  hips: { value: [new THREE.Vector3(), new THREE.Vector3()] },
+  knees: { value: [new THREE.Vector3(), new THREE.Vector3()] },
+  sits: { value: 0 },
+}
+/** What lies over his thighs when he sits, and how far above them, in metres. */
+const OVER_THE_KNEES: Record<string, number> = { 'outfit/robe': 0, 'outfit/apron': 0.012 }
+
+/** Cloth cannot go through a leg. Where a thigh or a knee would come through, the cloth is lifted onto it, and sags a little between the two. */
+function drape(m: THREE.Material, above: number): void {
+  also(m, `drape${above}`, (s) => {
+    Object.assign(s.uniforms, { lapHips: lap.hips, lapKnees: lap.knees, lapSits: lap.sits })
+    s.vertexShader = s.vertexShader
+      .replace(
+        'void main() {',
+        /* glsl */ `uniform vec3 lapHips[2], lapKnees[2]; uniform float lapSits;
+        /** How high the cloth has to be here, so that it lies on this thigh. */
+        float overThigh(vec3 p, vec3 a, vec3 b) {
+          vec2 u = b.xz - a.xz, q = p.xz - a.xz; float t = dot(q, u) / max(dot(u, u), 1e-4), k = clamp(t, 0.0, 1.0);
+          float r = mix(0.115, 0.086, k), far = length(q - u * k);
+          return mix(a.y, b.y, k) + sqrt(max(r * r - far * far, 0.0)) - smoothstep(r * 0.72, r * 1.5, far) * 0.30;
+        }
+        float lapAt(vec3 p) { float a = overThigh(p, lapHips[0], lapKnees[0]), b = overThigh(p, lapHips[1], lapKnees[1]), h = clamp(0.5 + 0.5 * (a - b) / 0.05, 0.0, 1.0); return mix(b, a, h) + 0.05 * h * (1.0 - h); }
+        void main() {`,
+      )
+      .replace(
+        '#include <skinning_vertex>',
+        /* glsl */ `#include <skinning_vertex>
+        if (lapSits > 0.01) {
+          vec3 inRoom = (modelMatrix * vec4(transformed, 1.0)).xyz, facing = normalize(mat3(modelMatrix) * objectNormal);
+          float high = lapAt(inRoom) + ${above.toFixed(4)}, lift = max(0.0, high - inRoom.y) * smoothstep(-0.35, 0.05, facing.y) * lapSits;
+          // Only the skirt, not the chest above it.
+          lift *= step(lift, 0.32);
+          if (lift > 0.0) {
+            vec3 e = vec3(0.012, 0.0, 0.0);
+            vec3 up = normalize(vec3(lapAt(inRoom - e.xyy) - lapAt(inRoom + e.xyy), 0.024, lapAt(inRoom - e.yyx) - lapAt(inRoom + e.yyx)));
+            inRoom.y += lift;
+            transformed = (inverse(modelMatrix) * vec4(inRoom, 1.0)).xyz;
+            vNormal = normalize(mix(vNormal, (viewMatrix * vec4(up, 0.0)).xyz, smoothstep(0.0, 0.02, lift)));
+          }
+        }`,
+      )
+  })
+}
+
 export function wears(name: string, look: Look): boolean {
   const [slot, thing] = name.split('/') as [Slot | 'body', string]
   if (slot !== 'body') return look[slot]?.includes(thing) ?? false
@@ -44,7 +92,10 @@ export function wears(name: string, look: Look): boolean {
 export function paint(name: string, level: Level): THREE.Material {
   if (name === 'body/lenses') return glassMaterial(false, level)
   const [pictures, more] = PAINT[name] ?? ['leather']
-  return movingMaterial(pictures, level, more, undefined, true)
+  // Arms and hands reach away from him, the rest hangs round him.
+  const m = movingMaterial(pictures, level, more, undefined, true, /^outfit|hat/.test(name) ? middle : undefined)
+  if (name in OVER_THE_KNEES) drape(m, OVER_THE_KNEES[name]!)
+  return m
 }
 
 /** Every mesh of the person, with its full name. */

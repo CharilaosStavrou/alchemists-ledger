@@ -1,7 +1,9 @@
 /** The cat as a thing: skin, layers of fur, eyes and whiskers. Its bones are moved by pose.ts. */
 import * as THREE from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { sunlit } from '../art/surfaces'
 import type { Level } from '../quality'
+import { BLOCKS } from '../sky/beam'
 import type { Skeleton } from './pose'
 
 /** How many layers the fur has. More layers, softer fur. */
@@ -122,6 +124,7 @@ function coat(map: THREE.Texture, level: Level): THREE.Material {
       .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.5) * vHigh * 0.22 * totalDiffuse;\n#include <opaque_fragment>')
   }
   m.customProgramCacheKey = () => 'cat-coat'
+  sunlit(m)
   return m
 }
 
@@ -195,6 +198,7 @@ export function makeCat(file: GLTF, map: THREE.Texture, level: Level): CatBody {
   fur.receiveShadow = true
   // The shadow needs only the skin.
   skin.castShadow = true
+  skin.layers.enable(BLOCKS)
 
   const wide = { value: 0.5 }
   const ball = new THREE.SphereGeometry(1, 28, 20)
