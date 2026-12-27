@@ -7,12 +7,13 @@ import { liquidMaterial } from '../art/glassware'
 import { art } from '../art/load'
 import speeds from '../art/person.json'
 import { movingMaterial } from '../art/surfaces'
-import { MORTAR, STATIONS } from '../layout'
+import { MORTAR, STATIONS, type StationId } from '../layout'
 import { dot } from '../materials'
 import { useLevel } from '../quality'
-import { controls, pestle, player, pouring, since } from '../runtime'
+import { player, pouring, since } from '../runtime'
+import { pestleNow } from '../stations/Mortar'
 import { brewColour, CarriedBottle } from '../stations/Bottling'
-import { reach } from './arms'
+import { CUPPED, FLAT, HAND_BONES, lay, readHand, ROUND, type Grip, type Hand } from './hands'
 import { paint, STARTING_LOOK, wardrobe, wears, type Look } from './wardrobe'
 
 const { damp, lerp, smoothstep, clamp } = THREE.MathUtils
@@ -54,6 +55,7 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
     const scene = art().person.scene
     const bones: Record<string, THREE.Object3D> = {}
     scene.traverse((o) => void ((o as THREE.Bone).isBone && (bones[o.name] = o)))
+    const hands = (scene.userData.hands ??= { l: readHand(bones, 'l'), r: readHand(bones, 'r') }) as Record<'l' | 'r', Hand>
     const mixer = new THREE.AnimationMixer(scene)
     const play = (name: string) => {
       const { arms, body } = halves(name)
@@ -62,8 +64,8 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
       return out
     }
     // What the code bends after the clips have played. The mixer does not write a bone again when its clip stands still.
-    const bent = ['spine_01', 'spine_02', 'neck_01', 'head', 'upperarm_l', 'lowerarm_l', 'upperarm_r', 'lowerarm_r'].map((n) => ({ bone: bones[n]!, clip: bones[n]!.quaternion.clone() }))
-    return { scene, bones, bent, mixer, idle: play('idle'), walk: play('walk'), stride: play('stride'), carry: play('carry') }
+    const bent = ['spine_01', 'spine_02', 'neck_01', 'head', 'upperarm_l', 'lowerarm_l', 'upperarm_r', 'lowerarm_r', ...HAND_BONES].map((n) => ({ bone: bones[n]!, clip: bones[n]!.quaternion.clone() }))
+    return { scene, bones, hands, bent, mixer, idle: play('idle'), walk: play('walk'), stride: play('stride'), carry: play('carry') }
   }, [])
 
   const worn = useMemo(() => wardrobe(level), [level])
@@ -90,8 +92,8 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
 
   const looks = useMemo(() => ({ bowl: movingMaterial('table', level, { side: THREE.DoubleSide }), pail: movingMaterial('copper', level, { side: THREE.DoubleSide }), pile: movingMaterial('ash', level) as THREE.MeshStandardMaterial }), [level])
   const liquid = useMemo(liquidMaterial, [])
-  const motion = useMemo(() => ({ walk: 0, step: 0, work: 0, carry: 0, reach: 0, lean: 0 }), [])
-  const target = useMemo(() => ({ hand: new THREE.Vector3(), pole: new THREE.Vector3(), shoulder: new THREE.Vector3() }), [])
+  const motion = useMemo(() => ({ walk: 0, step: 0, work: 0, carry: 0, reach: 0, lean: 0, rest: { l: 0, r: 0 }, at: null as StationId | null }), [])
+  const target = useMemo(() => ({ hand: new THREE.Vector3(), pole: new THREE.Vector3(), shoulder: new THREE.Vector3(), fingers: new THREE.Vector3(), palm: new THREE.Vector3() }), [])
 
   useFrame(({ clock }, frame) => {
     const dt = Math.min(frame, 0.1)
@@ -110,14 +112,14 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
     motion.reach = damp(motion.reach, station && latest < 0.4 ? 1 : 0, latest < 0.4 ? 13 : 5, dt)
 
     // Standing, strolling and striding melt into each other. The feet keep pace with the floor.
-    const { idle, walk, stride, carry, mixer, bones, bent } = body
+    const { idle, walk, stride, carry, mixer, bones, hands, bent } = body
     for (const b of bent) b.bone.quaternion.copy(b.clip)
     const moving = smoothstep(motion.walk, 0.05, 0.7)
     const fast = smoothstep(motion.walk, speeds.speed.walk, speeds.speed.stride)
     const natural = lerp(speeds.speed.walk, speeds.speed.stride, fast)
     const length = lerp(walk.length, stride.length, fast)
     motion.step = (motion.step + (dt * clamp(motion.walk / natural, 0.5, 1.25)) / length) % 1
-    const arms = 1 - Math.max(motion.carry, motion.work * 0.72)
+    const arms = 1 - motion.carry
     const set = (a: typeof idle, weight: number, at: number) => {
       a.body.setEffectiveWeight(weight)
       a.arms.setEffectiveWeight(weight * arms)
@@ -133,7 +135,7 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
     for (const b of bent) b.clip.copy(b.bone.quaternion)
 
     // Bend over the work, and look at it.
-    motion.lean = motion.work * 0.13 + motion.reach * 0.14
+    motion.lean = motion.work * (station === 'mortar' ? 0.46 : 0.13) + motion.reach * 0.14
     bones.spine_01!.rotateX(motion.lean * 0.5)
     bones.spine_02!.rotateX(motion.lean * 0.5)
     bones.neck_01!.rotateX(motion.work * 0.14)
@@ -152,28 +154,61 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
       spot.scale.setScalar(1 + Math.max(0, up) * 2.2)
     })
 
-    // What is carried hangs in front of the chest, and moves with it.
-    const chest = bones.spine_03!.getWorldPosition(target.hand)
-    const sway = chest.y
+    // What is carried is held in front of the chest, and moves with it.
+    const chest = bones.spine_03!.getWorldPosition(target.hand).y
     const single = hand?.kind === 'bottle'
-    carried.current.position.set(single ? 0.17 : 0, sway - 0.29, single ? -0.36 : -0.35)
+    // No lower than the arms can reach with bent elbows.
+    carried.current.position.set(single ? 0.03 : 0, chest - (single ? 0.115 : 0.17), single ? -0.31 : -0.33)
     for (const s of ['l', 'r'] as const) {
-      const side = s === 'r' ? 1 : -1
-      const [upper, lower, wrist] = [bones[`upperarm_${s}`]!, bones[`lowerarm_${s}`]!, bones[`hand_${s}`]!]
-      target.pole.set(side * 0.55, -1, 0.35).applyAxisAngle(UP, player.yaw)
-      if (hand && (!single || side > 0)) {
-        target.hand.set(carried.current.position.x + (single ? 0.045 : side * 0.13), carried.current.position.y + (single ? 0.02 : 0.02), carried.current.position.z + (single ? 0.09 : 0.055))
-        reach(upper, lower, wrist, g.localToWorld(target.hand), target.pole, motion.carry * (1 - motion.reach * (side > 0 ? 1 : 0)))
+      const right = s === 'r' ? 1 : -1
+      target.pole.set(right * 0.55, -1, 0.35).applyAxisAngle(UP, player.yaw)
+      const put = (x: number, y: number, z: number, fingers: Way, palm: Way, grip: Grip, weight: number, room = false) => {
+        target.hand.set(x, y, z)
+        target.fingers.set(...fingers)
+        target.palm.set(...palm)
+        if (!room) {
+          g.localToWorld(target.hand)
+          target.fingers.applyAxisAngle(UP, player.yaw)
+          target.palm.applyAxisAngle(UP, player.yaw)
+        }
+        lay(hands[s], target.hand, target.fingers, target.palm, target.pole, grip, weight)
       }
-      if (!station || side < 0) continue
-      if (station === 'mortar' && (controls.hold || controls.stir > 0.02)) {
-        target.hand.set(MORTAR[0] + Math.cos(pestle.angle) * 0.06, MORTAR[1] + 0.42, MORTAR[2] + Math.sin(pestle.angle) * 0.06 + 0.06)
-        reach(upper, lower, wrist, target.hand, target.pole, Math.max(controls.hold ? 1 : 0, controls.stir) * motion.work)
-      } else if (motion.reach > 0.01 || pouring.active) {
+      const busy = right > 0 ? motion.reach : 0
+      if (hand) {
+        const { x, y, z } = carried.current.position
+        const w = motion.carry * (1 - busy)
+        // A bottle: the right hand round its neck, the left one under its foot.
+        if (single && right > 0) put(x + 0.03, y + 0.214, z + 0.012, [-0.12, 0, -1], [-1, 0, 0.12], ROUND, w)
+        else if (single) put(x, y - 0.002, z, [0.8, 0, -0.6], [0, 1, 0], CUPPED, w)
+        // A bowl or a pail: a hand on either side.
+        else if (hand.kind === 'ingredient' && hand.portion.ingredient !== 'vinegar') put(x + right * 0.098, y + 0.036, z, [-right * 0.12, 0, -1], [-right * 0.72, 0.7, 0], CUPPED, w)
+        else put(x + right * 0.092, y + 0.055, z, [-right * 0.1, 0, -1], [-right, 0.12, 0], CUPPED, w)
+      }
+      // With empty hands he leans on the shelf, and steadies the mortar while the other hand has the pestle.
+      const resting = station !== null && !hand && Math.hypot(player.x - STATIONS[station].stand.x, player.z - STATIONS[station].stand.z) < 0.05
+      if (resting) motion.at = station
+      motion.rest[s] = damp(motion.rest[s], resting ? 1 : 0, 6, dt)
+      if (motion.at === 'shelf' && right < 0) put(-3.2, 1.022, 0.625, [-1, 0, -0.1], [0, -1, 0], FLAT, motion.rest[s], true)
+      if (motion.at === 'mortar') {
+        if (right < 0) put(MORTAR[0] - 0.13, MORTAR[1] + 0.13, MORTAR[2] + 0.13, [0.35, 0.1, -1], [0.72, 0.1, -0.7], CUPPED, motion.rest[s], true)
+        else {
+          const { grip, way } = pestleNow
+          // The elbow is high, so that the arm does not hide the bowl.
+          target.pole.set(0.1, 1, 0.1).applyAxisAngle(UP, player.yaw)
+          target.fingers.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)).addScaledVector(way, -target.fingers.dot(way)).normalize()
+          target.palm.crossVectors(way, target.fingers)
+          target.hand.copy(grip).addScaledVector(target.palm, -0.021)
+          lay(hands.r, target.hand, target.fingers, target.palm, target.pole, ROUND, motion.rest[s])
+        }
+      }
+      if (!station || right < 0 || (station === 'mortar' && !hand)) continue
+      if (motion.reach > 0.01 || pouring.active) {
         const [x, y, z] = STATIONS[station].camera.to
-        upper.getWorldPosition(target.shoulder)
-        target.hand.set(x, y + 0.28, z).sub(target.shoulder).clampLength(0, 0.52).add(target.shoulder)
-        reach(upper, lower, wrist, target.hand, target.pole, Math.max(motion.reach, pouring.active ? 0.8 : 0) * 0.92)
+        hands.r.upper.getWorldPosition(target.shoulder)
+        target.hand.set(x, y + 0.28, z).sub(target.shoulder).clampLength(0, 0.58)
+        target.fingers.copy(target.hand).normalize()
+        target.hand.add(target.shoulder)
+        lay(hands.r, target.hand, target.fingers, target.palm.set(0, -1, 0), target.pole, CUPPED, Math.max(motion.reach, pouring.active ? 0.8 : 0) * 0.92)
       }
     }
 
@@ -221,6 +256,7 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
   )
 }
 
+type Way = readonly [number, number, number]
 const UP = new THREE.Vector3(0, 1, 0)
 const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false })
 const scratch = new THREE.Color()

@@ -98,7 +98,7 @@ export const STATIONS: Readonly<Record<StationId, Station>> = {
   mortar: {
     id: 'mortar',
     zone: { x: -2.9, z: -1.64 },
-    stand: { x: -3.38, z: -1.7, yaw: NORTH - 0.35 },
+    stand: { x: -3.19, z: -1.79, yaw: NORTH - 0.02 },
     prompt: [-2.95, 1.72, -2.4],
     camera: { from: [-2.3, 1.71, -1.56], to: [-2.98, 0.97, -2.5] },
   },

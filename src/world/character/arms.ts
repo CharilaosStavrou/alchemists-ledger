@@ -12,7 +12,7 @@ const parent = new THREE.Quaternion()
 const before = [new THREE.Quaternion(), new THREE.Quaternion()] as const
 
 /** Turns a bone by a rotation given in the room's own axes. */
-function turn(bone: THREE.Object3D, by: THREE.Quaternion): void {
+export function turn(bone: THREE.Object3D, by: THREE.Quaternion): void {
   bone.parent!.getWorldQuaternion(parent)
   bone.quaternion.premultiply(parent).premultiply(by).premultiply(parent.invert())
   bone.updateMatrixWorld(true)

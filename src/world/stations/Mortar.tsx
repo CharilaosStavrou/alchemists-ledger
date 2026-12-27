@@ -57,6 +57,11 @@ const mound = (() => {
 const white = (g: THREE.BufferGeometry) => g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 3).fill(1), 3))
 for (const g of [chip, crumb, mound]) white(g)
 
+/** Where a hand holds the pestle right now, and which way its upper end points. */
+export const pestleNow = { grip: new THREE.Vector3(), way: new THREE.Vector3(0, 1, 0) }
+
+const scratch = new THREE.Vector3()
+
 export function Mortar() {
   const level = useLevel()
   const stone = useMemo(() => loose('pestle'), [])
@@ -75,17 +80,20 @@ export function Mortar() {
   const whole = useMemo(() => new THREE.Color(), [])
   const dust = useMemo(() => new THREE.Color(), [])
 
+  // Before everything else in the frame, because the alchemist's hand follows the pestle.
   useFrame((_, dt) => {
     const { station, brewery } = useGame.getState()
     const load = brewery.mortar
     const active = station === 'mortar' && load ? Math.max(controls.hold ? 1 : 0, controls.stir) : 0
     work.current = THREE.MathUtils.damp(work.current, active, 9, dt)
     if (controls.hold && active) pestle.angle += dt * 6.2
-    // Resting against the rim, or leaning round the bowl.
-    const lean = 0.43 + work.current * 0.06
+    // Resting against the rim, or held nearly upright and turned round the bowl.
+    const lean = 0.43 - work.current * 0.26
     const press = Math.sin(pestle.angle * 2) * 0.012 * work.current
-    pivot.current.position.set(Math.cos(pestle.angle) * 0.055 * work.current, 0.076 + press + (load ? 0.012 : 0), Math.sin(pestle.angle) * 0.055 * work.current)
+    pivot.current.position.set(Math.cos(pestle.angle) * 0.045 * work.current, 0.076 + press + (load ? 0.012 : 0), Math.sin(pestle.angle) * 0.045 * work.current)
     pivot.current.rotation.set(Math.sin(pestle.angle) * lean, 0, -Math.cos(pestle.angle) * lean)
+    pestleNow.way.set(0, 1, 0).applyEuler(pivot.current.rotation)
+    pestleNow.grip.copy(pivot.current.position).add(scratch.set(...MORTAR)).addScaledVector(pestleNow.way, 0.255)
 
     heap.current.visible = load !== null
     if (load) {
@@ -102,7 +110,7 @@ export function Mortar() {
       // The picture of ash is dark. The colour is lifted, so that the powder ends as pale as it should.
       looks.heap.color.lerpColors(whole, dust, 0.2 + 0.8 * f).multiplyScalar(2.5)
     }
-  })
+  }, -1)
 
   const place = (chunky: boolean) => ({ at: o, colour }: { at: THREE.Object3D; colour: THREE.Color }, i: number, time: number): boolean => {
     const load = useGame.getState().brewery.mortar

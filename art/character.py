@@ -312,6 +312,10 @@ for side, x_ in (('l', 1), ('r', -1)):
     room = .031 + np.clip((new_ - .085) / .14, 0, 1) * .05
     k = np.clip((.25 - new_) / .06, 0, 1)
     v[mine] = mid + off * (1 - k + k * np.minimum(1, room / np.maximum(r_, 1e-4)))[:, None]
+    # Inside the cuff the sleeve belongs to the forearm alone, or it would come out when the hand bends.
+    k = np.clip((.17 - new_) / .05, 0, 1)[:, None]
+    only = np.zeros((mine.sum(), len(BONES))); only[:, BONES.index(f'lowerarm_{side}')] = 1
+    robe.w[mine] = robe.w[mine] / np.maximum(robe.w[mine].sum(1, keepdims=True), 1e-9) * (1 - k) + only * k
 HEM = .285
 skirt = robe.p.v[:, 1] < HEM + .3
 # Taken up, not cut, so the hem keeps its seam and its folds.
