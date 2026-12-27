@@ -453,6 +453,8 @@ ul, ol { list-style: none; }
   background: rgb(18 8 3 / 0.52);
   overflow: auto;
 }
+.veil.is-late { animation: ink 0.5s ease 1.3s both; }
+html[data-calm] .veil.is-late { animation: none; }
 .sheet {
   position: relative;
   width: min(36rem, 100%);

@@ -8,13 +8,13 @@ import { Drop, Seal } from './icons'
 import { recipeMix } from './Ledger'
 
 /** A sheet of paper over a darkened room. The main button takes the focus, so Enter works. */
-export function Sheet({ className, label, children }: { className: string; label: string; children: ReactNode }) {
+export function Sheet({ className, label, children, late = false }: { className: string; label: string; children: ReactNode; late?: boolean }) {
   const paper = useRef<HTMLDivElement>(null)
   useEffect(() => {
     paper.current?.querySelector<HTMLElement>('.board.main, .board')?.focus({ preventScroll: true })
   }, [])
   return (
-    <div className="veil">
+    <div className={`veil${late ? ' is-late' : ''}`}>
       <div className={`sheet on-paper ${className}`} role="dialog" aria-modal="true" aria-label={label} ref={paper}>
         {children}
       </div>
@@ -50,8 +50,10 @@ export function ResultSheet() {
   const improve = r.notes.filter((n) => !n.good)
   const title = t.result.title(t.grades[gradeOf(r.quality)], t.potions[r.potion].name)
   const usable = r.quality >= BALANCE.acceptFrom
+  // A very good brew and a very bad one have their moment over the bottle first, see src/world/fx/Moments.tsx.
+  const late = r.quality >= BALANCE.grades.fine || !usable
   return (
-    <Sheet className="result" label={title}>
+    <Sheet className="result" label={title} late={late}>
       <h2>{title}</h2>
       <p className="score">
         <b data-quality={r.quality}>{r.quality}</b> {t.result.outOf}
