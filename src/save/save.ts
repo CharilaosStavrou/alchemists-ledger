@@ -6,8 +6,8 @@ import { scoreBrew } from '../sim/scoring'
 import type { AlembicState, Brew, BrewRecord, CauldronState, Portion } from '../sim/types'
 import type { Hand } from '../state/hand'
 import { newProgress, type Progress } from '../state/progress'
-import { SPAWN } from '../world/layout'
-import { isFree } from '../world/navigation'
+import { ROOM, SPAWN } from '../world/layout'
+import { isFree, settle } from '../world/navigation'
 
 export const SAVE_VERSION = 1
 export const SAVE_KEY = 'alchemists-ledger/save'
@@ -156,9 +156,16 @@ function readProgress(v: unknown): Progress | undefined {
   return out
 }
 
+const FIRST_ROOM = { x: 5.5, z: 4.25 } as const
+
 function readPlayer(v: unknown): PlayerSpot {
   const p = numbers<PlayerSpot>(v, { x: [-100, 100], z: [-100, 100], yaw: [-LONG, LONG] })
-  return p && isFree(p.x, p.z) ? p : { ...SPAWN }
+  if (!p) return { ...SPAWN }
+  if (isFree(p.x, p.z)) return p
+  // The first workshop was larger. Whoever saved there wakes up at the same place in the smaller one.
+  const { x, z } = FIRST_ROOM
+  const spot = Math.abs(p.x) <= x && Math.abs(p.z) <= z ? settle((p.x * ROOM.maxX) / x, (p.z * ROOM.maxZ) / z) : null
+  return spot ? { ...spot, yaw: p.yaw } : { ...SPAWN }
 }
 
 /** Reads a stored save. Returns null when there is nothing trustworthy to continue from. */

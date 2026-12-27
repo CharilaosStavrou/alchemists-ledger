@@ -7,6 +7,11 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { DETAIL, useLevel } from './quality'
 
+/**
+ * A result that is not a number would spread through the glow into a white patch. Such a pixel is left out.
+ * max comes first on purpose: graphics cards then answer with the other value.
+ */
+const SOUND = 'vec3 sound(vec3 c) { return isnan(c.r + c.g + c.b) ? vec3(0.0) : min(max(c, vec3(0.0)), vec3(60.0)); }'
 const VERTEX = 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }'
 const BLOOM_STEPS = 5
 
@@ -44,8 +49,9 @@ void main() {
 
 /** Halves the picture. The first time, it keeps only what is brighter than the paper-white of the room. */
 const SHRINK = /* glsl */ `
+${SOUND}
 uniform sampler2D from; uniform vec2 pixel; uniform float first; varying vec2 v;
-vec3 take(vec2 o) { vec3 c = min(texture2D(from, v + o * pixel).rgb, vec3(14.0)); if (first > 0.5) { float b = max(c.r, max(c.g, c.b)); c *= max(0.0, b - 1.15) / max(b, 0.001); } return c; }
+vec3 take(vec2 o) { vec3 c = min(sound(texture2D(from, v + o * pixel).rgb), vec3(14.0)); if (first > 0.5) { float b = max(c.r, max(c.g, c.b)); c *= max(0.0, b - 1.15) / max(b, 0.001); } return c; }
 void main() { gl_FragColor = vec4(take(vec2(0.0)) * 0.5 + (take(vec2(-1.0)) + take(vec2(1.0)) + take(vec2(1.0, -1.0)) + take(vec2(-1.0, 1.0))) * 0.125, 1.0); }`
 
 const GROW = /* glsl */ `
@@ -59,9 +65,10 @@ void main() {
 
 const FINISH = /* glsl */ `
 ${THREE.ShaderChunk.tonemapping_pars_fragment.replace('uniform float toneMappingExposure;', 'uniform float toneMappingExposure;')}
+${SOUND}
 uniform sampler2D room, shade, glow; uniform float shaded, time; varying vec2 v;
 void main() {
-  vec3 c = texture2D(room, v).rgb;
+  vec3 c = sound(texture2D(room, v).rgb);
   float bright = dot(c, vec3(0.2126, 0.7152, 0.0722));
   if (shaded > 0.5) c *= mix(texture2D(shade, v).r, 1.0, smoothstep(0.5, 1.6, bright));
   c += texture2D(glow, v).rgb * 0.085;

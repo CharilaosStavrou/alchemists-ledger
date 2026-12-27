@@ -123,17 +123,110 @@ def soften_wood(c, n, s):
 
 
 library('stone', 'rock_boulder_dry', 1024, (136, 128, 116), .55, .9, (1.0, 0), bump=1.15)
-library('plaster', 'cracked_concrete_wall', 1024, (186, 174, 154), .5, .72, (.9, .08), bump=.8)
+# Calm, hand-laid plaster. Its few holes would show up again and again, so they are filled from another part of the wall.
+def heal(size=1024):
+    src = {k: load('grey_plaster_03', k, size) for k in ('diff', 'nor', 'arm')}
+    g = src['diff'] @ LUMA
+    odd = (np.abs(g - value_blur(g, 40)) > .13) & (value_blur(((np.abs(g - value_blur(g, 40)) > .13) * 1.0), 6) > .12)
+    wide = np.asarray(Image.fromarray((np.tile(odd, (3, 3)) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(51)), float)[size:2 * size, size:2 * size] / 255
+    left = wide > .5
+    for dy, dx in ((330, 190), (610, 480), (120, 700), (760, 300), (460, 860), (240, 400), (880, 620)):
+        good = left & ~np.roll(wide > .5, (dy, dx), (0, 1))
+        k_ = np.clip(value_blur(good * 1.0, 9) * 1.5, 0, 1)[..., None] * (left[..., None] | (value_blur(left * 1.0, 9) > .02)[..., None])
+        for k in src:
+            src[k] = src[k] * (1 - k_) + np.roll(src[k], (dy, dx), (0, 1)) * k_
+        left = left & ~good
+    return src
+
+
+def value_blur(a, r):
+    big = np.tile(a, (3, 3)); n = a.shape[0]
+    return np.asarray(Image.fromarray((np.clip(big, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r)), float)[n:2 * n, n:2 * n] / 255
+
+
+wall_ = heal()
+c = grade(wall_['diff'], (188, 179, 162), .42, .62)
+# Wide clouds of tone would repeat over a long wall. The room lays its own over it.
+low = np.dstack([value_blur(c[..., k], 90) for k in range(3)])
+c = np.clip(c - (low - low.mean((0, 1))) * .75, 0, 1)
+n = wall_['nor'] * 2 - 1; n[..., :2] *= 1.15; n /= np.linalg.norm(n, axis=2, keepdims=True)
+save('plaster', 'colour', c); save('plaster', 'normal', n * .5 + .5)
+save('plaster', 'surface', np.dstack([wall_['arm'][..., 0], np.clip(wall_['arm'][..., 1] * .35 + .62, 0, 1), np.zeros((1024, 1024))]))
 library('floor', 'dark_wooden_planks', 1024, (112, 88, 66), 1.0, 1.25, (.92, 0), paint=soften_wood)
 library('timber', 'rough_wood', 1024, (84, 64, 48), .55, .95, (1, 0))
 library('table', 'wood_table_worn', 1024, (118, 84, 56), .8, 1.05, (.85, .05), paint=table_marks)
 library('bark', 'bark_willow', 512, (78, 62, 50), .7, 1.2, (1, .05), box=(0, 0, .5, .5))
-library('leather', 'fabric_leather_02', 512, (112, 72, 44), .75, 1.1, (.95, 0), box=(.42, .02, .96, .56))
+library('leather', 'fabric_leather_01', 512, (112, 78, 54), .6, 1.15, (.35, .62), box=(.3, .1, .9, .7), bump=1.3)
+
+
+def apron():
+    """One picture for one apron: a worn bib and skirt, a pocket, hems with stitches, stains of the trade."""
+    size = 1024
+    a = load('fabric_leather_01', 'diff', size, (.26, .02, .98, .74))
+    c = grade(a, (94, 69, 50), .5, 1.25)
+    n = load('fabric_leather_01', 'nor', size, (.26, .02, .98, .74)) * 2 - 1
+    n[..., :2] *= 1.5
+    rough = load('fabric_leather_01', 'arm', size, (.26, .02, .98, .74))[..., 1]
+    r = np.random.default_rng(12)
+    y, x = np.mgrid[0:size, 0:size] / size
+    sx, ty = (x - .02) / .96, (1 - y - .02) / .80                 # the same s and t as in character.py
+    inside = (sx > 0) & (sx < 1) & (ty > 0) & (ty < 1)
+    cloud, fine = value_noise(size, 5, 61, 5), value_noise(size, 24, 62, 4)
+    # Hands wipe at the hips, knees and belly rub the grain away: paler, drier, rougher there.
+    rub = np.exp(-((sx - .27) / .13) ** 2 - ((ty - .40) / .16) ** 2) + np.exp(-((sx - .72) / .13) ** 2 - ((ty - .38) / .16) ** 2) + .8 * np.exp(-((sx - .5) / .22) ** 2 - ((ty - .66) / .09) ** 2)
+    rub = np.clip(rub * (.35 + 1.1 * cloud) * (.7 + .6 * fine), 0, 1)
+    c = c * (1 + rub[..., None] * np.array([.34, .33, .32]))
+    # Splashes and drips, dark and soft.
+    ink = Image.new('L', (size, size), 0); d = ImageDraw.Draw(ink)
+    at = lambda s_, t_: (int((.02 + s_ * .96) * size), int((1 - .02 - t_ * .80) * size))
+    for _ in range(26):
+        px, py = at(r.uniform(.08, .92), r.uniform(.04, .72)); q = r.uniform(4, 34) ** 1.05
+        d.ellipse([px - q, py - q * r.uniform(.6, 1.1), px + q, py + q * r.uniform(.6, 1.2)], fill=int(r.uniform(40, 140)))
+        if r.random() < .4:
+            d.line([px, py, px + r.uniform(-4, 4), py + r.uniform(30, 120)], fill=int(r.uniform(50, 110)), width=int(r.uniform(3, 9)))
+    stain = np.asarray(ink.filter(ImageFilter.GaussianBlur(7)), float) / 255 * (.6 + .8 * cloud)
+    c = c * (1 - np.clip(stain, 0, 1)[..., None] * np.array([.52, .56, .6]))
+    c = c * (1 - .28 * np.clip(1 - ty / .16, 0, 1) * inside)[..., None]
+    # Hems, a pocket and the scratches of years.
+    dark, light, bump = (Image.new('L', (size, size), 0) for _ in range(3))
+    d, l, b = (ImageDraw.Draw(q) for q in (dark, light, bump))
+
+    def seam(points, gap=11):
+        pts = [np.array(at(*q), float) for q in points]
+        for p0, p1 in zip(pts, pts[1:]):
+            d.line([*p0, *p1], fill=150, width=5)
+            L = np.linalg.norm(p1 - p0); w = (p1 - p0) / max(L, 1)
+            for k in np.arange(0, L, gap):
+                q0, q1 = p0 + w * k, p0 + w * min(L, k + gap * .62)
+                l.line([*q0, *q1], fill=230, width=3); b.line([*q0, *q1], fill=255, width=4)
+    e = .030
+    for inset in (e, e + .014):
+        seam([(inset, .985 - inset * 1.1), (inset, inset * 1.2), (1 - inset, inset * 1.2), (1 - inset, .985 - inset * 1.1), (inset, .985 - inset * 1.1)])
+    pocket = [(.30, .565), (.30, .405), (.33, .375), (.67, .375), (.70, .405), (.70, .565)]
+    seam(pocket); seam([(.312, .565), (.312, .409), (.336, .387), (.664, .387), (.688, .409), (.688, .565)])
+    lip = [at(.295, .572), at(.705, .572), at(.705, .552), at(.295, .552)]
+    d.line([at(.295, .575), at(.705, .575)], fill=255, width=9)
+    seam([(.30, .548), (.70, .548)])
+    for _ in range(70):
+        px, py = at(r.random(), r.random()); a_ = r.normal(1.2, .8); L = r.uniform(8, 90)
+        l.line([px, py, px + math.cos(a_) * L, py + math.sin(a_) * L], fill=int(r.uniform(25, 85)), width=1 if r.random() < .7 else 2)
+    dark, light, bump = (np.asarray(q.filter(ImageFilter.GaussianBlur(k)), float) / 255 for q, k in ((dark, 2.2), (light, .7), (bump, 1.0)))
+    c = c * (1 - dark[..., None] * .5)
+    c = c + light[..., None] * (np.array([176, 146, 104]) / 255 - c) * .62
+    m = normal_of(bump * 1.1 - dark * .9, 2.2)
+    n[..., :2] += m[..., :2]
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    # The top strip belongs to the straps and rivets.
+    save('apron', 'colour', c); save('apron', 'normal', n * .5 + .5)
+    save('apron', 'surface', np.dstack([1 - dark * .55, np.clip(.80 + .16 * rough + .06 * rub - .12 * stain, .6, 1), np.zeros((size, size))]))
 library('linen', 'rough_linen', 512, (186, 172, 146), .25, 1.3, (1, 0), box=(0, 0, .5, .5))
 library('sackcloth', 'hessian_230', 512, (150, 126, 92), .8, 1.1, (1, 0), box=(0, 0, .5, .5))
 library('wool', 'poly_wool_herringbone', 512, (150, 150, 150), .1, 1.5, (1, 0), box=(0, 0, .5, .5))
+library('cloak', 'caban', 512, (40, 60, 58), .35, 1.25, (.4, .58), box=(0, 0, .5, .5), bump=1.2)
 library('ash', 'burned_ground_01', 512, (92, 88, 84), .3, .9, (1, 0))
 library('clay', 'grey_plaster_02', 512, (170, 164, 156), .35, .75, (.62, .02), bump=.5)
+
+apron()
 
 # Iron and copper share the dents. Only the colour and the shine differ.
 S = 512

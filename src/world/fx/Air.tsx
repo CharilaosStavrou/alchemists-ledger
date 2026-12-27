@@ -74,7 +74,10 @@ export function WindowLight() {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
     const m = new THREE.ShaderMaterial({
       vertexShader: 'varying vec2 v; varying float near; void main() { v = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); near = smoothstep(0.3, 1.4, -p.z); gl_Position = projectionMatrix * p; }',
-      fragmentShader: /* glsl */ `varying vec2 v; varying float near; void main() { float k = smoothstep(0.0, 0.18, v.x) * smoothstep(1.0, 0.82, v.x) * pow(1.0 - v.y, 1.8) * smoothstep(0.0, 0.16, v.y) * near; gl_FragColor = vec4(vec3(0.26, 0.42, 0.78) * k * 0.030, 1.0); }`,
+      fragmentShader: /* glsl */ `varying vec2 v; varying float near; void main() {
+        // At a smoothed edge v runs a little past 1, and a power of a negative number is no number at all on most graphics cards.
+        vec2 u = clamp(v, 0.0, 1.0);
+        float k = smoothstep(0.0, 0.18, u.x) * smoothstep(1.0, 0.82, u.x) * pow(1.0 - u.y, 1.8) * smoothstep(0.0, 0.16, u.y) * near; gl_FragColor = vec4(vec3(0.26, 0.42, 0.78) * k * 0.030, 1.0); }`,
       blending: THREE.AdditiveBlending,
       transparent: true,
       depthWrite: false,

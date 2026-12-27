@@ -38,19 +38,19 @@ const cut = (name: string) => name === 'herbs' || name === 'web'
 const BAKED_VERTEX = /* glsl */ `
 #ifdef LIGHT_MAP
   attribute vec2 uv1;
-  varying vec2 vBake;
+  centroid varying vec2 vBake;
 #else
   attribute vec4 _light;
-  varying vec3 vBake;
+  centroid varying vec3 vBake;
 #endif
 varying vec3 vPlace;`
 
 const BAKED_PARS = /* glsl */ `
 #ifdef LIGHT_MAP
-  varying vec2 vBake;
+  centroid varying vec2 vBake;
   uniform sampler2D bakeMap;
 #else
-  varying vec3 vBake;
+  centroid varying vec3 vBake;
 #endif
 varying vec3 vPlace;
 uniform vec3 bakeTop, glowFire, glowWindow, glowCandles, fireAt, windowAt, candleAt[3];
@@ -58,7 +58,7 @@ vec3 bakedLight() {
   #ifdef LIGHT_MAP
     vec3 k = texture2D(bakeMap, vBake).rgb;
   #else
-    vec3 k = vBake;
+    vec3 k = clamp(vBake, 0.0, 1.0);
   #endif
   k = k * k * k * bakeTop;
   // Right beside a window the eye would adapt. Here the light is held back instead.

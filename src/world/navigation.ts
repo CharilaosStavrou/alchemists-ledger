@@ -67,6 +67,12 @@ export function movePlayer(from: Spot, dx: number, dz: number): Spot {
   return p
 }
 
+/** The free spot closest to where someone would stand inside a wall or a table, or null. */
+export function settle(x: number, z: number): Spot | null {
+  const p = pushOut(x, z)
+  return isFree(p.x, p.z) ? p : null
+}
+
 export function nearestStation(x: number, z: number): StationId | null {
   let best: StationId | null = null
   let bestGap = STATION_REACH
