@@ -6,11 +6,13 @@ const setGame = (page: Page, change: Record<string, unknown>) => page.evaluate((
 
 const brew = { vessel: 'cauldron', ingredient: 'willowBark', measures: 3, water: 4, fineness: 0.8, extracted: 0.92, bitter: 0.02, scorched: 0, cloud: 0, carried: 0, collected: 1, record: { seconds: 40, hotSeconds: 0, peak: 86, heatSum: 3200 } }
 const report = { potion: 'feverDraught', ingredient: 'willowBark', quality: 67, strength: 92, purity: 44, proportions: 100, notes: [{ about: 'strength', good: true, reason: 'right' }, { about: 'purity', good: false, reason: 'hot' }, { about: 'proportions', good: true, reason: 'right' }] }
-const quiet = { phase: 'play', station: null, near: null, ledger: null, settingsOpen: false, result: null, reply: null, closing: 'no', hand: null }
+const quiet = { phase: 'play', station: null, near: null, ledger: null, settingsOpen: false, result: null, reply: null, closing: 'no', hand: null, talk: null, notice: null }
 const screens: Record<string, Record<string, unknown>> = {
   title: { phase: 'title' },
   intro: { phase: 'intro' },
   walking: { near: 'desk', hand: { kind: 'brew', brew } },
+  door: { near: 'door', notice: 'brewLeft' },
+  talk: { talk: { lines: ['first', 'rustHidden', 'bye'], at: 1 } },
   fireside: { station: 'fireside' },
   shelf: { station: 'shelf' },
   mortar: { station: 'mortar', hand: { kind: 'ingredient', portion: { ingredient: 'willowBark', measures: 3, fineness: 0 } } },

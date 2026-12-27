@@ -110,6 +110,7 @@ function sceneWith(): Scene {
   return { stand, eye: best.eye, to: middle.clone().addScaledVector(d, 0.2).setY(bram.sits ? 0.92 : 1.22) }
 }
 const UP = new THREE.Vector3(0, 1, 0)
+const near = new THREE.Vector3()
 
 const turnToward = (from: number, to: number, rate: number, dt: number): number => {
   const gap = Math.atan2(Math.sin(to - from), Math.cos(to - from))
@@ -274,6 +275,8 @@ export function Director() {
     } else if (talk.current) {
       want.eye.copy(talk.current.eye)
       want.to.copy(talk.current.to)
+      // An upright phone has no room for two. It looks at the one who speaks, above the paper with his words.
+      if (aspect < 0.8) want.to.lerp(near.set(bram.x, talk.current.to.y - 0.16, bram.z), 0.72)
       fov = bram.sits ? 40 : 34
     } else {
       // Behind the shoulder, pulled in by whatever is in the way.
