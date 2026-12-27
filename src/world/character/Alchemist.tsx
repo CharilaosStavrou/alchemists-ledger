@@ -3,15 +3,15 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { INGREDIENT_LOOK } from '../../data/look'
 import { useGame } from '../../state/game'
+import { liquidMaterial } from '../art/glassware'
 import { art } from '../art/load'
 import speeds from '../art/person.json'
 import { movingMaterial } from '../art/surfaces'
-import { STATIONS } from '../layout'
+import { MORTAR, STATIONS } from '../layout'
 import { dot } from '../materials'
 import { useLevel } from '../quality'
 import { controls, pestle, player, pouring, since } from '../runtime'
 import { brewColour, CarriedBottle } from '../stations/Bottling'
-import { MORTAR } from '../stations/Mortar'
 import { reach } from './arms'
 import { paint, STARTING_LOOK, wardrobe, wears, type Look } from './wardrobe'
 
@@ -48,6 +48,7 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
   const bucket = useRef<THREE.Group>(null!)
   const flask = useRef<THREE.Group>(null!)
   const pile = useRef<THREE.Mesh>(null!)
+  const under = useRef<(THREE.Mesh | null)[]>([])
 
   const body = useMemo(() => {
     const scene = art().person.scene
@@ -72,17 +73,23 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
     worn.forEach(({ name, mesh }, i) => {
       mesh.material = paints[i]!
       mesh.visible = wears(name, look) && !(level === 'low' && name === 'body/lenses')
-      mesh.castShadow = !/lashes|brows|lenses|eyes/.test(name)
+      mesh.castShadow = false
       mesh.receiveShadow = false
       mesh.frustumCulled = false
       // The figure is usually in front, so it is drawn before the room.
       mesh.renderOrder = name === 'body/lenses' ? 3 : -9
     })
+    // A shadow does not show who wears three thousand stitches: the simple meshes throw it, and are not seen themselves.
+    if (level !== 'low')
+      for (const { name, mesh } of wardrobe('low')) {
+        if (/lashes|brows|lenses|eyes|spectacles/.test(name) || !wears(name, look)) continue
+        Object.assign(mesh, { material: unseen, visible: true, castShadow: true, receiveShadow: false, frustumCulled: false, renderOrder: 9 })
+      }
     return () => paints.forEach((p) => p.dispose())
   }, [worn, paints, look, level])
 
   const looks = useMemo(() => ({ bowl: movingMaterial('table', level, { side: THREE.DoubleSide }), pail: movingMaterial('copper', level, { side: THREE.DoubleSide }), pile: movingMaterial('ash', level) as THREE.MeshStandardMaterial }), [level])
-  const liquid = useMemo(() => new THREE.MeshStandardMaterial({ roughness: 0.06 }), [])
+  const liquid = useMemo(liquidMaterial, [])
   const motion = useMemo(() => ({ walk: 0, step: 0, work: 0, carry: 0, reach: 0, lean: 0 }), [])
   const target = useMemo(() => ({ hand: new THREE.Vector3(), pole: new THREE.Vector3(), shoulder: new THREE.Vector3() }), [])
 
@@ -132,6 +139,18 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
     bones.neck_01!.rotateX(motion.work * 0.14)
     bones.head!.rotateX(motion.work * 0.2)
     g.updateMatrixWorld(true)
+
+    // A shadow lies under each foot, and fades while that foot is in the air.
+    ;(['l', 'r'] as const).forEach((s, i) => {
+      const [heel, toe, spot] = [bones[`foot_${s}`]!, bones[`ball_${s}`]!, under.current[i]!]
+      g.worldToLocal(heel.getWorldPosition(target.shoulder))
+      g.worldToLocal(toe.getWorldPosition(target.pole))
+      const up = Math.min(target.shoulder.y - 0.075, target.pole.y - 0.012)
+      spot.position.set(lerp(target.shoulder.x, target.pole.x, 0.72), 0.0125 + i * 0.0006, lerp(target.shoulder.z, target.pole.z, 0.72))
+      spot.rotation.set(-Math.PI / 2, 0, Math.atan2(target.shoulder.x - target.pole.x, target.shoulder.z - target.pole.z))
+      ;(spot.material as THREE.MeshBasicMaterial).opacity = 0.95 * (1 - smoothstep(up, 0.004, 0.13))
+      spot.scale.setScalar(1 + Math.max(0, up) * 2.2)
+    })
 
     // What is carried hangs in front of the chest, and moves with it.
     const chest = bones.spine_03!.getWorldPosition(target.hand)
@@ -187,14 +206,21 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
           <CarriedBottle material={liquid} />
         </group>
       </group>
-      {/* The feet darken the floor, whatever the light does. */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]} renderOrder={1}>
-        <planeGeometry args={[0.86, 0.86]} />
-        <meshBasicMaterial color="#000000" map={dot} transparent opacity={0.95} depthWrite={false} />
+      {/* The robe shades the floor softly, and each foot darkens it where it stands. */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.0115, 0]} renderOrder={1}>
+        <planeGeometry args={[1.15, 1.0]} />
+        <meshBasicMaterial color="#000000" map={dot} transparent opacity={0.5} depthWrite={false} />
       </mesh>
+      {[0, 1].map((i) => (
+        <mesh key={i} ref={(m) => void (under.current[i] = m)} renderOrder={1}>
+          <planeGeometry args={[0.25, 0.52]} />
+          <meshBasicMaterial color="#000000" map={dot} transparent depthWrite={false} />
+        </mesh>
+      ))}
     </group>
   )
 }
 
 const UP = new THREE.Vector3(0, 1, 0)
+const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false })
 const scratch = new THREE.Color()
