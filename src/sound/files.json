@@ -3,6 +3,14 @@
   "bytes": 14674,
   "seconds": 1.4
  },
+ "anvil-near": {
+  "bytes": 17808,
+  "seconds": 1.7
+ },
+ "anvil-soft": {
+  "bytes": 13629,
+  "seconds": 1.3
+ },
  "bell": {
   "bytes": 112633,
   "seconds": 11.2
@@ -10,6 +18,10 @@
  "bellows": {
   "bytes": 8143,
   "seconds": 0.75
+ },
+ "bellows-big": {
+  "bytes": 18070,
+  "seconds": 1.75
  },
  "birds": {
   "bytes": 226995,
@@ -83,6 +95,14 @@
   "bytes": 4747,
   "seconds": 0.392
  },
+ "eaves": {
+  "bytes": 90950,
+  "seconds": 11.3,
+  "loop": [
+   0.15,
+   11.15
+  ]
+ },
  "fire": {
   "bytes": 186871,
   "seconds": 23.3,
@@ -109,6 +129,14 @@
   "loop": [
    0.15,
    5.15
+  ]
+ },
+ "leaves": {
+  "bytes": 114982,
+  "seconds": 14.3,
+  "loop": [
+   0.15,
+   14.15
   ]
  },
  "log": {
@@ -167,6 +195,10 @@
    5.68363
   ]
  },
+ "quench": {
+  "bytes": 26690,
+  "seconds": 2.6
+ },
  "rain-glass": {
   "bytes": 195021,
   "seconds": 24.3,
@@ -181,6 +213,14 @@
   "loop": [
    0.15,
    20.15
+  ]
+ },
+ "rain-stone": {
+  "bytes": 195021,
+  "seconds": 24.3,
+  "loop": [
+   0.15,
+   24.15
   ]
  },
  "scoop": {
@@ -203,6 +243,18 @@
   "bytes": 3963,
   "seconds": 0.316
  },
+ "step-mud-1": {
+  "bytes": 2657,
+  "seconds": 0.19
+ },
+ "step-mud-2": {
+  "bytes": 3180,
+  "seconds": 0.252
+ },
+ "step-mud-3": {
+  "bytes": 4747,
+  "seconds": 0.398
+ },
  "step-stone-1": {
   "bytes": 4486,
   "seconds": 0.373
@@ -214,6 +266,10 @@
  "step-stone-3": {
   "bytes": 3963,
   "seconds": 0.332
+ },
+ "step-wet": {
+  "bytes": 3441,
+  "seconds": 0.267
  },
  "step-wood-1": {
   "bytes": 3180,
@@ -254,6 +310,14 @@
    0.15,
    22.15
   ]
+ },
+ "well-1": {
+  "bytes": 23816,
+  "seconds": 2.3
+ },
+ "well-2": {
+  "bytes": 23816,
+  "seconds": 2.3
  },
  "wind": {
   "bytes": 226995,

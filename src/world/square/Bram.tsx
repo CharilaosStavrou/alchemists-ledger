@@ -15,12 +15,11 @@ import { turn } from '../character/arms'
 import { type Grip, HAND_BONES, type Hand, lay, readHand, ROUND } from '../character/hands'
 import { dot } from '../materials'
 import { type Level, useLevel } from '../quality'
-import { bram, player, pulse } from '../runtime'
+import { player, pulse } from '../runtime'
 import { BLOCKS } from '../sky/beam'
-import { hammerAt, live, placeMind, PUMP, READY, BEAT } from './bram/mind'
+import { hammerAt, PUMP, READY, BEAT } from './bram/mind'
 import { smith } from './bram/smith'
-import { openAir } from './outdoor'
-import { SMITHY } from './plan'
+import { SMITHY, skyAbove } from './plan'
 import speeds from './smith.json'
 import { useLoose } from './Square'
 
@@ -90,7 +89,7 @@ function usePerson(level: Level) {
     return { scene, bones, hands, ahead, eyes, bent, mixer, stand: play('stand'), walk: play('walk'), talk: play('talk'), sit: play('sit') }
   }, [gltf])
   const worn = useMemo(() => meshesOf<THREE.SkinnedMesh>(gltf.scene, level), [gltf, level])
-  const paints = useMemo(() => worn.map(({ name }) => movingMaterial(PAINT[name]![0], level, PAINT[name]![1], undefined, true)), [worn, level])
+  const paints = useMemo(() => worn.map(({ name }) => movingMaterial(PAINT[name]![0], level, PAINT[name]![1], undefined, true, undefined, shelter)), [worn, level])
   useEffect(() => {
     for (const l of ['high', 'low'] as const) for (const { mesh } of meshesOf<THREE.SkinnedMesh>(gltf.scene, l)) mesh.visible = false
     worn.forEach(({ name, mesh }, i) => {
@@ -108,6 +107,8 @@ function usePerson(level: Level) {
   const faces = useMemo(() => worn.filter(({ mesh }) => mesh.morphTargetDictionary).map(({ mesh }) => mesh), [worn])
   return { body, faces }
 }
+/** How much of the sky he sees. */
+const shelter = { value: 1 }
 const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false })
 
 export function Bram({ shown }: { shown: boolean }) {
@@ -144,23 +145,13 @@ export function Bram({ shown }: { shown: boolean }) {
     const dt = Math.min(frame, 0.1)
     const t = clock.elapsedTime
     const game = useGame.getState()
-    const air = airOf(game.world)
-    const hour = openAir.hour.value
-    smith.mind ??= placeMind(hour, air)
     const m = smith.mind
+    if (!m) return
+    const air = airOf(game.world)
     const talking = game.talk !== null
     // In a menu or behind the Ledger the world holds its breath, and so does he.
     const still = game.ledger !== null || game.settingsOpen
-    const events = still ? [] : live(m, dt, { hour, air, guest: { x: player.x, z: player.z }, talks: talking })
-    for (const e of events) {
-      if (e.kind === 'blow') pulse(e.hard > 0.8 ? 'blow' : 'blowSoft')
-      else if (e.kind === 'pump') pulse('smithPump')
-      else if (e.kind === 'hiss') pulse('smithHiss')
-      else if (e.kind === 'boards') pulse('boards')
-      else if (e.kind === 'door') pulse('smithDoor')
-    }
     const sitting = m.busy === 'sit' && !m.going
-    Object.assign(bram, { x: m.x, z: m.z, yaw: m.yaw, indoors: m.indoors, sits: sitting })
     const g = root.current
     g.visible = !m.indoors
     things.current.mug!.visible = sitting && !m.indoors
@@ -179,7 +170,9 @@ export function Bram({ shown }: { shown: boolean }) {
     const { bones, hands, bent, mixer, stand, walk, talk, sit } = body
     for (const b of bent) b.bone.quaternion.copy(b.clip)
     const w = smooth(now.moving, 0.05, 0.6)
+    const before = now.step
     now.step = (now.step + (dt * clamp(now.moving / speeds.speed.walk, 0.4, 1.3)) / walk.length) % 1
+    if (m.speed > 0.3 && (now.step < before || (before < 0.5 && now.step >= 0.5))) pulse('smithStep')
     const set = (a: typeof stand, weight: number, at: number) => {
       a.action.setEffectiveWeight(weight)
       a.action.time = at * a.length
@@ -207,7 +200,8 @@ export function Bram({ shown }: { shown: boolean }) {
     smith.pump = damp(smith.pump, stroke, 12, dt)
     smith.full = damp(smith.full, pumping ? 0.25 + 0.75 * stroke : 0.12, pumping ? 9 : 1.2, dt)
     smith.blown = damp(smith.blown, m.blown, 3, dt)
-    now.lean = damp(now.lean, strikes ? 0.30 : busy && m.busy === 'heat' ? 0.16 : busy && m.busy === 'cool' ? 0.34 : pumping ? 0.10 + stroke * 0.22 : 0, 7, dt)
+    // The recorded talker stoops. He does not.
+    now.lean = damp(now.lean, talking && !sitting ? -0.13 : strikes ? 0.30 : busy && m.busy === 'heat' ? 0.16 : busy && m.busy === 'cool' ? 0.34 : pumping ? 0.10 + stroke * 0.22 : 0, 7, dt)
     now.twist = damp(now.twist, strikes ? 1 : 0, 7, dt)
     const bow = now.lean + now.twist * (0.10 - now.lift * 0.30)
     bones.spine_01!.rotateX(bow * 0.45)
@@ -280,6 +274,7 @@ export function Bram({ shown }: { shown: boolean }) {
       things.current[name]!.quaternion.copy(now[name].turn)
     }
     heat.value = m.iron
+    shelter.value = damp(shelter.value, skyAbove(m.x, m.z), 4, dt)
 
     // ---------------------------------------------------------------- hands
     const spot = v[6]!

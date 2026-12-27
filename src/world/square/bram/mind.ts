@@ -106,7 +106,7 @@ export interface Mind {
 }
 
 /** Things that happen at one moment, for whoever makes the sound and the sparks. */
-export type Event = { kind: 'blow'; hard: number } | { kind: 'step' } | { kind: 'pump' } | { kind: 'hiss' } | { kind: 'boards' } | { kind: 'door' }
+export type Event = { kind: 'blow'; hard: number } | { kind: 'pump' } | { kind: 'hiss' } | { kind: 'door' }
 
 const firstOf = (duty: Duty): Busy => ({ work: 'hammer', rest: 'sit', shelter: 'watch', boards: 'boards', away: 'away' }) [duty] as Busy
 
@@ -186,7 +186,6 @@ export function live(m: Mind, dt: number, { hour, air, guest, talks }: Around): 
       if (m.way.length === 0) {
         m.going = false
         m.since = 0
-        if (m.busy === 'boards') events.push({ kind: 'boards' })
       }
     }
     return events
