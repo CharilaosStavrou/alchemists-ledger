@@ -1,15 +1,17 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { useGame } from '../../state/game'
 import { art } from '../art/load'
 import { loose, meshesOf } from '../art/Room'
 import { movingMaterial } from '../art/surfaces'
 import { chance, Instances } from '../fx/Instances'
 import { SoftPuffs } from '../fx/SoftPuffs'
-import { HEARTH_FLOOR, STOOL } from '../layout'
+import { CHAIN, HEARTH_FLOOR, STOOL } from '../layout'
 import { useLevel } from '../quality'
 import { since } from '../runtime'
+import { wind } from '../sky/wind'
 
 /** Where the stool stands under the desk, in the model of the room. */
 const TWIN = { x: -2.98, z: 1.98, wide: 0.37, high: 0.6 } as const
@@ -52,6 +54,9 @@ function secondStool(): THREE.BufferGeometry {
 
 /** On the slab, close to the embers: two side by side and one on top. */
 const STACK = { x: -0.83, z: -1.42 } as const
+/** The chain comes out of the dark below the mantel: how many links, how far apart, and how long it all is. */
+const [LINKS, LINK] = [19, 0.0285]
+const HANGS = 0.05 + LINKS * LINK + 0.036
 const RACK: readonly (readonly [number, number])[] = [[-0.075, 0], [0.075, 0], [0.0, 0.125]]
 
 /** The stool by the fire, the logs that dry beside it, and the chain that turns the damper. */
@@ -59,22 +64,29 @@ export function Fireside() {
   const level = useLevel()
   const stool = useMemo(secondStool, [])
   const wood = useMemo(() => movingMaterial('props2', level), [level])
-  const iron = useMemo(() => movingMaterial('iron', level), [level])
+  const brass = useMemo(() => movingMaterial('copper', level, { color: '#f0cf8a' }), [level])
+  const wool = useMemo(() => movingMaterial('wool', level, { color: '#ff5a48' }), [level])
   const logs = useMemo(() => loose('log'), [])
   const looks = useMemo(() => logs.map((p) => movingMaterial(p.name, level, p.name === 'sawn' ? { roughness: 0.9 } : {})), [logs, level])
   const chain = useRef<THREE.Group>(null!)
-  const [links, ring] = useMemo(() => {
+  const [metal, tassel] = useMemo(() => {
     const white = (g: THREE.BufferGeometry) => g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 3).fill(1), 3))
-    return [white(new THREE.TorusGeometry(0.0125, 0.0036, 6, 14).scale(0.72, 1, 1)), white(new THREE.TorusGeometry(0.036, 0.006, 8, 24))]
+    // A knot of red wool below the ring, so that a hand finds it in the smoke.
+    const wool = new THREE.LatheGeometry([[0.001, 0], [0.008, -0.004], [0.013, -0.016], [0.007, -0.026], [0.012, -0.036], [0.019, -0.085], [0.017, -0.102], [0.001, -0.100]].map(([r, y]) => new THREE.Vector2(r, y)).reverse(), 14)
+    const link = new THREE.TorusGeometry(0.019, 0.0052, 7, 16).scale(0.7, 1, 1)
+    const metal = Array.from({ length: LINKS }, (_, i) => link.clone().rotateY(i % 2 ? Math.PI / 2 : 0.3).translate(0, -0.05 - i * LINK, 0))
+    return [white(mergeGeometries([...metal, new THREE.TorusGeometry(0.043, 0.0085, 10, 32).rotateY(0.35).translate(0, -HANGS, 0)])), white(wool)]
   }, [])
-  useFrame((_, dt) => {
+  useFrame(({ clock }, dt) => {
     const { damper } = useGame.getState().brewery.cauldron
-    const pulled = damper ? -0.09 : 0
+    const pulled = damper ? -0.10 : 0
     const c = chain.current
-    c.position.y = THREE.MathUtils.damp(c.position.y, 1.56 + pulled, 9, dt)
+    c.position.y = THREE.MathUtils.damp(c.position.y, CHAIN[1] + HANGS + pulled, 9, dt)
     // It swings a little after it was pulled.
     const t = since('damper')
     c.rotation.x = Math.sin(t * 7) * 0.16 * Math.exp(-t * 1.1)
+    // And the draught in the chimney moves it.
+    c.rotation.z = Math.sin(clock.elapsedTime * 2.3) * (0.008 + wind.gust * 0.05)
   })
   return (
     <>
@@ -112,11 +124,9 @@ export function Fireside() {
           return true
         }}
       />
-      <group ref={chain} position={[-0.62, 1.56, -1.72]}>
-        {Array.from({ length: 11 }, (_, i) => (
-          <mesh key={i} geometry={links} material={iron} position={[0, -0.02 - i * 0.0185, 0]} rotation={[0, i % 2 ? Math.PI / 2 : 0, 0]} />
-        ))}
-        <mesh geometry={ring} material={iron} position={[0, -0.255, 0]} rotation={[0, 0.4, 0]} />
+      <group ref={chain} position={[CHAIN[0], CHAIN[1] + HANGS, CHAIN[2]]}>
+        <mesh geometry={metal} material={brass} castShadow />
+        <mesh geometry={tassel} material={wool} position={[0, -HANGS - 0.045, 0]} castShadow />
       </group>
     </>
   )

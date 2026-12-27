@@ -47,7 +47,7 @@ describe('save', () => {
 
   it('keeps the clock, the weather, damp wood, drying logs and the damper', () => {
     const store = memoryStorage()
-    const world = passTime({ ...newWorld(8, 12345), begun: true }, 63.4)
+    const world = { ...passTime({ ...newWorld(8, 12345), begun: true }, 63.4), chain: 12.5 }
     const brewery = { ...sample().brewery, cauldron: { ...sample().brewery.cauldron, damp: 1.3, damper: true }, drying: { logs: 2, damp: 0.4 } }
     storeSave(store, { ...sample(), world, brewery })
     expect(loadSave(store)).toEqual({ ...sample(), world, brewery })

@@ -23,6 +23,7 @@ import {
   potRemoveLog,
   potTake,
   potTurnDamper,
+  pointsToChain,
   restUntil,
   scoopFromMortar,
   sendBottle,
@@ -48,6 +49,8 @@ interface Tool extends StationAction {
   main?: boolean
   /** For something that is either on or off. */
   on?: boolean
+  /** Just pointed out for the first time. */
+  fresh?: boolean
   /** The key works, but the button is drawn elsewhere. */
   silent?: boolean
 }
@@ -62,7 +65,7 @@ function ToolButton({ tool }: { tool: Tool }) {
   return (
     <button
       type="button"
-      className={`board${tool.main ? ' main' : ''}${held ? ' is-held' : ''}${tool.on ? ' is-on' : ''}`}
+      className={`board${tool.main ? ' main' : ''}${held ? ' is-held' : ''}${tool.on ? ' is-on' : ''}${tool.fresh ? ' is-fresh' : ''}`}
       disabled={tool.disabled}
       aria-pressed={tool.on}
       data-key={tool.key}
@@ -224,6 +227,7 @@ export function weatherNote(s: ReturnType<typeof useGame.getState>): string | nu
   const text = t.station.cauldron
   const { cauldron, drying } = s.brewery
   if (cauldron.damper) return text.steadied
+  if (pointsToChain(s)) return text.chain
   if (airOf(s.world).wind > BALANCE.weather.windy) return text.windy
   if (dampShare(cauldron) > 0.35) return drying ? text.dampNow : text.damp
   if (drying) return drying.damp > 0 ? text.drying : text.dried
@@ -231,6 +235,7 @@ export function weatherNote(s: ReturnType<typeof useGame.getState>): string | nu
 }
 
 function CauldronBench() {
+  const pointed = useGame(pointsToChain)
   const windy = useGame((g) => airOf(g.world).wind > BALANCE.weather.windy)
   const damp = useGame((g) => g.world.damp > BALANCE.weather.damp)
   const drying = useGame((g) => g.brewery.drying?.logs ?? 0)
@@ -263,7 +268,7 @@ function CauldronBench() {
           { key: 'Space', label: text.bellows, run: potPump },
           // Only offered when the weather asks for them, so on a clear day there is nothing more to learn.
           ...(damp ? [{ key: '5', label: text.dry, run: dryLogs, disabled: drying >= BALANCE.cauldron.dryingLogs }] : []),
-          ...(windy || s.damper ? [{ key: '6', label: text.damper, run: potTurnDamper, on: s.damper === true }] : []),
+          ...(windy || s.damper ? [{ key: '6', label: text.damper, run: potTurnDamper, on: s.damper === true, fresh: pointed }] : []),
           { key: 'E', label: text.take, run: potTake, disabled: !charge || s.water === 0 || hand !== null, main: done },
           { key: 'X', label: hand && charge ? t.station.pourAway : text.empty, run: hand && charge ? emptyHands : potEmpty, disabled: s.water === 0 && !charge },
         ]}

@@ -280,6 +280,7 @@ export const en = {
       drying: 'The logs by the hearth are still drying. A strong fire dries them faster.',
       dried: 'The logs by the hearth are dry. They go on the fire first.',
       windy: 'The wind pulls the fire up and down. Half-close the damper to steady it.',
+      chain: 'The wind pulls at the fire. The chain beside the pot steadies it.',
       steadied: 'The damper is half closed. The wind hardly moves the fire now.',
     },
 

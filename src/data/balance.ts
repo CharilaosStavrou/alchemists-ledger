@@ -127,6 +127,8 @@ export const BALANCE = {
     /** From here on the player is told. */
     damp: 0.2,
     windy: 0.4,
+    /** For how long the chain of the damper is pointed out, the first time that the wind gets at the fire. */
+    chainSeconds: 45,
   },
 
   limits: { measures: 6, water: 6 },

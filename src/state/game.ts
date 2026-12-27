@@ -223,7 +223,13 @@ export function dryLogs(): void {
 export function potTurnDamper(): void {
   pulse('damper')
   pot(cauldron.turnDamper)
+  // Whoever has pulled it once knows where it is.
+  set((s) => ({ world: { ...s.world, chain: BALANCE.weather.chainSeconds } }))
 }
+
+/** The wind is at a burning fire for the first time, and nobody has pulled the chain yet: then it is pointed out. */
+export const pointsToChain = ({ world, brewery, station, phase }: GameState): boolean =>
+  phase === 'play' && (station === null || station === 'cauldron') && (world.chain ?? 0) < BALANCE.weather.chainSeconds && !brewery.cauldron.damper && brewery.cauldron.fire > 0.12 && airOf(world).wind > BALANCE.weather.windy
 
 export function potRemoveLog(): void {
   pulse('unlog')
@@ -329,7 +335,9 @@ function brewed(s: GameState, steps: number, pestle: number): Pick<GameState, 'b
   const { damp, brewed: before } = s.world
   const { wind } = airOf(s.world)
   for (let i = 0; i < steps; i++) brewery = stepBrewery(brewery, pestle, step, { damp, gust: gustAt(before + i * step, wind) })
-  return { brewery, world: { ...s.world, brewed: before + steps * step } }
+  // Only time spent in front of it counts as having seen it.
+  const seen = s.station === 'cauldron' && pointsToChain(s) ? { chain: (s.world.chain ?? 0) + steps * step } : {}
+  return { brewery, world: { ...s.world, brewed: before + steps * step, ...seen } }
 }
 
 export function advanceBrewery(steps: number, pestle: number): void {

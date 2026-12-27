@@ -1,9 +1,9 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { canWalk, useGame } from '../state/game'
+import { canWalk, pointsToChain, useGame } from '../state/game'
 import { nextHint } from '../state/guide'
-import { MORTAR, STATIONS } from './layout'
+import { CHAIN, MORTAR, STATIONS } from './layout'
 import { onScreen } from './runtime'
 
 /** Keeps the floating prompt over its station, and tells the pointer where the mortar is. */
@@ -64,12 +64,16 @@ export function GuidingStar() {
   )
   useFrame(({ clock }, dt) => {
     const s = useGame.getState()
-    const hint = canWalk(s) ? nextHint(s) : null
-    const wanted = hint && hint.station !== s.near ? 1 : 0
+    // Something new comes before the way to the next station.
+    const chain = pointsToChain(s)
+    const hint = canWalk(s) && !chain ? nextHint(s) : null
+    const wanted = chain || (hint && hint.station !== s.near) ? 1 : 0
     shown.current = THREE.MathUtils.damp(shown.current, wanted, 8, dt)
     mesh.current.visible = shown.current > 0.02
     material.uniforms.shown!.value = shown.current
     material.uniforms.time!.value = clock.elapsedTime
+    mesh.current.scale.setScalar(chain && s.station ? 0.42 : 1)
+    if (chain) return void mesh.current.position.set(...CHAIN)
     if (!hint) return
     const [x, y, z] = STATIONS[hint.station].prompt
     mesh.current.position.set(x * 0.94, y + 0.3 + Math.sin(clock.elapsedTime * 2.2) * 0.04, z * 0.94)

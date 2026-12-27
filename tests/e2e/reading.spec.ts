@@ -110,6 +110,7 @@ for (const [name, viewport] of sizes) {
 for (const [name, viewport, textSize] of [
   ['laptop', { width: 1280, height: 720 }, 'normal'],
   ['laptop, largest text', { width: 1280, height: 720 }, 'huge'],
+  ['small window', { width: 1000, height: 600 }, 'normal'],
   ['phone, upright', { width: 390, height: 844 }, 'normal'],
   ['small phone, upright', { width: 360, height: 640 }, 'small'],
   ['phone, on its side', { width: 844, height: 390 }, 'normal'],
@@ -133,8 +134,10 @@ for (const [name, viewport, textSize] of [
       const world = await page.evaluate(() => (window as unknown as { ledger: Ledger }).ledger.useGame.getState().world as Record<string, unknown>)
       // In a storm there are two more tools at the hearth, and one more thing to read.
       const storm = { ...world, begun: true, weather: 'storm', before: 'storm', since: 0, until: 1e6, damp: 1 }
+      // Wind alone brings one more tool, and the chain of the damper is pointed out.
+      const wind = { ...world, begun: true, weather: 'wind', before: 'wind', since: 0, until: 1e6, damp: 0 }
       const drying = { ...brewing, drying: { logs: 2, damp: 0.5 } }
-      for (const [station, more] of [['shelf', {}], ['mortar', {}], ['cauldron', {}], ['cauldron', { world: storm }], ['cauldron', { world: storm, brewery: drying }], ['alembic', {}], ['fireside', { world, brewery: { ...brewing, cauldron: { ...brewing.cauldron, charge: null }, alembic: { ...brewing.alembic, charge: null } } }]] as const) {
+      for (const [station, more] of [['shelf', {}], ['mortar', {}], ['cauldron', {}], ['cauldron', { world: wind }], ['cauldron', { world: storm }], ['cauldron', { world: storm, brewery: drying }], ['alembic', {}], ['fireside', { world, brewery: { ...brewing, cauldron: { ...brewing.cauldron, charge: null }, alembic: { ...brewing.alembic, charge: null } } }]] as const) {
         await setGame(page, { ...quiet, progress, world, brewery: brewing, station, ...more })
         await page.waitForTimeout(400)
         const clashes = await page.evaluate(() => {

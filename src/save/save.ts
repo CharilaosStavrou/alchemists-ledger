@@ -132,9 +132,9 @@ const isWeather = (v: unknown): v is Weather => WEATHERS.includes(v as Weather)
 
 function readWorld(v: unknown): World | undefined {
   if (!isDict(v) || !isWeather(v.weather) || !isWeather(v.before)) return undefined
-  const n = numbers<Omit<World, 'weather' | 'before' | 'begun'>>(v, { time: [0, 1e7], seed: [0, 2 ** 32], spell: [0, LONG], since: [-24, 1e7], until: [0, 1e7 + 48], damp: SHARE, brewed: [0, LONG] })
+  const n = numbers<Omit<World, 'weather' | 'before' | 'begun' | 'chain'>>(v, { time: [0, 1e7], seed: [0, 2 ** 32], spell: [0, LONG], since: [-24, 1e7], until: [0, 1e7 + 48], damp: SHARE, brewed: [0, LONG] })
   if (!n) return undefined
-  const world = { ...n, weather: v.weather, before: v.before, begun: v.begun === true }
+  const world = { ...n, weather: v.weather, before: v.before, begun: v.begun === true, ...(isNumber(v.chain, 0, LONG) ? { chain: v.chain } : {}) }
   // A spell that ended long ago, or never ends, was not written by this game.
   return world.begun && (n.until < n.time - 1 || n.until > n.time + 48 || n.since > n.time) ? undefined : world
 }

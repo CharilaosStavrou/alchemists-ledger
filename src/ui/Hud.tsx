@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
 import { useTouch } from '../input/touch'
-import { canWalk, openLedger, setSettingsOpen, useGame, enterStation } from '../state/game'
+import { canWalk, openLedger, pointsToChain, setSettingsOpen, useGame, enterStation } from '../state/game'
 import { nextHint, type HintId } from '../state/guide'
 import { controls, onScreen } from '../world/runtime'
 import { describeHand, weatherNote } from './Benches'
@@ -16,7 +16,7 @@ const FIRST: readonly HintId[] = [...ALARMS, 'addWater', 'potReady']
 /** The current hint as one string, so the interface only redraws when it changes. */
 const hintKey = (s: ReturnType<typeof useGame.getState>): string => {
   const h = nextHint(s)
-  const weather = s.station === 'cauldron' && !(h && FIRST.includes(h.id)) ? weatherNote(s) : null
+  const weather = (s.station === 'cauldron' || (s.station === null && pointsToChain(s))) && !(h && FIRST.includes(h.id)) ? weatherNote(s) : null
   if (weather) return `| ${weather}`
   // "Go there" is no help to someone who is already there.
   return h && !(h.id.startsWith('go') && h.station === s.station) ? `${h.id} ${h.potion}` : ''

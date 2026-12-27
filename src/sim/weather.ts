@@ -35,6 +35,8 @@ export interface World {
   brewed: number
   /** False until the first potion is on its way. Until then the sky stays clear. */
   begun: boolean
+  /** Seconds that the chain of the damper was pointed out to the player. Once it was pulled, or shown long enough, it no longer is. */
+  chain?: number
 }
 
 const W = BALANCE.weather

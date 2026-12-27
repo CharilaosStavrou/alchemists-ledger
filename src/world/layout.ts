@@ -82,6 +82,8 @@ export const STILL = [3.22, BENCH_TOP, -1.03] as const
 export const FUNNEL = [3.13, BENCH_TOP, 0.78] as const
 export const LETTER_BOX = [1.75, 0, 2.58] as const
 export const BOOK = { x: -3.04, z: 2.04 } as const
+/** The ring of the chain that turns the damper: beside the pot, where one sees it while brewing. */
+export const CHAIN = [0.57, 1.2, -1.62] as const
 /** The stool by the fire, and which way one looks from it. It stands between the ways to the alembic and to the bottling table, in neither. */
 export const STOOL = { x: 1.5, z: -0.15, yaw: 0.82 } as const
 
