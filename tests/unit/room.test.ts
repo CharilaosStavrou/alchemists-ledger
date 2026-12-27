@@ -19,6 +19,19 @@ describe('the smaller room', () => {
     }
   })
 
+  it('opens real saves from the first release, with everything in them', () => {
+    // Played on the live site of Phase 1. The first one stands where the new room has a wall.
+    for (const name of ['shelf', 'cauldron']) {
+      const text = readFileSync(join(import.meta.dirname, `../saves/phase1-${name}.json`), 'utf8')
+      const [before, now] = [JSON.parse(text), parseSave(text)!]
+      expect(isFree(now.player.x, now.player.z), name).toBe(true)
+      expect(now.hand).toEqual(before.hand)
+      expect(now.brewery.cauldron).toEqual(before.brewery.cauldron)
+      expect(now.progress.requests).toEqual(before.progress.requests)
+      expect(now.progress.notes).toEqual(before.progress.notes)
+    }
+  })
+
   it('keeps a spot that is still free, and sends nonsense to the start', () => {
     expect(savedAt(1, 1)).toEqual({ x: 1, z: 1, yaw: 0.4 })
     expect(savedAt(60, 0)).toEqual(SPAWN)
