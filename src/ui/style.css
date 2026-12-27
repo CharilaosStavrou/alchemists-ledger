@@ -110,6 +110,8 @@ ul, ol { list-style: none; }
   transition: opacity 0.9s ease;
 }
 .loading.is-done { opacity: 0; pointer-events: none; }
+/* Inside the dark of the door it brings no dark of its own. */
+.loading.is-inner { background: none; }
 .loading .name { font: 400 clamp(1.8rem, 5vw, 3rem) / 1.1 var(--body); color: var(--gold); }
 .loading .what { color: var(--vellum-deep); }
 .loading .bar { width: min(18rem, 60vw); height: 6px; margin-top: 0.4rem; border: 1px solid rgb(0 0 0 / 0.6); border-radius: 3px; background: rgb(0 0 0 / 0.45); box-shadow: 0 0 0 1px rgb(201 154 68 / 0.35); overflow: hidden; }

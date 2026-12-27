@@ -13,6 +13,7 @@ import { smith } from './bram/smith'
 import { openAir } from './outdoor'
 import { SMITHY } from './plan'
 import { useLoose } from './Square'
+import { holdsShutters } from './walk'
 
 const { coals, bellows, shutters, anvil } = SMITHY
 const HANGING = [0.03, 0.16, 0.05] as const
@@ -23,7 +24,6 @@ const FIRE_AT: [number, number, number] = [coals.x, coals.y + 0.12, coals.z]
 const LOW_FIRE = [0.5, 0.2] as const
 const PALE = [0.5, 0.8] as const
 
-const inSmithy = (x: number, z: number): boolean => x < -3.35 && z > 9 && z < 16.2
 
 const DARK = [0.10, 0.12, 0.15] as const
 /** The door to his stair. It opens for him, and for nobody else. */
@@ -107,11 +107,15 @@ export function Smithy({ shown }: { shown: boolean }) {
   const grip = useMemo(() => new THREE.Vector3(0, -0.62, LEVER.reach * 1.08 - 0.95), [])
 
   useFrame((_, dt) => {
-    if (!shown) return
-    // Nobody is locked in: as long as he stands inside, the shutters wait.
-    const wanted = inSmithy(player.x, player.z) ? Math.min(smith.shut, shutAt(openAir.hour.value)) : shutAt(openAir.hour.value)
+    if (!shown) {
+      smith.fresh = true
+      return
+    }
+    const wanted = holdsShutters(player.x, player.z) ? Math.min(smith.shut, shutAt(openAir.hour.value)) : shutAt(openAir.hour.value)
     const gap = wanted - smith.shut
-    smith.shut += Math.abs(gap) > 0.6 && smith.fresh ? gap : Math.max(-0.4 * dt, Math.min(0.4 * dt, gap))
+    // Nobody saw them move while he was away.
+    smith.shut += smith.fresh ? gap : Math.max(-0.4 * dt, Math.min(0.4 * dt, gap))
+    smith.fresh = false
     // Down goes the lever, up goes the skin, and as it sinks back it blows.
     lever.current.rotation.x = 0.10 - smith.pump * 0.30
     skin.current.scale.y = 0.42 + 0.58 * smith.full

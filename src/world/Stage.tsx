@@ -2,6 +2,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { listenToPointer } from '../input/pointer'
+import { stayInside } from '../state/game'
 import { FrameRate, wantsFrameRate } from '../ui/FrameRate'
 import { loadVillage, refine, startLoading } from './art/load'
 import { useLoading } from './art/progress'
@@ -47,7 +48,11 @@ function Loaded({ ready }: { ready: () => void }) {
   useEffect(() => {
     if (!running || outside) return
     let timer = 0
-    const ask = () => void loadVillage(gl).catch(() => (timer = window.setTimeout(ask, 6000)))
+    const ask = () =>
+      void loadVillage(gl).catch(() => {
+        stayInside()
+        timer = window.setTimeout(ask, 6000)
+      })
     timer = window.setTimeout(ask, 400)
     return () => clearTimeout(timer)
   }, [running, outside, gl])

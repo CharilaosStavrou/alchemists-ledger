@@ -9,6 +9,9 @@ const rail = (ax: number, az: number, bx: number, bz: number, r: number): Rail =
 
 const [home, smithy, elsa] = [houseOf('home'), houseOf('smithy'), houseOf('herbalist')]
 const S = SMITHY
+const { shutters } = S
+/** How far a raised shutter reaches in under the roof. */
+const hangs = shutters.y - shutters.low
 
 const solid: Obstacle[] = [
   box('home', home.x0, home.x1, home.z0, home.z1, home.ridge),
@@ -54,6 +57,7 @@ const slope: Obstacle[] = Array.from({ length: 18 }, (_, i) => {
 
 const tall = solid.filter((o) => o.y1 > 1.2 && !o.name.startsWith('post'))
 
+/** By day. The shutters hang under the roof, and the camera stays below them. */
 export const OUTSIDE: Area = {
   bounds: { minX: -10.6, maxX: 8.2, minZ: -1.2, maxZ: 17.6 },
   solid,
@@ -73,11 +77,27 @@ export const OUTSIDE: Area = {
       box('porch', -1.85, 0.75, home.z1, home.z1 + 1.12, 3.1, 2.6),
       box('hood', S.forge.x - 1.4, S.forge.x + 0.95, S.forge.z - 1.1, S.forge.z + 1.1, 5, 1.75),
       box('well roof', WELL.x - 1.4, WELL.x + 1.4, WELL.z - 0.95, WELL.z + 0.95, 3.3, 2.25),
+      box('north shutters, up', shutters.north.x0, shutters.north.x1, shutters.north.z, shutters.north.z + hangs, 2.75, 2.34),
+      box('east shutters, up', shutters.east.x - hangs, shutters.east.x, shutters.east.z0, shutters.east.z1, 2.75, 2.34),
       box('beam north', -7.2, -3.4, smithy.z0 + 0.05, smithy.z0 + 0.4, 3.2, 2.72),
       box('beam east', -3.85, -3.45, smithy.z0, smithy.z1, 3.2, 2.72),
     ],
   },
 }
+
+/** By night. Nobody walks through closed shutters, and nobody looks through them. */
+const boards = [
+  box('north shutters', shutters.north.x0 - 0.15, shutters.north.x1 + 0.15, shutters.north.z - 0.06, shutters.north.z + 0.06, shutters.y),
+  box('east shutters', shutters.east.x - 0.06, shutters.east.x + 0.06, shutters.east.z0 - 0.15, shutters.east.z1 + 0.15, shutters.y),
+]
+export const OUTSIDE_AT_NIGHT: Area = {
+  ...OUTSIDE,
+  solid: [...solid, ...boards],
+  camera: { ...OUTSIDE.camera, solid: [...OUTSIDE.camera.solid.filter((o) => !o.name.endsWith('up')), ...boards] },
+}
+
+/** As long as he stands in the smithy, or so close that they would hit him, the shutters stay up: nobody is locked in. */
+export const holdsShutters = (x: number, z: number): boolean => x < shutters.east.x + 0.45 && z > shutters.north.z - 0.45 && z < smithy.z1
 
 /** Which obstacle keeps him from going on, if he stands at one of the ends of the way. */
 export type Edge = 'paving' | 'gate' | 'cart' | 'wall'

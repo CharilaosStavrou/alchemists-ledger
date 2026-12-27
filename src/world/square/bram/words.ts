@@ -60,7 +60,7 @@ export function conversation(m: Moment, heard: readonly LineId[]): LineId[] {
   const news = rust.filter((id) => !heard.includes(id))
   const gossip: LineId[] = [...(m.fever ? (['fever'] as const) : []), ...(m.tonic ? (['tonic'] as const) : []), ...(m.fever && m.tonic && m.rust !== null && m.rust !== 'poor' ? (['allDone'] as const) : []), 'paving', 'cart', 'roof', 'well', 'cat', 'luck', 'bell']
   // The bottle comes first. After that it comes up again only now and then.
-  const topic: LineId = m.talks === 0 && !m.carried ? 'firstMore' : m.carried ? 'rustCarried' : news.length > 0 ? news[0]! : fresh(m.talks % 4 === 3 ? rust : gossip, heard)
+  const topic: LineId = m.talks === 0 && !m.carried ? 'firstMore' : m.carried ? 'rustCarried' : news.length > 0 ? news[0]! : fresh(m.talks % 8 === 7 ? rust : gossip, heard)
   const late = m.part === 'evening' || m.part === 'dusk' || m.part === 'night'
   const end: LineId = m.weather === 'storm' ? 'byeStorm' : late ? 'byeEvening' : fresh(['bye', 'byeNews'], heard)
   return [greeting, topic, end]

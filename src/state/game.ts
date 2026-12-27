@@ -220,6 +220,14 @@ export function finishPassing(): void {
   saveNow()
 }
 
+/** The square could not be fetched, and he was last seen in it. He waits by his own fire instead of in the dark. */
+export function stayInside(): void {
+  const s = get()
+  if (s.phase !== 'play' || s.place !== 'square' || s.squareReady) return
+  placePlayer(DOOR.back)
+  set({ place: 'workshop', notice: 'doorStuck' })
+}
+
 export const clearNotice = (): void => set({ notice: null })
 
 /* Bram */

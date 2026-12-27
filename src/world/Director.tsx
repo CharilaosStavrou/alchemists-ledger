@@ -9,7 +9,8 @@ import { BOOK, DESK_TOP, DOOR, DOOR_REACH, EYE_HEIGHT, type Nearby, type Place, 
 import { type Area, clampCamera, isFree, movePlayer, nearestStation, WORKSHOP } from './navigation'
 import { bram, closeUp, controls, held, onScreen, player, pouring, since, view } from './runtime'
 import { useEdge } from './square/edge'
-import { edgeAt, OUTSIDE } from './square/walk'
+import { smith } from './square/bram/smith'
+import { edgeAt, OUTSIDE, OUTSIDE_AT_NIGHT } from './square/walk'
 
 const WALK_SPEED = 2.7
 const REACH = 3.1
@@ -24,7 +25,7 @@ const startled = { eye: new THREE.Vector3(1.25, 1.95, 0.62), to: new THREE.Vecto
 
 /** How far one sees: across a room, and across a valley. */
 const FAR: Record<Place, number> = { workshop: 40, square: 180 }
-const areaOf = (s: GameState): Area => (s.place === 'square' ? OUTSIDE : WORKSHOP)
+const areaOf = (s: GameState): Area => (s.place !== 'square' ? WORKSHOP : smith.shut > 0.3 ? OUTSIDE_AT_NIGHT : OUTSIDE)
 
 /** What is within reach here. */
 function nearestOf(s: GameState): Nearby | null {
@@ -100,13 +101,13 @@ function sceneWith(): Scene {
   const side = new THREE.Vector3(-d.z, 0, d.x)
   const views = [1, -1].map((s) => {
     // From a little behind the alchemist, so that it is Bram whose face one sees.
-    const want = middle.clone().addScaledVector(side, s * 1.75).addScaledVector(d, -0.85).setY(1.62)
+    const want = middle.clone().addScaledVector(side, s * (bram.sits ? 2.3 : 1.75)).addScaledVector(d, bram.sits ? -1.1 : -0.85).setY(bram.sits ? 1.5 : 1.62)
     const at = clampCamera(middle, want, OUTSIDE)
     const eye = new THREE.Vector3(at.x, at.y, at.z)
     return { eye, room: eye.distanceTo(middle) }
   })
   const best = views[0]!.room >= views[1]!.room - 0.05 ? views[0]! : views[1]!
-  return { stand, eye: best.eye, to: middle.clone().addScaledVector(d, 0.2).setY(bram.sits ? 1.0 : 1.22) }
+  return { stand, eye: best.eye, to: middle.clone().addScaledVector(d, 0.2).setY(bram.sits ? 0.92 : 1.22) }
 }
 const UP = new THREE.Vector3(0, 1, 0)
 
@@ -273,7 +274,7 @@ export function Director() {
     } else if (talk.current) {
       want.eye.copy(talk.current.eye)
       want.to.copy(talk.current.to)
-      fov = 34
+      fov = bram.sits ? 40 : 34
     } else {
       // Behind the shoulder, pulled in by whatever is in the way.
       const area = areaOf(s)
