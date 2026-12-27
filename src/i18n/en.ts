@@ -308,6 +308,7 @@ export const en = {
 
     fireside: {
       invites: 'The fire is warm. Sit for a while, and let the hours go by.',
+      embers: 'The embers are still warm. Sit for a while, and let the hours go by.',
       morning: 'Rest until morning',
       evening: 'Rest until evening',
       resting: 'The hours go by.',
@@ -380,7 +381,10 @@ export const en = {
   },
 
   closing: {
-    lines: ['The lamps are going out in the village, one by one.', 'A carter is on his way home. The herb beds are green. A hammer rings clean on the anvil.', 'The fire is warm, and the Ledger has room for more.'],
+    /** The first line looks out of the window: by day, and when it is dark. */
+    light: 'Smoke stands over the chimneys in the village.',
+    dark: 'The lamps are going out in the village, one by one.',
+    lines: ['A carter is on his way home. The herb beds are green. A hammer rings clean on the anvil.', 'The fire is warm, and the Ledger has room for more.'],
     keep: 'Keep brewing',
   },
 

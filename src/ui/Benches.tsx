@@ -358,13 +358,14 @@ function FiresideBench() {
   const text = t.station.fireside
   const resting = useGame((s) => s.rest !== null)
   const may = useGame(mayRest)
+  const lit = useGame((s) => s.brewery.cauldron.fire > 0.2)
   const part = useGame((s) => partOf(s.world.time))
   const { morning, dayEnd } = BALANCE.day
   const toMorning = { label: text.morning, run: () => restUntil(morning), disabled: resting || !may }
   const toEvening = { label: text.evening, run: () => restUntil(dayEnd), disabled: resting || !may }
   // The one that comes next is the main one.
   const [first, second] = part === 'dawn' || part === 'day' ? [toEvening, toMorning] : [toMorning, toEvening]
-  return <Bench says={!may ? text.brewing : resting ? `${text.resting} ${t.day[part]}.` : text.invites} tools={[{ key: 'E', ...first, main: true }, { key: '2', ...second }]} back={text.up} />
+  return <Bench says={!may ? text.brewing : resting ? `${text.resting} ${t.day[part]}.` : lit ? text.invites : text.embers} tools={[{ key: 'E', ...first, main: true }, { key: '2', ...second }]} back={text.up} />
 }
 
 function DeliveryBench() {

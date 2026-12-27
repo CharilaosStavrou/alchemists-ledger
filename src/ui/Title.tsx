@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { t } from '../i18n'
+import { partOf } from '../sim/day'
 import { continueGame, finishClosing, finishIntro, setSettingsOpen, startNewGame, useGame, wordsShowing } from '../state/game'
 import { Sheet } from './Sheets'
 
@@ -83,9 +84,10 @@ function Intro() {
 
 /** A quiet moment after the third delivery. */
 function Closing() {
+  const light = useGame((s) => ['dawn', 'day'].includes(partOf(s.world.time)))
   return (
     <div className="words closing">
-      {t.closing.lines.map((line, i) => (
+      {[light ? t.closing.light : t.closing.dark, ...t.closing.lines].map((line, i) => (
         <p key={line} style={{ animationDelay: `${0.6 + i * 1.7}s`, animationDuration: '1.4s' }}>
           {line}
         </p>
