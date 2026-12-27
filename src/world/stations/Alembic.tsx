@@ -14,6 +14,7 @@ import { SoftPuffs } from '../fx/SoftPuffs'
 import { STILL } from '../layout'
 import { dot } from '../materials'
 import { useLevel } from '../quality'
+import { pulse } from '../runtime'
 
 /** Where the drops leave the beak, relative to the still. Follows still() in art/room.py. */
 const TIP = [0.1, 0.4, -0.56] as const
@@ -104,7 +105,10 @@ export function Alembic() {
       looks.fill.color.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace)
     }
     // Drops fall faster with more vapour, and join into a stream when rushed.
+    const before = Math.floor(fallen.current)
     fallen.current += dt * Math.min(9, 0.5 + s.vapour * 1.9)
+    // One drop has reached the flask. A stream makes no single sounds.
+    if (Math.floor(fallen.current) > before && s.charge && s.vapour > 0 && s.vapour <= 1.6 && s.collected < 1) pulse('drip')
   })
 
   return (

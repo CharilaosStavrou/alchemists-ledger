@@ -10,7 +10,7 @@ import { movingMaterial } from '../art/surfaces'
 import { MORTAR, STATIONS, type StationId } from '../layout'
 import { dot } from '../materials'
 import { useLevel } from '../quality'
-import { player, pouring, since } from '../runtime'
+import { player, pouring, pulse, since } from '../runtime'
 import { pestleNow } from '../stations/Mortar'
 import { brewColour, CarriedBottle } from '../stations/Bottling'
 import { CUPPED, FLAT, HAND_BONES, lay, readHand, ROUND, type Grip, type Hand } from './hands'
@@ -92,7 +92,7 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
 
   const looks = useMemo(() => ({ bowl: movingMaterial('table', level, { side: THREE.DoubleSide }), pail: movingMaterial('copper', level, { side: THREE.DoubleSide }), pile: movingMaterial('ash', level) as THREE.MeshStandardMaterial }), [level])
   const liquid = useMemo(liquidMaterial, [])
-  const motion = useMemo(() => ({ walk: 0, step: 0, work: 0, carry: 0, reach: 0, lean: 0, flinch: 0, rest: { l: 0, r: 0 }, at: null as StationId | null }), [])
+  const motion = useMemo(() => ({ walk: 0, step: 0, work: 0, carry: 0, reach: 0, lean: 0, flinch: 0, raised: { l: false, r: false }, rest: { l: 0, r: 0 }, at: null as StationId | null }), [])
   const target = useMemo(() => ({ hand: new THREE.Vector3(), pole: new THREE.Vector3(), shoulder: new THREE.Vector3(), fingers: new THREE.Vector3(), palm: new THREE.Vector3() }), [])
 
   useFrame(({ clock }, frame) => {
@@ -159,6 +159,11 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
       spot.rotation.set(-Math.PI / 2, 0, Math.atan2(target.shoulder.x - target.pole.x, target.shoulder.z - target.pole.z))
       ;(spot.material as THREE.MeshBasicMaterial).opacity = 0.95 * (1 - smoothstep(up, 0.004, 0.13))
       spot.scale.setScalar(1 + Math.max(0, up) * 2.2)
+      if (up > 0.03) motion.raised[s] = true
+      else if (up < 0.012 && motion.raised[s]) {
+        motion.raised[s] = false
+        if (motion.walk > 0.3) pulse('step')
+      }
     })
 
     // What is carried is held in front of the chest, and moves with it.

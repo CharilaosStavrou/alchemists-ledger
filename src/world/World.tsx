@@ -8,6 +8,7 @@ import { DustMotes, WindowLight } from './fx/Air'
 import { CandleFlames } from './fx/Flames'
 import { Moments } from './fx/Moments'
 import { Lights } from './Lights'
+import { Sounds } from '../sound/Sounds'
 import { Anchors, GuidingStar } from './Markers'
 import { buildRoom } from './models/room'
 import { Picture } from './Picture'
@@ -47,6 +48,7 @@ export function World() {
       <Cat />
       <Alchemist />
       <Moments />
+      <Sounds />
       <GuidingStar />
       {picture && <Picture />}
     </>

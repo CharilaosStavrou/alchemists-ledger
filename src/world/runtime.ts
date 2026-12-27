@@ -31,10 +31,13 @@ export const controls = {
   stir: 0,
 }
 
+/** How hard the pestle works right now, 0 to 1. */
+export const grinding = { now: 0 }
+
 /** Direction of the pestle, so the drag and the animation agree. */
 export const pestle = { angle: 0 }
 
-export type Pulse = 'pump' | 'splash' | 'log' | 'unlog' | 'stack' | 'damper' | 'tip' | 'ladle' | 'cork' | 'post' | 'scoop' | 'reach' | 'bloom' | 'poof'
+export type Pulse = 'pump' | 'splash' | 'log' | 'unlog' | 'stack' | 'damper' | 'tip' | 'ladle' | 'cork' | 'post' | 'scoop' | 'reach' | 'bloom' | 'poof' | 'step' | 'drip'
 const pulses = new Map<Pulse, number>()
 
 const listeners = new Set<(what: Pulse) => void>()
