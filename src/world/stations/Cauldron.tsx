@@ -5,15 +5,15 @@ import { BALANCE } from '../../data/balance'
 import { brewRgb, INGREDIENT_LOOK } from '../../data/look'
 import { bubbling, potLook, steaming } from '../../sim/readings'
 import { useGame } from '../../state/game'
-import { loose } from '../art/Corner'
+import { loose } from '../art/Room'
 import { roomSeen } from '../art/light'
 import { movingMaterial } from '../art/surfaces'
 import { type BrewState, BrewSurface, Bubbles } from '../fx/Brew'
-import { Fire } from '../fx/Flames'
+import { Blaze, Fire } from '../fx/Flames'
 import { chance, Instances } from '../fx/Instances'
 import { SoftPuffs } from '../fx/SoftPuffs'
 import { Sparks } from '../fx/Sparks'
-import { HEARTH_FLOOR, POT } from '../models/room'
+import { HEARTH_FLOOR, POT } from '../layout'
 import { useLevel } from '../quality'
 import { since } from '../runtime'
 
@@ -40,7 +40,7 @@ export const firePower = (): number => useGame.getState().brewery.cauldron.fire
 
 /** A small worn lump. `rough` makes it broken instead of round. */
 const smooth = (seed: number, flat: number, rough = 0) => {
-  const g = new THREE.IcosahedronGeometry(1, 4)
+  const g = new THREE.IcosahedronGeometry(1, 3)
   const p = g.getAttribute('position')
   const v = new THREE.Vector3()
   for (let i = 0; i < p.count; i++) {
@@ -119,7 +119,7 @@ function Bellows() {
     p.needsUpdate = true
   })
   return (
-    <group position={[1.02, HEARTH_FLOOR + 0.008, -2.66]} rotation={[0, 1.12, 0]}>
+    <group position={[1.02, HEARTH_FLOOR + 0.008, -1.41]} rotation={[0, 1.12, 0]}>
       {base.map((p) => (
         <mesh key={p.name} geometry={p.geometry} material={looks[p.name]!} castShadow receiveShadow />
       ))}
@@ -142,7 +142,7 @@ export function Cauldron() {
   const height = useRef(FLOOR)
   const stream = useRef<THREE.Mesh>(null!)
   const embers = useMemo<THREE.IUniform<number>>(() => ({ value: 0 }), [])
-  const brew = useMemo<BrewState>(() => ({ level: null, radius: 0.36, colour: new THREE.Color(), boil: 0, splash: 0, fire: 0 }), [])
+  const brew = useMemo<BrewState>(() => ({ level: null, radius: 0.36, colour: new THREE.Color(), boil: 0, splash: 0, fire: 0, foul: 0 }), [])
   const coalLook = useMemo(() => movingMaterial('ash', level, { color: '#6a625e' }, embers), [level, embers])
   const chipLook = useMemo(() => movingMaterial('bark', level, {}), [level])
 
@@ -151,7 +151,10 @@ export function Cauldron() {
     const target = liquidLevel()
     if (target !== null) {
       height.current = Math.abs(height.current - target) > 0.4 ? target : THREE.MathUtils.damp(height.current, target, 5, dt)
-      const [r, g, b] = brewRgb(s.charge?.ingredient ?? null, potLook(s))
+      const look = potLook(s)
+      // A little too much heat only clouds the colour. Past a third the brew is lost, and has to look it.
+      brew.foul = THREE.MathUtils.smoothstep(look.murk, 0.22, 0.72)
+      const [r, g, b] = brewRgb(s.charge?.ingredient ?? null, look)
       brew.colour.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace)
     } else height.current = FLOOR
     brew.level = target === null ? null : height.current
@@ -172,7 +175,8 @@ export function Cauldron() {
       <Bubbles at={[POT.x, POT.z]} count={level === 'low' ? 30 : 70} state={() => brew} mirror={mirror} />
       <Logs embers={embers} />
       <Bellows />
-      <Fire at={FIRE_FOOT} radius={0.33} height={0.8} count={level === 'low' ? 4 : 6} power={firePower} />
+      <Fire at={FIRE_FOOT} radius={level === 'low' ? 0.33 : 0.27} height={level === 'low' ? 0.8 : 0.72} count={level === 'low' ? 4 : 7} power={firePower} />
+      {level !== 'low' && <Blaze at={FIRE_FOOT} power={firePower} steps={level === 'high' ? 18 : 12} />}
       <Sparks at={FIRE_FOOT} count={level === 'low' ? 14 : 40} power={firePower} rush={() => Math.max(0, 1 - since('pump'))} />
 
       {/* Glowing coals on the ash. */}
@@ -222,7 +226,22 @@ export function Cauldron() {
           const r = 0.06 + chance(i, 2) * 0.2 + life * 0.1
           p.at.set(POT.x + Math.cos(a) * r, brew.level + 0.05 + life * (0.55 + amount * 0.5), POT.z + Math.sin(a) * r - life * life * 0.5)
           p.size = 0.2 + life * 0.55
-          p.alpha = (0.04 + amount * 0.13) * Math.sin(Math.PI * Math.min(1, life * 1.1 + 0.02))
+          p.alpha = (0.03 + amount * 0.09) * Math.sin(Math.PI * Math.min(1, life * 1.1 + 0.02))
+          return true
+        }}
+      />
+      {/* A spoiled brew smokes: dark, greasy, low over the rim. */}
+      <SoftPuffs
+        count={level === 'low' ? 6 : 14}
+        colour="#2b2a16"
+        place={(p, i, time) => {
+          if (brew.level === null || brew.foul < 0.15) return false
+          const life = (time * 0.17 + chance(i, 9)) % 1
+          const a = chance(i, 1) * 6.3 + life
+          const r = 0.08 + chance(i, 2) * 0.24 + life * 0.12
+          p.at.set(POT.x + Math.cos(a) * r, brew.level + 0.03 + life * 0.62, POT.z + Math.sin(a) * r - life * life * 0.35)
+          p.size = 0.22 + life * 0.5
+          p.alpha = 0.42 * brew.foul * Math.sin(Math.PI * Math.min(1, life * 1.1 + 0.02))
           return true
         }}
       />

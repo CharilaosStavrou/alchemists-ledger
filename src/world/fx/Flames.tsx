@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { art } from '../art/load'
 import { chance } from './Instances'
 import { CARD, cloudy } from './noise'
+import { HEARTH_FLOOR, POT } from '../layout'
 
 const card = new THREE.PlaneGeometry(1, 1)
 
@@ -78,6 +79,92 @@ export function Fire({ at, radius, height, power, count = 6 }: { at: [number, nu
     material.uniforms.power!.value = power()
   })
   return <mesh geometry={geometry} material={material} frustumCulled={false} renderOrder={4} />
+}
+
+/** Half the width, the height and half the depth of the space the fire may fill. */
+const SPACE = [0.52, 0.48, 0.46] as const
+
+/**
+ * The body of the fire under the cauldron: a low, deep bed of flame. The simulated flames are turned into round tongues,
+ * and every pixel looks through them step by step, so it is as deep from above as from the front. Fire rises out of it.
+ * The pot and the hearth stop the look where they stand.
+ */
+export function Blaze({ at, power, steps }: { at: [number, number, number]; power: () => number; steps: number }) {
+  const { geometry, material } = useMemo(() => {
+    const m = new THREE.ShaderMaterial({
+      defines: { STEPS: steps },
+      uniforms: { sheet: { value: art().pictures['fire.flame'] }, cloudy: { value: cloudy }, time: { value: 0 }, power: { value: 0 }, at: { value: new THREE.Vector3(...at) }, space: { value: new THREE.Vector3(...SPACE) }, ground: { value: HEARTH_FLOOR + 0.03 }, pot: { value: new THREE.Vector3(POT.x, 0.795, POT.z) } },
+      vertexShader: 'varying vec3 vPlace; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vPlace = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
+      fragmentShader: /* glsl */ `
+        uniform sampler2D sheet, cloudy; uniform float time, power, ground; uniform vec3 at, space, pot; varying vec3 vPlace;
+        vec2 cell(float f, vec2 u) { f = mod(f, 64.0); return texture2D(sheet, (vec2(mod(f, 8.0), floor(f / 8.0)) + clamp(vec2(u.x, 1.0 - u.y), 0.012, 0.988)) / 8.0).rg; }
+        void main() {
+          vec3 way = normalize(vPlace - cameraPosition);
+          // Where the look leaves the space, and what it meets before that.
+          vec3 low = at - vec3(space.x, 0.12, space.z), high = at + space;
+          vec3 b = max((low - cameraPosition) / way, (high - cameraPosition) / way);
+          float near = distance(vPlace, cameraPosition), far = min(b.x, min(b.y, b.z));
+          if (way.y < 0.0) far = min(far, (ground - cameraPosition.y) / way.y);
+          vec3 size = vec3(0.432, 0.232, 0.432), o = (cameraPosition - pot) / size, d = way / size;
+          float qa = dot(d, d), qb = dot(o, d), qc = dot(o, o) - 1.0, root = qb * qb - qa * qc;
+          if (root > 0.0) { float hit = (-qb - sqrt(root)) / qa; if (hit > 0.0) far = min(far, hit); }
+          if (far <= near) discard;
+          float p = min(power, 1.35), tall = 0.17 + 0.25 * min(p, 1.2);
+          float stride = (far - near) / float(STEPS), t = near + stride * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          float f = time * 23.0;
+          vec3 light = vec3(0.0); float through = 1.0;
+          for (int i = 0; i < STEPS; i++, t += stride) {
+            vec3 q = cameraPosition + way * t - at;
+            float y = (q.y + 0.10) / tall;
+            if (y < 0.0 || y > 1.0) continue;
+            // Hot air sways.
+            vec2 wind = vec2(texture2D(cloudy, vec2(0.13, q.y * 0.42 - time * 0.42)).r, texture2D(cloudy, vec2(0.71, q.y * 0.42 - time * 0.37)).g) - 0.5;
+            vec2 lick = vec2(texture2D(cloudy, vec2(q.x * 0.9 + 0.3, q.y * 0.8 - time * 0.95)).b, texture2D(cloudy, vec2(q.z * 0.9 + 0.8, q.y * 0.8 - time * 0.85)).b) - 0.5;
+            vec2 g = q.xz - (wind * 0.16 + lick * 0.26) * y;
+            // Five tongues, each at its own moment: a simulated flame, turned round its own axis, so it is round from above.
+            float dense = 0.0, hot = 0.0;
+            for (int k = 0; k < 5; k++) {
+              float s = float(k), a = s * 2.4 + 0.5;
+              vec2 c = g - vec2(sin(a) * 0.205, cos(a) * 0.16) * (k == 0 ? 0.15 : 1.0);
+              float up = y * (1.0 + 0.17 * mod(s * 1.7, 2.0)), l = length(c);
+              // Never a clean round edge: the air tears at it.
+              float r = l / (0.205 - 0.012 * s) * (0.86 + 0.62 * texture2D(cloudy, vec2(atan(c.y, c.x) * 0.159 + s * 0.23, y * 0.55 - time * 0.62 + s * 0.31)).g * (0.35 + y));
+              if (r > 1.0 || up > 1.0) continue;
+              // Its left and its right half are different. Round the axis one becomes the other.
+              float when = floor(f + s * 13.0);
+              vec2 q1 = cell(when, vec2(0.5 + r * 0.47, up)), q2 = cell(when, vec2(0.5 - r * 0.47, up));
+              vec2 one = mix(q2, q1, smoothstep(0.1, 0.9, 0.5 + 0.5 * c.x / max(l, 0.001)));
+              // Low down the simulated flame is thin inside. There the fire is a full, soft body.
+              float full = (1.0 - r * r) * (0.55 + 0.45 * one.r);
+              dense += mix(full * 0.62, smoothstep(0.10, 0.95, one.r), smoothstep(0.10, 0.42, up)) * smoothstep(1.0, 0.62, r) * smoothstep(1.0, 0.80, up); hot = max(hot, one.g * (1.0 - r * 0.6));
+            }
+            dense *= smoothstep(0.0, 0.06, y) * smoothstep(0.02, 0.2, power);
+            if (dense < 0.004) continue;
+            float bright = clamp(dense * 0.9, 0.0, 1.0);
+            // Thin flame is deep orange, thick flame goes to pale yellow. Close to the wood there is a trace of blue.
+            vec3 c = mix(vec3(1.0, 0.11, 0.008), vec3(1.0, 0.34, 0.035), smoothstep(0.02, 0.40, bright));
+            c = mix(c, vec3(1.0, 0.66, 0.20), smoothstep(0.42, 1.0, bright * (0.6 + hot * 0.7)));
+            c += vec3(0.05, 0.12, 0.5) * smoothstep(0.14, 0.02, y) * 0.5;
+            float k = 1.0 - exp(-dense * stride * 10.0);
+            light += c * k * through * mix(1.3, 3.9, smoothstep(0.35, 1.1, bright));
+            through *= 1.0 - k * 0.55;
+          }
+          gl_FragColor = vec4(light, 1.0 - through);
+        }`,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+    })
+    const g = new THREE.BoxGeometry(SPACE[0] * 2, SPACE[1] + 0.12, SPACE[2] * 2).translate(at[0], at[1] + (SPACE[1] - 0.12) / 2, at[2])
+    return { geometry: g, material: m }
+  }, [at, steps])
+  useFrame(({ clock }) => {
+    material.uniforms.time!.value = clock.elapsedTime
+    material.uniforms.power!.value = power()
+  })
+  return <mesh geometry={geometry} material={material} renderOrder={4} />
 }
 
 /** All candle flames of the workshop in one draw call: a blue foot, a dark wick, a bright body. */
