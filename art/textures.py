@@ -47,6 +47,8 @@ def library(name, src, size, target, saturation=.6, contrast=1.0, rough=(1.0, 0.
     n = load(src, 'nor', size, box) * 2 - 1
     n[..., :2] *= bump
     s = load(src, 'arm', size, box)
+    # Some sets are shaded all over. Shade is only for the hollows.
+    s[..., 0] = np.clip(s[..., 0] / max(np.percentile(s[..., 0], 80), .05), 0, 1)
     s[..., 1] = np.clip(s[..., 1] * rough[0] + rough[1], .05, 1)
     s[..., 2] = 0
     if paint:
@@ -204,7 +206,6 @@ def apron():
         seam([(inset, .985 - inset * 1.1), (inset, inset * 1.2), (1 - inset, inset * 1.2), (1 - inset, .985 - inset * 1.1), (inset, .985 - inset * 1.1)])
     pocket = [(.30, .565), (.30, .405), (.33, .375), (.67, .375), (.70, .405), (.70, .565)]
     seam(pocket); seam([(.312, .565), (.312, .409), (.336, .387), (.664, .387), (.688, .409), (.688, .565)])
-    lip = [at(.295, .572), at(.705, .572), at(.705, .552), at(.295, .552)]
     d.line([at(.295, .575), at(.705, .575)], fill=255, width=9)
     seam([(.30, .548), (.70, .548)])
     for _ in range(70):
@@ -238,11 +239,11 @@ height = soft * .55 + grit * .1
 iron_n = normal_of(height, 4.2)
 rusty = np.clip((patches - .56) * 5, 0, 1)
 scale = value_noise(S, 16, 16, 4)
-base = np.array([64, 62, 60]) / 255
+base = np.array([112, 106, 100]) / 255
 c = base * (.72 + .55 * scale)[..., None] * (.8 + .3 * dents)[..., None]
-c = c * (1 - rusty[..., None] * .5) + np.array([98, 62, 40]) / 255 * rusty[..., None] * .5
+c = c * (1 - rusty[..., None] * .5) + np.array([128, 76, 46]) / 255 * rusty[..., None] * .5
 save('iron', 'colour', c); save('iron', 'normal', iron_n * .5 + .5)
-save('iron', 'surface', np.stack([.72 + .28 * dents, np.clip(.42 + .28 * scale + rusty * .3, 0, 1), .92 - rusty * .6], 2))
+save('iron', 'surface', np.stack([.72 + .28 * dents, np.clip(.40 + .24 * scale + rusty * .3, 0, 1), .80 - rusty * .6], 2))
 copper_n = normal_of(soft * .5 + grit * .03, 5)
 tarnish = np.clip((patches - .42) * 2.6, 0, 1) * (.6 + .4 * scale)
 green = np.clip((value_noise(S, 7, 31, 5) - .66) * 9, 0, 1)
@@ -345,3 +346,226 @@ for x, w, h in ((60, 90, 70), (170, 70, 52), (300, 110, 84), (430, 80, 56)):
     d.rectangle([x + w * .4, y - h * .2, x + w * .52, y - h * .02], fill=(236, 168, 84))
 save('dusk', 'colour', np.asarray(im.filter(ImageFilter.GaussianBlur(5)), float) / 255)
 print(sorted(os.listdir(OUT)))
+
+
+# ---------------------------------------------------------------- the rug
+def rug():
+    """Knotted wool, 2.3 by 1.55 m: a dark border with diamonds, a red field, a medallion. Worn where people stand."""
+    w, h = 1024, 696
+    k = 3
+    im = Image.new('RGB', (w * k, h * k), (92, 32, 26)); d = ImageDraw.Draw(im)
+    teal, red, cream, gold, dark = (28, 62, 62), (112, 36, 28), (190, 168, 128), (160, 112, 44), (40, 26, 22)
+    box = lambda m, c: d.rectangle([m * k, m * k, (w - m) * k, (h - m) * k], fill=c)
+    diamond = lambda x, y, a, b, c: d.polygon([((x - a) * k, y * k), (x * k, (y - b) * k), ((x + a) * k, y * k), (x * k, (y + b) * k)], fill=c)
+    box(0, dark); box(14, teal); box(104, gold); box(112, dark); box(118, red)
+    step = lambda a, b, n: [a + (b - a) * (i + .5) / n for i in range(n)]
+    for i, x in enumerate(step(24, w - 24, 17)):
+        for y in (59, h - 59):
+            diamond(x, y, 25, 34, cream if i % 2 else gold); diamond(x, y, 17, 23, teal); diamond(x, y, 9, 12, red if i % 2 else cream)
+    for i, y in enumerate(step(110, h - 110, 8)):
+        for x in (59, w - 59):
+            diamond(x, y, 34, 25, gold if i % 2 else cream); diamond(x, y, 23, 17, teal); diamond(x, y, 12, 9, cream if i % 2 else red)
+    cx, cy = w / 2, h / 2
+    for a, b, c in ((330, 200, gold), (318, 192, dark), (306, 184, teal), (214, 130, cream), (204, 123, red), (112, 70, gold), (102, 63, teal), (44, 28, cream)):
+        # Stepped edges, the way knots make them.
+        pts = []
+        n = 11
+        for q in range(4):
+            for i in range(n):
+                t = i / n
+                x0, y0 = [(-a, 0), (0, -b), (a, 0), (0, b)][q]; x1, y1 = [(0, -b), (a, 0), (0, b), (-a, 0)][q]
+                pts += [((cx + x0 + (x1 - x0) * t) * k, (cy + y0 + (y1 - y0) * t) * k), ((cx + x0 + (x1 - x0) * ((i + 1) / n if q % 2 else t)) * k, (cy + y0 + (y1 - y0) * (t if q % 2 else (i + 1) / n)) * k)]
+        d.polygon(pts, fill=c)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            for i in range(3):
+                diamond(cx + sx * (335 + i * 22), cy + sy * (188 - i * 52), 21, 21, (gold, cream, teal)[i]); diamond(cx + sx * (335 + i * 22), cy + sy * (188 - i * 52), 10, 10, dark)
+    c = np.asarray(im.resize((w, h), Image.LANCZOS), float) / 255
+    n1, n2 = value_noise(1024, 7, 71, 5)[:h], value_noise(1024, 90, 72, 2)[:h]
+    y, x = np.mgrid[0:h, 0:w]
+    # Knots in rows, and dye that never took quite evenly.
+    knots = (.5 + .5 * np.sin(y * math.pi / 2)) * .5 + (.5 + .5 * np.sin(x * math.pi / 2 + (y // 2 % 2) * math.pi / 2)) * .5
+    bars = value_noise(1024, 40, 73, 2)[:h, :1].repeat(w, 1)
+    c = c * (.72 + .22 * n1 + .22 * n2 + .20 * (bars - .5) + .14 * (knots - .5))[..., None]
+    worn = np.clip(np.exp(-((x - cx) / 270) ** 2 - ((y - cy) / 150) ** 2) * 1.2 * n1 + .5 * np.clip(n1 - .62, 0, 1), 0, .62)[..., None]
+    g = (c @ LUMA)[..., None]
+    c = c * (1 - worn) + (g * .4 + np.array([112, 90, 66]) / 255 * .72) * worn
+    edge = np.minimum(np.minimum(x, w - x), np.minimum(y, h - y))
+    c = c * (.62 + .38 * np.clip(edge / 46, 0, 1))[..., None]
+    height = np.asarray(Image.fromarray(((knots * .6 + n2 * .4) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.6)), float) / 255
+    save('rug', 'colour', c); save('rug', 'normal', normal_of(height, 1.5) * .5 + .5)
+    save('rug', 'surface', np.dstack([.72 + .28 * knots, np.full((h, w), .97), np.zeros((h, w))]))
+
+
+# ---------------------------------------------------------------- cracks and stains, each laid on the plaster where it is wanted
+def stains():
+    size = 1024; half = size // 2
+    out = np.zeros((size, size, 4)); out[..., :3] = np.array([44, 36, 28]) / 255
+    r = np.random.default_rng(31)
+
+    def crack(seed, turns):
+        q = np.random.default_rng(seed)
+        big = Image.new('L', (half * 2, half * 2), 0); d = ImageDraw.Draw(big)
+
+        def run(x, y, a, length, wide, depth=0):
+            while length > 0 and wide > .4:
+                s = q.uniform(5, 16)
+                a += q.normal(0, .42); a += (turns - a) * .12
+                nx, ny = x + math.cos(a) * s, y + math.sin(a) * s
+                d.line([x, y, nx, ny], fill=int(min(255, 110 + wide * 40)), width=max(1, round(wide)))
+                if depth < 2 and q.random() < .055:
+                    run(nx, ny, a + q.choice([-1, 1]) * q.uniform(.5, 1.2), length * q.uniform(.2, .5), wide * .6, depth + 1)
+                x, y, length, wide = nx, ny, length - s, wide * .993
+        run(half * (1 - .86 * math.cos(turns)), half * (1 - .86 * math.sin(turns)), turns, half * 1.75, 4.2)
+        return np.asarray(big.filter(ImageFilter.GaussianBlur(.9)).resize((half, half), Image.LANCZOS), float) / 255
+    out[:half, :half, 3] = np.clip(crack(3, 1.25) * 1.3, 0, .92)
+    out[:half, half:, 3] = np.clip(crack(12, .35) * 1.3, 0, .92)
+    y, x = np.mgrid[0:half, 0:half] / half
+    n = value_noise(half, 4, 33, 6); fine = value_noise(half, 26, 34, 4)
+    # Damp that rose, dried, and left a rim.
+    d_ = np.hypot((x - .5) * 1.0, (y - .52) * 1.15) + (n - .5) * .42
+    inside = np.clip((.36 - d_) / .10, 0, 1); rim = np.exp(-((d_ - .335) / .016) ** 2)
+    out[half:, :half, 3] = np.clip(inside * (.16 + .16 * fine) + rim * (.20 + .2 * n), 0, .5) * np.clip(1.15 - np.hypot(x - .5, y - .5) * 2.2, 0, 1) ** .5
+    out[half:, :half, :3] = np.array([86, 66, 42]) / 255
+    # Drips under a sill.
+    a = np.zeros((half, half))
+    for _ in range(26):
+        x0, w_, l_ = r.uniform(.1, .9), r.uniform(.006, .03), r.uniform(.25, .95)
+        a = np.maximum(a, np.exp(-((x - x0 - (n - .5) * .03) / w_) ** 2) * np.clip(1 - y / l_, 0, 1) * r.uniform(.12, .42))
+    out[half:, half:, 3] = a * (.6 + .6 * fine) * np.clip(np.minimum(x, 1 - x) / .08, 0, 1); out[half:, half:, :3] = np.array([58, 50, 40]) / 255
+    save('stain', 'alpha', out)
+
+
+# ---------------------------------------------------------------- the Ledger
+def ledger():
+    """The cover of Phase 1, line for line, now tooled into green leather with gold leaf that has worn off in places."""
+    W_, H_ = 920, 1200
+    k = 2
+    gold = Image.new('L', (W_ * k, H_ * k), 0); d = ImageDraw.Draw(gold)
+    P_ = lambda *p: [v * k for v in p]
+    line = lambda pts, w: (d.line([tuple(P_(*p)) for p in pts], fill=255, width=round(w * k), joint='curve'), [d.ellipse(P_(p[0] - w / 2, p[1] - w / 2, p[0] + w / 2, p[1] + w / 2), fill=255) for p in (pts[0], pts[-1])])
+    for inset, w in ((58, 9), (80, 3), (128, 3)):
+        line([(inset, inset), (W_ - inset, inset), (W_ - inset, H_ - inset), (inset, H_ - inset), (inset, inset)], w)
+
+    def knot(x, y):
+        line([(x, y - 15), (x + 15, y), (x, y + 15), (x - 15, y), (x, y - 15)], 4)
+        d.ellipse(P_(x - 4, y - 4, x + 4, y + 4), fill=255)
+    for i in range(15):
+        for y in (104, H_ - 104):
+            knot(152 + i * (W_ - 304) / 14, y)
+    for i in range(21):
+        for x in (104, W_ - 104):
+            knot(x, 152 + i * (H_ - 304) / 20)
+    import re as _re
+    text = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../src/i18n/en.ts')).read()
+    lines = _re.findall(r"'([^']*)'|\"([^\"]*)\"", _re.search(r'titleLines:\s*\[([^\]]*)\]', text)[1])
+    for (a, b), y, size in zip(lines, (292, 432, 584), (104, 176, 176)):
+        t_ = a or b; f = ImageFont.truetype(FONT, size * k)
+        wide = f.getlength(t_)
+        if wide > (W_ - 320) * k:
+            f = ImageFont.truetype(FONT, int(size * k * (W_ - 320) * k / wide))
+        d.text((W_ * k / 2, y * k), t_, font=f, fill=255, anchor='ms')
+    cx, cy = W_ / 2, 830
+    ring = lambda q, w: d.ellipse(P_(cx - q - w / 2, cy - q - w / 2, cx + q + w / 2, cy + q + w / 2), outline=255, width=round(w * k))
+    ring(150, 6); ring(134, 3)
+    for i in range(24):
+        a = i / 24 * math.tau; far = 176 if i % 2 else 200
+        line([(cx + math.cos(a) * 162, cy + math.sin(a) * 162), (cx + math.cos(a) * far, cy + math.sin(a) * far)], 4 if i % 2 else 7)
+    bez = lambda p0, p1, p2, p3: [tuple((1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * e for a, b, c, e in zip(p0, p1, p2, p3)) for t in np.linspace(0, 1, 24)]
+    line([(cx - 20, cy - 92), (cx - 20, cy - 30)] + bez((cx - 20, cy - 30), (cx - 92, cy + 6), (cx - 82, cy + 86), (cx - 30, cy + 86)) + [(cx + 30, cy + 86)] + bez((cx + 30, cy + 86), (cx + 82, cy + 86), (cx + 92, cy + 6), (cx + 20, cy - 30)) + [(cx + 20, cy - 92)], 8)
+    line([(cx - 32, cy - 94), (cx + 32, cy - 94)], 8)
+    line([(cx, cy + 4), (cx + 40, cy + 66), (cx - 40, cy + 66), (cx, cy + 4)], 5)
+
+    w, h = 1024, 1336
+    g = np.asarray(gold.resize((w, h), Image.LANCZOS), float) / 255
+    y, x = np.mgrid[0:h, 0:w]
+    edge = np.minimum(np.minimum(x, w - x), np.minimum(y, h - y)) / w
+    n = value_noise(1344, 5, 81, 6)[:h, :w]; fine = value_noise(1344, 60, 82, 4)[:h, :w]; mid = value_noise(1344, 16, 83, 4)[:h, :w]
+    src = [np.asarray(Image.open(f'{SRC}/brown_leather/{q}.jpg').convert('RGB').resize((1024, 1024), Image.LANCZOS), float) / 255 for q in ('diff', 'nor')]
+    grain = np.tile(src[0] @ LUMA, (2, 1))[:h]; grain = grain / grain.mean()
+    green = np.array([24, 76, 44]) / 255
+    c = green * (1 + (grain[..., None] - 1) * .9) * (.74 + .5 * n)[..., None]
+    # Handled for years: darker in the middle where hands lay, pale and brown at the rubbed edges.
+    rub = np.clip(1 - edge / .035, 0, 1) * (.35 + 1.2 * mid) + np.clip(fine * mid - .42, 0, 1) * 1.6
+    rub = np.clip(rub, 0, 1)
+    c = c * (1 - rub[..., None] * .75) + np.array([108, 92, 60]) / 255 * (rub[..., None] * .62)
+    scratches = Image.new('L', (w, h), 0); sd = ImageDraw.Draw(scratches); r = np.random.default_rng(8)
+    for _ in range(170):
+        px, py, a, L = r.random() * w, r.random() * h, r.uniform(0, math.tau), r.uniform(10, 150)
+        sd.line([px, py, px + math.cos(a) * L, py + math.sin(a) * L], fill=int(r.uniform(30, 130)), width=1)
+    scratches = np.asarray(scratches.filter(ImageFilter.GaussianBlur(.6)), float) / 255
+    c = c + scratches[..., None] * np.array([.10, .12, .09])
+    # Gold leaf: full in most places, thin or gone where it was touched most.
+    keep = np.clip((.80 - (fine * .55 + mid * .62) + .10) * 7, 0, 1)
+    keep = np.maximum(keep, .30) * (1 - .55 * rub) * (1 - .6 * scratches)
+    leaf = g * keep
+    tone = np.array([206, 156, 72]) / 255 * (.80 + .35 * fine)[..., None]
+    c = c * (1 - .38 * g[..., None]) * (1 - leaf[..., None]) + tone * leaf[..., None]
+    press = np.asarray(Image.fromarray((g * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.6)), float) / 255
+    m = normal_of(-press * .95 - scratches * .15, 3.0)
+    nn = np.tile(src[1], (2, 1, 1))[:h] * 2 - 1
+    nn[..., :2] = nn[..., :2] * (1 - .6 * leaf[..., None]) * .9 + m[..., :2]
+    nn /= np.linalg.norm(nn, axis=2, keepdims=True)
+    save('ledger', 'colour', c); save('ledger', 'normal', nn * .5 + .5)
+    save('ledger', 'surface', np.dstack([1 - .35 * np.clip(press * 1.4 - g, 0, 1), np.clip(.62 + .22 * (1 - np.clip(grain, .6, 1.4) + .5) + rub * .15 - leaf * .34, .28, 1), leaf * .92]))
+
+
+# ---------------------------------------------------------------- the open pages
+def pages():
+    """Two pages, side by side: brown ink on parchment, a red heading, a plant and a flask drawn by hand."""
+    w, h = 768, 1024
+    sheet_ = np.zeros((h, w * 2, 3))
+    for side in (0, 1):
+        ink, red = Image.new('L', (w, h), 0), Image.new('L', (w, h), 0)
+        d, e = ImageDraw.Draw(ink), ImageDraw.Draw(red)
+        r = np.random.default_rng(20 + side)
+        words = (('Willow grows by still water. Take the bark in spring, when it peels in long strips, and dry it above the fire but never in the smoke. Three handfuls are enough for one pot. Grind it neither coarse nor to dust: coarse bark gives little, and dust clouds the brew. Let it simmer and do not let it boil, for what is bitter comes out last. When it has the colour of old honey, take it from the heat. Ash of oak is burned white and sifted twice. Keep it dry, and keep it from children.'),
+                 ('Iron is slow to warm and slow to cool. Whoever takes the wood away when it boils has taken it away too late. Copper is quick and honest, and glass hides nothing. Fill the still no more than half. Light a small flame, and wait. What comes over first is thin, what comes in the middle is good, and what comes last smells of the bottom. Stop at the red thread. A clean flask is worth more than a clever hand. Wash with sand and hot water, dry with linen, and set it upside down.'))[side].split()
+        at_word = 0
+        f, big = ImageFont.truetype(FONT, 27), ImageFont.truetype(FONT, 58)
+        x0, x1 = (74, w - 96) if side == 0 else (96, w - 74)
+        e.text((x0, 66), ('Of Simples', 'Of Vessels')[side], font=big, fill=235)
+        y = 162
+        gap = (470, 712) if side == 0 else (300, 560)
+        while y < h - 96:
+            x = x0; right = x1 if not gap[0] - 20 < y < gap[1] else x0 + (x1 - x0) * .46
+            while True:
+                t_ = words[at_word % len(words)]; L = f.getlength(t_)
+                if x + L > right:
+                    break
+                at_word += 1
+                d.text((x, y + r.uniform(-1.2, 1.2)), t_, font=f, fill=int(r.uniform(150, 225))); x += L + 12
+            y += 38
+        ox, oy = x0 + (x1 - x0) * .74, (gap[0] + gap[1]) / 2
+        if side == 0:          # a willow twig
+            d.line([(ox - 8, oy + 118), (ox - 2, oy + 30), (ox + 10, oy - 60), (ox + 4, oy - 118)], fill=210, width=4)
+            for i in range(9):
+                yy = oy + 88 - i * 24; s = 1 if i % 2 else -1
+                tip = (ox + s * r.uniform(66, 92), yy - r.uniform(26, 46))
+                d.line([(ox, yy), tip], fill=190, width=2)
+                for q in (-1, 1):
+                    mx, my = (ox + tip[0]) / 2, (yy + tip[1]) / 2 + q * 11
+                    d.line([(ox, yy), (mx, my), tip], fill=175, width=2)
+        else:                  # a flask over a flame
+            d.line([(ox - 16, oy - 112), (ox - 16, oy - 30)], fill=210, width=4); d.line([(ox + 16, oy - 112), (ox + 16, oy - 30)], fill=210, width=4)
+            d.arc([ox - 62, oy - 44, ox + 62, oy + 80], -75, 255, fill=210, width=4); d.line([(ox - 26, oy - 114), (ox + 26, oy - 114)], fill=210, width=5)
+            d.arc([ox - 58, oy + 0, ox + 58, oy + 26], 0, 360, fill=150, width=2)
+            for q in range(-2, 3):
+                e.line([(ox + q * 13, oy + 118), (ox + q * 17, oy + 104), (ox + q * 9, oy + 90)], fill=200, width=4)
+        ink, red = (np.asarray(q.filter(ImageFilter.GaussianBlur(.75)), float)[..., None] / 255 for q in (ink, red))
+        n = value_noise(1024, 5, 91 + side, 6)[:h, :w]; fine = value_noise(1024, 40, 95 + side, 4)[:h, :w]
+        c = np.array([214, 190, 144]) / 255 * (.80 + .26 * n + .10 * fine)[..., None]
+        yy, xx = np.mgrid[0:h, 0:w]
+        rim = np.minimum(np.minimum(yy, h - yy), (xx if side == 0 else w - xx)) / 120
+        c = c * (.56 + .44 * np.clip(rim + (n - .5) * .9, 0, 1) ** .7)[..., None]
+        fox = np.clip((value_noise(1024, 46, 99 + side, 3)[:h, :w] - .775) * 6, 0, .45)[..., None]
+        c = c * (1 - fox * np.array([.2, .34, .46]))
+        fade = (.72 + .5 * n)[..., None]
+        c = c * (1 - ink * .86 * fade) + np.array([58, 36, 22]) / 255 * ink * .5 * fade
+        c = c * (1 - red * .85) + np.array([128, 34, 22]) / 255 * red * .8
+        sheet_[:, side * w:(side + 1) * w] = c
+    save('page', 'colour', sheet_)
+
+
+rug(); stains(); ledger(); pages()
+print('and the rug, the stains, the Ledger')

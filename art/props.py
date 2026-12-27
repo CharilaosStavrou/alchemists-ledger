@@ -2,20 +2,31 @@
 Packs the chosen Poly Haven props into two sheets, so all of them cost one draw call each.
 usage: python props.py <folder with models> <out>
 """
-import json, os, sys
+import json, sys
 import numpy as np
 
 SHEETS = {
     # name: (cells per side, pixels per cell, [(model, material)])
     'props': (4, 512, [('wine_barrel_01', 0), ('wooden_bucket_01', 0), ('wooden_stool_01', 0), ('brass_pan_01', 0),
-                       ('brass_goblets', 1), ('wooden_bowl_02', 0), ('wicker_basket_02', 0), ('wooden_cutting_board', 0),
+                       ('brass_goblets', 0), ('wooden_bowl_02', 0), ('wicker_basket_02', 0), ('wooden_cutting_board', 0),
                        ('fish_knife', 0), ('food_ginger_01', 0), ('yellow_onion', 0), ('ceramic_vase_04', 0),
                        ('ceramic_vase_02', 0), ('wooden_spoon', 0), ('wooden_axe_03', 0), ('dry_branches_medium_01', 0)]),
+    'props2': (4, 512, [('wooden_stool_02', 0), ('magnifying_glass_01', 0), ('brass_vase_01', 0), ('brass_vase_03', 0),
+                        ('brass_vase_04', 0), ('brass_pot_02', 0), ('ceramic_vase_01', 0), ('carved_wooden_plate', 0),
+                        ('wooden_candlestick', 0), ('wooden_lantern_01', 0), ('wicker_basket_01', 0), ('brass_pot_01', 0),
+                        ('brass_vase_02', 0), ('ceramic_pot', 0), ('wooden_crate_01', 0), ('bark_debris_01', 0)]),
+    'furniture': (2, 1024, [('large_castle_door', 0), ('GothicCabinet_01', 0), ('treasure_chest', 0), ('wine_barrel_01', 0)]),
     'herbs': (2, 512, [('nettle_plant', 0), ('flower_heliophila', 0), ('celandine_01', 0), ('weed_plant_02', 0)]),
 }
 # White china becomes brown and grey stoneware. Modern lacquer becomes old wood.
-TINT = {'ceramic_vase_04': (.44, .33, .24), 'ceramic_vase_02': (.60, .52, .40), 'wooden_cutting_board': (.78, .74, .70), 'wooden_bucket_01': (.86, .84, .82),
+TINT = {'ceramic_vase_01': (.42, .46, .44), 'ceramic_pot': (.8, .74, .68), 'wooden_stool_02': (.72, .68, .64), 'GothicCabinet_01': (1.5, 1.42, 1.35), 'treasure_chest': (.9, .84, .8), 'wooden_crate_01': (.8, .78, .76),
+        'ceramic_vase_04': (.44, .33, .24), 'ceramic_vase_02': (.60, .52, .40), 'wooden_cutting_board': (.78, .74, .70), 'wooden_bucket_01': (.86, .84, .82),
         'nettle_plant': (.86, .82, .62), 'celandine_01': (.80, .84, .62), 'flower_heliophila': (.92, .86, .72)}
+
+
+def material_of(sheet, model):
+    """The one material whose pictures are on the sheet. A second one, a lens or a pane, is left out."""
+    return next(k for m, k in SHEETS[sheet][2] if m == model)
 
 
 def cell_of(sheet, model):
