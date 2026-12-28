@@ -102,7 +102,7 @@ function craftHint(pot: Pot): HintId | null {
     if (!craft.added.beeswax) return warm ? 'addWax' : null
     if (craft.set > 0.96) return 'balmReady'
     if (pot.temp < BALANCE.balm.sets[0] + 1 && craft.melted > 0.9) return (pot.stir ?? 0) > 0.5 && coolsFast(pot) ? 'tooFast' : 'stirNow'
-    if (drawn) return craft.melted < 0.97 ? 'meltWax' : pot.fuel > 1.3 ? 'letItCool' : 'letItCool'
+    if (drawn) return craft.melted < 0.97 ? 'meltWax' : 'letItCool'
     return null
   }
   if (potion === 'sleepCordial') {

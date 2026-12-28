@@ -64,6 +64,7 @@ const LOOKS: Record<string, Look> = {
   bark: { metal: true, relief: 1.4 },
   ash: { metal: true },
   linen: { metal: true },
+  wax: { set: 'clay', metal: true, rough: 0.9, relief: 0.5 },
   sackcloth: { metal: true, relief: 0.4 },
 }
 /** What has no pictures and draws itself. */
