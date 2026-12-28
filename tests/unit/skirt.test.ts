@@ -66,6 +66,21 @@ describe('a skirt', () => {
     }
   })
 
+  it('hangs down in front of a leg that stands ahead, and does not fold up over it', () => {
+    // As Elsa stands: one foot before the other, and well apart. Her skirt was sewn narrower in front than that.
+    const apart: [Leg, Leg] = [[0.09, 0.82, 0.01, 0.17, 0.46, 0.16, 0.25, 0.07, 0.15], [-0.1, 0.83, -0.04, -0.2, 0.45, -0.1, -0.2, 0.07, -0.24]]
+    const slim: SkirtShape = { ...shape, joints: shape.joints.map((line) => line.map(([x, y, z], k) => (z! > 0.05 ? [x!, y!, 0.14 - k * 0.012] : [x!, y!, z!]))) }
+    const rest = slim.joints.flat().flat() as number[]
+    const s = newSkirt(slim, rest)
+    for (let i = 0; i < 400; i++) swing(s, { ...still, band: slim.joints.flatMap(([p]) => p!) as number[], rest, legs: apart }, 1 / 60)
+    for (let c = 0; c < COLUMNS; c++) {
+      const y = (k: number) => s.at[(c * 5 + k) * 3 + 1]!
+      for (let k = 1; k < 5; k++) expect(y(k), `line ${c}, point ${k}`).toBeLessThan(y(k - 1) - 0.1)
+      expect(y(4)).toBeLessThan(0.24)
+    }
+    expect(inLegs(s, apart)).toBeLessThan(0.012)
+  })
+
   it('trails behind when she sets off, and swings out when she stops', () => {
     const s = newSkirt(shape, flat())
     let z = 0

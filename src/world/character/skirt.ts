@@ -23,8 +23,8 @@ export interface Around {
   legs: readonly [Leg, Leg]
   /** Which way each line lies from the middle, x and z. */
   out: ArrayLike<number>
-  /** 0 for a skirt that keeps the shape it was sewn in, 1 for cloth that only falls. */
-  falls: number
+  /** 0 for a skirt that keeps the shape it was sewn in, 1 for cloth that only falls. For all of it, or for each line. */
+  falls: number | ArrayLike<number>
   /** What blows on it, metres per second squared. */
   wind: readonly [number, number]
   /** The top of the bench behind her, and a point of its edge with the way she faces. Cloth behind that edge lies on it. */
@@ -78,9 +78,13 @@ function step(s: Skirt, a: Around, h: number): void {
   const { at, before, shape } = s
   const deep = shape.rows + 1
   const drag = Math.exp(-3.6 * h)
-  const keeps = 46 * (1 - a.falls)
-  const heavy = 9.8 * a.falls
-  for (let c = 0; c < shape.columns; c++)
+  const fallsAt = (c: number): number => (typeof a.falls === 'number' ? a.falls : a.falls[c]!)
+  let most = 0
+  for (let c = 0; c < shape.columns; c++) {
+    const falls = fallsAt(c)
+    most = Math.max(most, falls)
+    const keeps = 60 * (1 - falls)
+    const heavy = 9.8 * falls
     for (let k = 0; k < deep; k++) {
       const i = (c * deep + k) * 3
       if (k === 0) {
@@ -99,8 +103,9 @@ function step(s: Skirt, a: Around, h: number): void {
         before[i + d] = now
       }
     }
-  for (let round = 0; round < 4; round++) {
-    joined(s)
+  }
+  for (let round = 0; round < 6; round++) {
+    joined(s, 0.93 - 0.6 * most)
     for (let c = 0; c < shape.columns; c++) {
       const way = [a.out[c * 2]!, a.out[c * 2 + 1]!] as const
       for (let k = 1; k < deep; k++) {
@@ -112,7 +117,8 @@ function step(s: Skirt, a: Around, h: number): void {
           halfway(at, i, leg, 0, shape.thigh + AIR, way, k > 1)
           halfway(at, i, leg, 3, shape.calf + AIR, way, k > 1)
         }
-        if (a.seat) {
+        // What hung before her goes with her knees, and never comes to lie below her.
+        if (a.seat && way[0] * a.seat.ahead[0] + way[1] * a.seat.ahead[1] < 0.35) {
           const { y, x, z, ahead } = a.seat
           if ((at[i]! - x) * ahead[0] + (at[i + 2]! - z) * ahead[1] < 0 && at[i + 1]! < y + 0.012) at[i + 1] = y + 0.012
         }
@@ -128,8 +134,24 @@ function step(s: Skirt, a: Around, h: number): void {
 }
 
 /** Cloth does not stretch: each point keeps its distance to the one above it, and gives way to its neighbours only a little. */
-function joined({ at, long, wide, shape }: Skirt): void {
+function joined({ at, long, wide, shape }: Skirt, stiff: number): void {
   const deep = shape.rows + 1
+  // Wool as heavy as this does not fold back on itself, unless it lies on the ground: every second point keeps its distance as well.
+  for (let c = 0; c < shape.columns; c++)
+    for (let k = 2; k < deep; k++) {
+      const i = (c * deep + k) * 3
+      const u = i - 6
+      const [dx, dy, dz] = [at[i]! - at[u]!, at[i + 1]! - at[u + 1]!, at[i + 2]! - at[u + 2]!]
+      const far = Math.hypot(dx, dy, dz)
+      const least = (long[c * deep + k]! + long[c * deep + k - 1]!) * stiff
+      if (far >= least) continue
+      // Folded flat there is no way to push it apart, so it goes down, where it would fall.
+      const [wx, wy, wz] = far > 0.02 ? [dx / far, dy / far, dz / far] : [0, -1, 0]
+      const by_ = (least - far) * 0.5
+      at[i] = at[i]! + wx * by_
+      at[i + 1] = at[i + 1]! + wy * by_ - (dy > 0 ? by_ : 0)
+      at[i + 2] = at[i + 2]! + wz * by_
+    }
   for (let k = 1; k < deep; k++)
     for (let c = 0; c < shape.columns; c++) {
       const i = c * deep + k

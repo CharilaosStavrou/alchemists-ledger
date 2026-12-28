@@ -187,7 +187,7 @@ export function Woman({ who, shown }: { who: WomanId; shown: boolean }) {
       },
       dt,
     )
-    hangs.move(g, m.yaw, dt, now.first, now.sits, air.wind * skyAbove(m.x, m.z), t)
+    live.cloth = hangs.move(g, m.yaw, dt, now.first, now.sits, air.wind * skyAbove(m.x, m.z), t)
     feet.set()
     now.first = false
   })
@@ -299,7 +299,8 @@ function skirtOf(body: Body<string>, { skirt: shape }: Numbers) {
   const middle = [0, 2].map((d) => joints.reduce((n, line) => n + line[0]![d]!, 0) / columns)
   const cloth: Skirt = newSkirt(shape, flat)
   const rest = new Float64Array(flat.length)
-  const around: Omit<Around, 'legs'> & { legs: [Leg, Leg] } = { band: new Float64Array(columns * 3), rest, legs: [[], []], out: new Float64Array(columns * 2), falls: 0, wind: [0, 0] }
+  const around: Omit<Around, 'legs'> & { legs: [Leg, Leg] } = { band: new Float64Array(columns * 3), rest, legs: [[], []], out: new Float64Array(columns * 2), falls: new Float64Array(columns), wind: [0, 0] }
+  const falls = around.falls as Float64Array
   const last = new THREE.Vector3(Infinity, 0, 0)
   const p = new THREE.Vector3()
   const [q, parent, world, delta] = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()]
@@ -307,7 +308,7 @@ function skirtOf(body: Body<string>, { skirt: shape }: Numbers) {
 
   return {
     cloth,
-    move(g: THREE.Object3D, yaw: number, dt: number, first: boolean, sits: number, blows: number, t: number): void {
+    move(g: THREE.Object3D, yaw: number, dt: number, first: boolean, sits: number, blows: number, t: number): { skirt: Skirt; legs: readonly [Leg, Leg] } {
       // The model looks the other way than the game, so it is turned round once more.
       const [sin, cos] = [Math.sin(yaw + Math.PI), Math.cos(yaw + Math.PI)]
       const turned = (x: number, z: number) => [x * cos + z * sin, -x * sin + z * cos] as const
@@ -335,14 +336,50 @@ function skirtOf(body: Body<string>, { skirt: shape }: Numbers) {
         around.legs[i] = ['thigh', 'calf', 'foot'].flatMap((b) => have.setFromMatrixPosition(bones[`${b}_${s}`]!.matrixWorld).toArray())
       })
       // Low on her knees or on a bench, cloth lies in heaps. While she stands it keeps the shape it was sewn in.
-      around.falls = 0.92 * smooth(-dy, 0.05, 0.3)
+      const low = 0.92 * smooth(-dy, 0.05, 0.3)
+      falls.fill(low)
+      // When she sits, what hung before her lies over her thighs, and comes down in front of her shins.
+      if (sits > 0.01) {
+        const [ax, az] = [-Math.sin(yaw), -Math.cos(yaw)]
+        const [[l, r], over] = [around.legs, shape.thigh + 0.034]
+        const knee = [(l[3]! + r[3]!) / 2, (l[4]! + r[4]!) / 2 + over, (l[5]! + r[5]!) / 2]
+        for (let c = 0; c < columns; c++) {
+          const front = around.out[c * 2]! * ax + around.out[c * 2 + 1]! * az
+          if (front < 0.35) continue
+          const [bx, by, bz] = [around.band[c * 3]!, around.band[c * 3 + 1]!, around.band[c * 3 + 2]!]
+          const aside = (bx - g.position.x) * -az + (bz - g.position.z) * ax
+          // As far ahead as her knees, and a hand's breadth beyond.
+          const ahead = (knee[0]! - bx) * ax + (knee[2]! - bz) * az + shape.calf + 0.05
+          const slope = Math.hypot(ahead, by - knee[1]!)
+          let gone = 0
+          for (let k = 1; k < deep; k++) {
+            const i = (c * deep + k) * 3
+            gone += cloth.long[c * deep + k]!
+            const over_ = Math.min(1, gone / slope)
+            const wide = aside * (1 + 0.5 * over_)
+            const goal = [bx + ax * ahead * over_ - az * (wide - aside), by + (knee[1]! - by) * over_ - Math.max(0, gone - slope), bz + az * ahead * over_ + ax * (wide - aside)]
+            for (let d = 0; d < 3; d++) rest[i + d] = lerp(rest[i + d]!, goal[d]!, sits)
+          }
+          falls[c] = lerp(low, 0.25, sits)
+        }
+      }
       const gust = blows * (1.2 + 3.2 * wind.gust)
       around.wind = [gust * (0.8 + 0.4 * Math.sin(t * 2.1)), gust * 0.35 * Math.sin(t * 1.3)]
       if (sits > 0.3) around.seat = { y: HERBS.seat.top, x: g.position.x - Math.sin(yaw) * 0.14, z: g.position.z - Math.cos(yaw) * 0.14, ahead: [-Math.sin(yaw), -Math.cos(yaw)] }
       else delete around.seat
       if (first || last.distanceTo(g.position) > 0.5) {
-        hangStill(cloth, rest)
-        for (let i = 0; i < 40; i++) swing(cloth, around, 1 / 60)
+        // Nobody has seen her get here. So she stands first, and then does within a moment what she is doing now: cloth that begins below her knees would never come to lie over them.
+        const up: Around = { ...around, band: new Float64Array(columns * 3), rest: new Float64Array(rest), legs: [[], []], falls: 0 }
+        delete up.seat
+        for (let i = 1; i < up.rest.length; i += 3) (up.rest as Float64Array)[i] = up.rest[i]! - dy
+        for (let c = 0; c < columns; c++) for (let d = 0; d < 3; d++) (up.band as Float64Array)[c * 3 + d] = up.rest[c * deep * 3 + d]!
+        const straight = around.legs.map((leg) => [leg[0]!, leg[1]! - dy, leg[2]!, leg[0]!, 0.5, leg[2]!, leg[0]!, 0.09, leg[2]!])
+        hangStill(cloth, up.rest)
+        const mix = (a: ArrayLike<number>, b: ArrayLike<number>, k: number) => Array.from(a, (v, i) => v + (b[i]! - v) * k)
+        for (let i = 1; i <= 90; i++) {
+          const k = Math.min(1, i / 60)
+          swing(cloth, { ...around, band: mix(up.band, around.band, k), rest: mix(up.rest, rest, k), legs: [mix(straight[0]!, around.legs[0], k), mix(straight[1]!, around.legs[1], k)], falls: falls.map((f) => f * k) }, 1 / 60)
+        }
       } else swing(cloth, around, dt)
       last.copy(g.position)
 
@@ -360,6 +397,7 @@ function skirtOf(body: Body<string>, { skirt: shape }: Numbers) {
           parent.copy(world)
         }
       }
+      return { skirt: cloth, legs: around.legs }
     },
   }
 }
