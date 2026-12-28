@@ -158,7 +158,7 @@ export const isStation = (id: Nearby): id is StationId => id in STATIONS
 export const DOOR = {
   x: -0.55,
   inside: { x: -0.55, z: 2.42, yaw: SOUTH },
-  outside: { x: -0.55, z: 4.3, yaw: SOUTH },
+  outside: { x: -0.55, z: 4.95, yaw: SOUTH },
   /** Coming in, he looks into the room. */
   back: { x: -0.55, z: 2.3, yaw: NORTH },
 } as const

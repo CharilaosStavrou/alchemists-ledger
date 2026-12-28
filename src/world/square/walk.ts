@@ -1,11 +1,13 @@
 /** Where one can walk outside. Every number comes from the plan, so nobody runs into something that is not there. */
-import type { Obstacle } from '../layout'
+import { DOOR, type Obstacle } from '../layout'
 import type { Area, Rail } from '../navigation'
-import { CART, FENCE, GATE, houseOf, PARAPET, ROPE, SMITHY, WELL } from './plan'
+import { CART, FENCE, GATE, houseOf, LANTERNS, PARAPET, ROPE, SMITHY, WELL } from './plan'
 
 const box = (name: string, x0: number, x1: number, z0: number, z1: number, y1 = 2, y0 = 0): Obstacle => ({ name, x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, y0, y1 })
 const round = (x: number, z: number, r: number): Rail => ({ ax: x, az: z, bx: x, bz: z, r })
 const rail = (ax: number, az: number, bx: number, bz: number, r: number): Rail => ({ ax, az, bx, bz, r })
+
+const round_ = (x: number, z: number, r: number, y1: number): Obstacle => box('barrel', x - r, x + r, z - r, z + r, y1)
 
 const [home, smithy, elsa] = [houseOf('home'), houseOf('smithy'), houseOf('herbalist')]
 const S = SMITHY
@@ -57,6 +59,25 @@ const slope: Obstacle[] = Array.from({ length: 18 }, (_, i) => {
 
 const tall = solid.filter((o) => o.y1 > 1.2 && !o.name.startsWith('post'))
 
+/** What is thin and stands or hangs in the open: posts, signs, lanterns, the edges of roofs. */
+const lantern = (i: number): Obstacle => box(`lantern ${i}`, LANTERNS[i]![0] - 0.16, LANTERNS[i]![0] + 0.16, LANTERNS[i]![2] - 0.16, LANTERNS[i]![2] + 0.16, LANTERNS[i]![1] + 0.5, LANTERNS[i]![1] - 0.3)
+const near: Obstacle[] = [
+  box('porch post left', DOOR.x - 1.12, DOOR.x - 0.78, home.z1 - 0.2, home.z1 + 0.62, 2.95),
+  box('porch post right', DOOR.x + 0.78, DOOR.x + 1.12, home.z1 - 0.2, home.z1 + 0.62, 2.95),
+  box('porch roof', DOOR.x - 1.26, DOOR.x + 1.26, home.z1, home.z1 + 1.14, 3.1, 2.62),
+  box('sign of the house', 1.62 - 0.08, 1.62 + 0.08, home.z1 + 0.5, home.z1 + 1.3, 3.05, 2.14),
+  box('floor that stands out', home.x0, home.x1, home.z1, home.z1 + 0.62, 3.2, 2.72),
+  ...S.posts.map(([x, z], i) => box(`post ${i}`, x - 0.15, x + 0.15, z - 0.15, z + 0.15, 3)),
+  box('sign of the smithy', -3.5, -2.7, 13.45, 13.65, 2.75, 1.92),
+  box('edge of the roof', smithy.x1 + 0.45, smithy.x1 + 0.80, smithy.z0 - 0.5, smithy.z1 + 0.5, 2.75, 2.28),
+  box('shutters, up', shutters.east.x - hangs, shutters.east.x, shutters.east.z0, shutters.east.z1, 2.75, 2.4),
+  box('shutters, up', shutters.north.x0, shutters.north.x1, shutters.north.z, shutters.north.z + hangs, 2.75, 2.4),
+  ...[-1.14, 1.14].map((x) => box('post of the well', WELL.x + x - 0.14, WELL.x + x + 0.14, WELL.z - 0.14, WELL.z + 0.14, 2.9)),
+  box('roof of the well', WELL.x - 1.4, WELL.x + 1.4, WELL.z - 0.98, WELL.z + 0.98, 3.3, 2.2),
+  ...[0, 1, 2, 4].map(lantern),
+  round_(3.92, home.z1 + 0.44, 0.4, 1.0),
+]
+
 /** By day. The shutters hang under the roof, and the camera stays below them. */
 export const OUTSIDE: Area = {
   bounds: { minX: -10.6, maxX: 8.2, minZ: -1.2, maxZ: 17.6 },
@@ -69,6 +90,7 @@ export const OUTSIDE: Area = {
     maxZ: 21,
     low: 0.22,
     high: 7,
+    near,
     solid: [
       ...tall,
       ...slope,
@@ -93,7 +115,7 @@ const boards = [
 export const OUTSIDE_AT_NIGHT: Area = {
   ...OUTSIDE,
   solid: [...solid, ...boards],
-  camera: { ...OUTSIDE.camera, solid: [...OUTSIDE.camera.solid.filter((o) => !o.name.endsWith('up')), ...boards] },
+  camera: { ...OUTSIDE.camera, solid: [...OUTSIDE.camera.solid.filter((o) => !o.name.endsWith('up')), ...boards], near: near.filter((o) => !o.name.endsWith('up')) },
 }
 
 /** As long as he stands in the smithy, or so close that they would hit him, the shutters stay up: nobody is locked in. */

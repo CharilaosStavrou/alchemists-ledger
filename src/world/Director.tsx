@@ -6,7 +6,7 @@ import { advanceBrewery, advanceRest, advanceWorld, arrive, canWalk, corkBottle,
 import { useSettings } from '../state/settings'
 import { figure } from './character/Alchemist'
 import { BOOK, DESK_TOP, DOOR, DOOR_REACH, EYE_HEIGHT, type Nearby, type Place, STATIONS, TALK_REACH } from './layout'
-import { type Area, clampCamera, isFree, movePlayer, nearestStation, WORKSHOP } from './navigation'
+import { type Area, clampCamera, clearView, isFree, movePlayer, nearestStation, WORKSHOP } from './navigation'
 import { bram, closeUp, controls, held, onScreen, player, pouring, since, view } from './runtime'
 import { useEdge } from './square/edge'
 import { smith } from './square/bram/smith'
@@ -60,7 +60,7 @@ function pass(s: GameState, dt: number): void {
   const way = outward ? 1 : -1
   if (!p.there) {
     const from = outward ? DOOR.inside : DOOR.outside
-    const goal = from.z + way * 0.12
+    const goal = outward ? from.z + 0.12 : 4.1
     const pull = 1 - Math.exp(-9 * dt)
     player.x += (DOOR.x - player.x) * pull
     player.z += (goal - player.z) * pull
@@ -204,6 +204,9 @@ export function Director() {
       to: TITLE.to.clone(),
       focus: new THREE.Vector3(player.x, EYE_HEIGHT, player.z),
       reach: REACH,
+      aside: 0,
+      /** Nothing to travel from: the first picture in a new place. */
+      fresh: true,
       lift: 0,
     }),
     [],
@@ -285,11 +288,14 @@ export function Director() {
       rig.focus.x += (player.x - rig.focus.x) * k
       rig.focus.z += (player.z - rig.focus.z) * k
       if (Math.hypot(rig.focus.x - player.x, rig.focus.z - player.z) > 1) rig.focus.set(player.x, EYE_HEIGHT, player.z)
+      // A wall stops the camera at once. For a post before the lens it comes closer quickly, but it does not jump.
+      const spot = clearView(rig.focus, view.yaw, view.pitch, REACH, area)
+      const quick = rig.fresh ? 1e3 : 1
+      rig.aside = THREE.MathUtils.damp(rig.aside, spot.aside, 7 * quick, dt)
+      rig.reach = Math.min(spot.wall, THREE.MathUtils.damp(rig.reach, spot.reach, (spot.reach < rig.reach ? 14 : 5) * quick, dt))
+      rig.fresh = false
       const [cp, sp] = [Math.cos(view.pitch), Math.sin(view.pitch)]
-      const dir = { x: Math.sin(view.yaw) * cp, y: sp, z: Math.cos(view.yaw) * cp }
-      const free = clampCamera(rig.focus, { x: rig.focus.x + dir.x * REACH, y: rig.focus.y + dir.y * REACH, z: rig.focus.z + dir.z * REACH }, area)
-      const room = Math.hypot(free.x - rig.focus.x, free.y - rig.focus.y, free.z - rig.focus.z)
-      rig.reach = Math.min(room, THREE.MathUtils.damp(rig.reach, room, 5, dt))
+      const dir = { x: Math.sin(view.yaw + rig.aside) * cp, y: sp, z: Math.cos(view.yaw + rig.aside) * cp }
       const eye = clampCamera({ x: player.x, y: EYE_HEIGHT, z: player.z }, { x: rig.focus.x + dir.x * rig.reach, y: rig.focus.y + dir.y * rig.reach, z: rig.focus.z + dir.z * rig.reach }, area)
       want.eye.set(eye.x, eye.y, eye.z)
       want.to.set(rig.focus.x, rig.focus.y - 0.08, rig.focus.z)
@@ -301,6 +307,7 @@ export function Director() {
     const outside = (k: string) => k.startsWith('play:square')
     const jumped = rig.key !== '' && outside(key) !== outside(rig.key)
     if (jumped) {
+      rig.fresh = true
       rig.focus.set(player.x, EYE_HEIGHT, player.z)
       lens.far = FAR[s.place]
       lens.fov = 0

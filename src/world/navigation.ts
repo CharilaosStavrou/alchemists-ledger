@@ -24,12 +24,12 @@ export interface Rail {
   r: number
 }
 
-/** A place to walk in: how far it goes, what stands there, and where the camera may be. */
+/** A place to walk in: how far it goes, what stands there, and where the camera may be. `near` are posts, signs and edges of roofs: too thin to be in the way, but large in the picture when they are close to the lens. */
 export interface Area {
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number }
   solid: readonly Obstacle[]
   rails: readonly Rail[]
-  camera: { minX: number; maxX: number; minZ: number; maxZ: number; low: number; high: number; solid: readonly Obstacle[] }
+  camera: { minX: number; maxX: number; minZ: number; maxZ: number; low: number; high: number; solid: readonly Obstacle[]; near?: readonly Obstacle[] }
 }
 
 export const WORKSHOP: Area = {
@@ -175,4 +175,61 @@ export function clampCamera(focus: Point, want: Point, { camera }: Area = WORKSH
   }
   if (t >= 1) return want
   return { x: focus.x + (want.x - focus.x) * t, y: focus.y + (want.y - focus.y) * t, z: focus.z + (want.z - focus.z) * t }
+}
+
+/** Nothing of `near` may stand closer to the lens than this, anywhere in the picture. */
+export const CLEAR = 1.0
+/** Half the width and height of what the lens sees, one metre ahead. A little more than the real picture, for wide windows. */
+const VIEW = { side: 0.98, up: 0.53 } as const
+const RAYS: readonly (readonly [number, number])[] = Array.from({ length: 11 * 5 }, (_, i) => [((i % 11) / 5 - 1) * VIEW.side, (Math.floor(i / 11) / 2 - 1) * VIEW.up])
+
+/** How far ahead the nearest of `near` is, in the picture that one gets from `eye` looking at `to`. Beyond CLEAR it does not matter. */
+export function clearAhead(eye: Point, to: Point, near: readonly Obstacle[]): number {
+  const [fx, fy, fz] = [to.x - eye.x, to.y - eye.y, to.z - eye.z]
+  const far = Math.hypot(fx, fy, fz) || 1
+  const [x, y, z] = [fx / far, fy / far, fz / far]
+  const flat = Math.hypot(x, z) || 1
+  // Right and up, as the lens has them.
+  const [rx, rz] = [-z / flat, x / flat]
+  const [ux, uy, uz] = [-x * y / flat, flat, -z * y / flat]
+  let least = CLEAR
+  for (const o of near) {
+    if (Math.abs(o.x - eye.x) > o.w / 2 + 1.6 || Math.abs(o.z - eye.z) > o.d / 2 + 1.6) continue
+    const min = { x: o.x - o.w / 2, y: o.y0, z: o.z - o.d / 2 }
+    const max = { x: o.x + o.w / 2, y: o.y1, z: o.z + o.d / 2 }
+    for (const [a, b] of RAYS) {
+      const end = { x: eye.x + (x + rx * a + ux * b) * CLEAR, y: eye.y + (y + uy * b) * CLEAR, z: eye.z + (z + rz * a + uz * b) * CLEAR }
+      least = Math.min(least, firstHit(eye, end, min, max) * CLEAR)
+    }
+  }
+  return least
+}
+
+const behind = (focus: Point, yaw: number, pitch: number, r: number): Point => ({ x: focus.x + Math.sin(yaw) * Math.cos(pitch) * r, y: focus.y + Math.sin(pitch) * r, z: focus.z + Math.cos(yaw) * Math.cos(pitch) * r })
+/** To which sides the camera may step when something stands before the lens, in radians. */
+const ASIDE = [0, 0.2, -0.2, 0.42, -0.42, 0.7, -0.7, 1.05, -1.05] as const
+
+/**
+ * Where the camera stands behind him: as far off as `most` and the walls allow, and so that no post and no sign stands before
+ * the lens. It comes closer for that, and only if this does not help it steps a little aside. `wall` is how far it could go before something solid.
+ */
+export function clearView(focus: Point, yaw: number, pitch: number, most: number, area: Area): { aside: number; reach: number; wall: number } {
+  const { near } = area.camera
+  let best = { aside: 0, reach: most, wall: most }
+  let most_ = -1
+  for (const aside of ASIDE) {
+    const free = clampCamera(focus, behind(focus, yaw + aside, pitch, most), area)
+    const wall = Math.hypot(free.x - focus.x, free.y - focus.y, free.z - focus.z)
+    if (!near) return { aside, reach: wall, wall }
+    for (let reach = wall; reach > Math.min(0.7, wall - 0.01); reach -= 0.13) {
+      const ahead = clearAhead(behind(focus, yaw + aside, pitch, reach), focus, near)
+      const good = (ahead / CLEAR) * 3 + Math.min(reach, 1.4) - Math.abs(aside) * 0.3
+      if (good > most_) [best, most_] = [{ aside, reach, wall }, good]
+      if (ahead >= CLEAR) {
+        if (reach > 1) return { aside, reach, wall }
+        break
+      }
+    }
+  }
+  return best
 }
