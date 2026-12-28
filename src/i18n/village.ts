@@ -82,7 +82,7 @@ const SKY: Record<Gossip['weather'], string> = {
 const when = ({ weather, early, late }: Gossip): string => (weather === 'clear' || weather === 'cloudy' || weather === 'mist' ? '' : early && late ? ', off and on, all day' : early ? ', but only until noon' : ' in the afternoon')
 /** Tomorrow's sky, and who will write next. Both are true. */
 const gossip = (g: Gossip, who: string | null, potion: string | null): string =>
-  `${SKY[g.weather]}${when(g)}. My left knee and the ducks agree.${who && potion ? ` And I would bet a pie that ${who} will soon write to you, about ${potion}. You did not hear it from me.` : ''}`
+  `${SKY[g.weather]}${when(g)}. My knee and the ducks agree.${who && potion ? ` And I bet a pie that ${who} will soon ask you for ${potion}.` : ''}`
 
 export const marta = {
   first: 'There you are! I have been looking at your chimney for days and thinking: whoever lives there has not eaten. I am Marta.',

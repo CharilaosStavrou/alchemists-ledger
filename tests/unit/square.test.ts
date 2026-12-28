@@ -6,7 +6,7 @@ import { SPOTS } from '../../src/world/square/bram/mind'
 import { CART, FENCE, GATE, HERBS, houseOf, HOUSES, INN, ROPES, SMITHY, SQUARE, WELL } from '../../src/world/square/plan'
 import { ELSA } from '../../src/world/square/elsa/mind'
 import { MARTA } from '../../src/world/square/marta/mind'
-import { underfoot, underRoof } from '../../src/world/square/underfoot'
+import { inSmithy, underfoot, underRoof } from '../../src/world/square/underfoot'
 import { edgeAt, holdsShutters, OUTSIDE, OUTSIDE_AT_NIGHT } from '../../src/world/square/walk'
 
 const STEP = 0.1
@@ -151,9 +151,13 @@ describe('what is underfoot and overhead', () => {
     expect(underfoot(1, 10)).toBe('cobbles')
     expect(underfoot(-10, 6.4)).toBe('mud')
   })
-  it('is dry only under the roof of the smithy', () => {
+  it('is dry under the roofs, and only there: at the anvil, at the table of Elsa, and by the door of the inn', () => {
     expect(underRoof(SPOTS.anvil.x, SPOTS.anvil.z)).toBe(1)
-    expect(underRoof(1, 10)).toBe(0)
+    expect(underRoof(HERBS.table.x, HERBS.table.z)).toBe(1)
+    expect(underRoof(INN.wares.x, INN.wares.z)).toBe(1)
+    for (const [x, z] of [[1, 10], [7.5, 5.8], [9.35, 6.9], [INN.tables[0].x, INN.tables[0].z], [8.7, 17]] as const) expect(underRoof(x, z), `${x}, ${z}`).toBe(0)
+    // The dark that the eye has to get used to is only in the smithy.
+    expect([inSmithy(SPOTS.anvil.x, SPOTS.anvil.z), inSmithy(HERBS.table.x, HERBS.table.z)]).toEqual([1, 0])
   })
 })
 

@@ -13,7 +13,7 @@ import { wind } from '../sky/wind'
 import baked from './light.json'
 import { openAir } from './outdoor'
 import { forgeAt } from './bram/mind'
-import { underRoof } from './underfoot'
+import { inSmithy } from './underfoot'
 
 const a = new THREE.Color()
 const b = new THREE.Color()
@@ -31,7 +31,7 @@ export const domeNow = { value: 1.12 }
 
 /** Whoever steps under a roof on a bright day sees little at first, and then more. At night there is nothing to get used to. */
 export function getUsedTo(x: number, z: number, dt: number): void {
-  const goal = underRoof(x, z)
+  const goal = inSmithy(x, z)
   openAir.underRoof.value = goal
   airNow.shade += (goal - airNow.shade) * (1 - Math.exp(-1.6 * dt))
 }

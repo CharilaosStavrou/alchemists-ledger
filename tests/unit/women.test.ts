@@ -59,7 +59,7 @@ describe('the days of Elsa and Marta', () => {
     for (const who of both)
       for (const hour of [8, 12, 16, 19.5]) {
         const m = WOMEN[who].place(hour, STORM)
-        watch(who, m, 60, hour, STORM, null, () => expect(m.indoors || underRoof(m.x, m.z) !== null, `${who} at ${hour}: ${m.busy} ${m.x.toFixed(2)}, ${m.z.toFixed(2)}`).toBe(true))
+        watch(who, m, 60, hour, STORM, null, () => expect(m.indoors || underRoof(m.x, m.z) > 0.5, `${who} at ${hour}: ${m.busy} ${m.x.toFixed(2)}, ${m.z.toFixed(2)}`).toBe(true))
       }
   })
   it('Elsa gets up from her bench when it starts to rain', () => {
