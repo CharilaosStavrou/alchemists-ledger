@@ -30,6 +30,10 @@ A peaceful 3D medieval game that runs in the browser. You look after a small wor
 |---|---|---|
 | ![Bench](docs/screenshots/bench.jpg) | ![Storm outside](docs/screenshots/square-storm.jpg) | ![Night outside](docs/screenshots/square-night.jpg) |
 
+| The square at noon | The valley, from the gate |
+|---|---|
+| ![Noon outside](docs/screenshots/square-noon.jpg) | ![The valley](docs/screenshots/valley.jpg) |
+
 Phase 1 is one workshop of 45 m², three ingredients and three potions, playable from start to end. Phase 2 begins with time and weather: a day of 15 minutes, six kinds of weather, sound, and a cat that does as it likes. Then the door opens: outside lies the first corner of the village square, with the well and the smithy of Bram.
 
 ## Play
@@ -105,7 +109,7 @@ The workshop is built in Blender from CC0 scans and textures and from shapes mad
 - **A low sun and the moon** shine through the big window. The patch of light on the floor has the shadow of the lead between the panes, and of whoever walks through it.
 - **Outside, the sun moves.** Its shadows are drawn live, while the light of the sky, the forge and the lamps is baked in three layers, as inside. Rain darkens the stones where the sky reaches them, fills the puddles, and runs off the roofs.
 - **Only one place is on the graphics card.** Shortly after you have gone out, it lets go of the workshop, and the other way round.
-- **Loading** happens in stages. About 24 MB are needed to play. The square (21 MB) and finer pictures (another 20 MB) follow while you are already walking around, and 5.1 MB of sound after your first click.
+- **Loading** happens in stages. About 24 MB are needed to play. The square (24 MB) and finer pictures (another 20 MB) follow while you are already walking around, and 5.1 MB of sound after your first click.
 - **Detail** has three levels in the settings. Low runs without shadows and after-effects, and does not fetch the finer pictures.
 
 ## How a brew works

@@ -44,9 +44,11 @@ const scenes = {
   notes: { ...ledger, ledger: 'notes', progress: { notes: { feverDraught: { best: 91, brewed: 2 }, fieldTonic: { best: 54, brewed: 1 }, rustRemover: { best: 0, brewed: 0 } } } },
   // The square. `stand` is where he stands and looks.
   square: { place: 'square', stand: { x: -0.5, z: 5.9, yaw: Math.PI - 0.02 }, world: outside(15.6, 'clear') },
-  bram: { place: 'square', stand: { x: -2.3, z: 14.6, yaw: 1.2 }, world: outside(10.4, 'clear'), at: [[-4.1, 1.65, 13.6], [-6.6, 1.12, 12.3], 46] },
+  'square-noon': { place: 'square', stand: { x: 0.2, z: 5.9, yaw: Math.PI - 0.3 }, world: outside(12.5, 'clear') },
+  valley: { place: 'square', stand: { x: -7.6, z: 6.6, yaw: Math.PI / 2 }, world: outside(10, 'clear'), at: [[-7.9, 1.9, 5.7], [-20, 1.0, 5], 58] },
+  bram: { place: 'square', stand: { x: -2.3, z: 14.6, yaw: 1.2 }, world: outside(10.4, 'clear'), work: ['anvil', 'hammer', 3, 1.45], at: [[-4.75, 1.56, 13.35], [-6.45, 1.12, 12.3], 44] },
   talk: { place: 'square', near: 1.2, world: outside(9.4, 'rain'), talk: { lines: ['rainRoof', 'rustWaits', 'bye'], at: 0 } },
-  bench: { place: 'square', stand: { x: -5.2, z: 6.4, yaw: 1.9 }, world: outside(18.9, 'clear'), at: [[-5.9, 1.5, 6.3], [-8.7, 0.95, 8.6], 48] },
+  bench: { place: 'square', stand: { x: -5.2, z: 6.4, yaw: 1.9 }, world: outside(18.9, 'clear'), at: [[-6.95, 1.35, 6.75], [-8.45, 0.86, 8.4], 46] },
   'square-storm': { place: 'square', stand: { x: 1.2, z: 6.2, yaw: Math.PI + 0.12 }, world: outside(14, 'storm') },
   'square-night': { place: 'square', stand: { x: 0.6, z: 8.6, yaw: Math.PI / 2 + 0.75 }, world: outside(21.6, 'clear') },
   closing: { closing: 'showing', brewery: pot({ temp: 60, fire: 0.6 }) },
@@ -98,6 +100,18 @@ for (const [name, scene] of Object.entries(scenes)) {
   // In the square nothing but the square, and time for the dark of the door to pass.
   if (scene.place && !scene.talk) await page.addStyleTag({ content: '.whisper, .hint { display: none !important }' })
   if (scene.place) await page.waitForFunction(() => Number(document.querySelector('.passage').style.opacity) < 0.01, null, { timeout: 90_000 })
+  // `work` holds Bram at one moment of what he does.
+  await page.evaluate((work) => {
+    const { smith, SPOTS } = window.ledger
+    cancelAnimationFrame(window.holding)
+    if (!work) return
+    const [at, busy, step, since] = work
+    const hold = () => {
+      Object.assign(smith.mind, SPOTS[at], { at, busy, step, since, going: false, way: [], iron: 1 })
+      window.holding = requestAnimationFrame(hold)
+    }
+    hold()
+  }, scene.work)
   // Without a graphics card a frame can take seconds, and the camera needs a few.
   await page.waitForTimeout(name === 'closing' ? 9000 : 4500 * Number(process.env.SCALE ?? 1))
   await page.screenshot({ path: `${folder}/${name}.jpg`, type: 'jpeg', quality: 86 })
