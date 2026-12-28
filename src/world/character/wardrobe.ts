@@ -98,7 +98,7 @@ export function paint(name: string, level: Level): THREE.Material {
   if (name === 'body/lenses') return glassMaterial(false, level)
   const [pictures, more] = PAINT[name] ?? ['leather']
   // Arms and hands reach away from him, the rest hangs round him.
-  const m = movingMaterial(pictures, level, more, undefined, true, /^outfit|hat/.test(name) ? middle : undefined, name === 'body/hair' || name === 'body/brows' || name === 'body/lashes' ? undefined : own)
+  const m = movingMaterial(pictures, level, more, undefined, true, /^outfit|hat/.test(name) ? middle : undefined, own)
   if (name in OVER_THE_KNEES) drape(m, OVER_THE_KNEES[name]!)
   return m
 }
