@@ -121,7 +121,7 @@ Add these to the address. All but `?fps` alone open the workshop at once with a 
 
 ## Orders, silver and ranks
 
-- **Letters** come every morning at half past six, once the first three potions are delivered. Two orders are open at a time, and three from Journeyman on. Each says how many bottles, how good they have to be, by when, and what it pays. Some wish for a certain hour. Put one on your bench, and the game helps you with it. Whoever cannot do one writes that he cannot, and nobody minds.
+- **Letters** come every morning at half past six, once the first three potions are delivered. Three orders are open at a time, which is enough for a day. Each says how many bottles, how good they have to be, by when, and what it pays. Some wish for a certain hour. Put one on your bench, and the game helps you with it. Whoever cannot do one writes that he cannot, and nobody minds.
 - **84 letters** from seven people, each with a story of its own that goes on from letter to letter, and 15 short notes for whoever has read them all. No story comes twice.
 - **One batch for several bottles.** Take two or three times as much of everything, and one brew fills two or three bottles, all equally good. It saves hours: three bottles of Fever Draught take three and a half instead of six. But it behaves as a real scale-up does, see below. The first three letters ask for one bottle each, and are brewed one by one.
 - **Time limits are soft.** A late bottle earns a little less and is teased a little. It teaches just as much.

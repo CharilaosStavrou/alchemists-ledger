@@ -23,6 +23,8 @@ describe('thirty days', () => {
       expect(mean((d) => d.brews)).toBeGreaterThan(2.8)
       expect(mean((d) => d.brews)).toBeLessThan(4.5)
       expect(mean((d) => d.until)).toBeGreaterThan(17)
+      // Never a day with nothing to do after noon.
+      expect(days.filter((d) => d.brews < 3).length).toBeLessThanOrEqual(1)
     }
   })
   it('have no dead end: everybody learns something in a few days, and earns something in a week', () => {

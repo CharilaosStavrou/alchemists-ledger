@@ -48,13 +48,12 @@ export function newMorning(t: Trade, day: number): Trade {
   const wrote = { ...t.wrote }
   const level = levelOf(t.points, t.made)
   const larger = Object.entries(TRADE.levels.rewards).some(([from, reward]) => reward === 'larger' && level >= Number(from))
-  const wanted = level < M.openFrom ? M.first : M.open
 
-  while (open.length < wanted) {
+  while (open.length < M.open) {
     const now: Trade = { ...t, open, past }
     const last = past.length > 0 ? letter(past.at(-1)!).potion : null
     const free = writers(level).filter((who) => !open.some((o) => letter(o.id).who === who) && !(who === 'lord' && day - (wrote.lord ?? -99) < M.peace))
-    const easyLeft = open.some((o) => isEasy(o.id)) || open.length + 1 < wanted
+    const easyLeft = open.some((o) => isEasy(o.id)) || open.length + 1 < M.open
     let best: { id: LetterId; score: number } | null = null
     for (const who of free) {
       const id = nextOf(now, who)

@@ -181,10 +181,8 @@ export const TRADE = {
   mornings: {
     /** The hour the letters come. */
     hour: 6.5,
-    /** How many orders are open once they have come: as an Apprentice, and from Journeyman on. */
-    first: 2,
+    /** How many orders are open once they have come. With the hours that a brew takes, three fill a day. */
     open: 3,
-    openFrom: 4,
     /** Among them is always one that asks for no more than this. */
     easy: 50,
     /** So many days after it was due, an order that nobody has begun is taken back, without a word of blame. */

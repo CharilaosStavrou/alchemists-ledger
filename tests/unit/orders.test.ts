@@ -39,7 +39,7 @@ describe('a day with orders', () => {
     pass(1)
     expect(get().trade.open).toHaveLength(0)
     pass(1)
-    expect(get().trade.open).toHaveLength(2)
+    expect(get().trade.open).toHaveLength(3)
     expect(nextHint(get())).toMatchObject({ id: 'readOrders', station: 'desk' })
     openLedger('requests')
     expect(get().trade.unread).toBe(false)
@@ -201,7 +201,7 @@ describe('saves', () => {
     expect(trade.coins).toBeGreaterThanOrEqual(3 * TRADE.pay.thanks)
     // Three deliveries are behind him, so his letters are there at once.
     expect(trade).toMatchObject({ day: 5, unread: true })
-    expect(trade.open).toHaveLength(2)
+    expect(trade.open).toHaveLength(3)
   })
   it('from the very first version, which did not yet know how good each bottle was, are not treated worse', () => {
     const progress = done()

@@ -97,9 +97,9 @@ describe('mornings', () => {
   it('begin when the letters come, not at midnight', () => {
     expect([mailDay(8), mailDay(24 + 6.4), mailDay(24 + 6.6), mailDay(31)]).toEqual([0, 0, 1, 1])
   })
-  it('bring two orders to an Apprentice and three to a Journeyman, always from different people', () => {
+  it('bring three orders, always from different people', () => {
     for (let seed = 0; seed < 40; seed++) {
-      expect(newMorning(newTrade(seed), 1).open).toHaveLength(2)
+      expect(newMorning(newTrade(seed), 1).open).toHaveLength(3)
       const { open } = newMorning({ ...learned(6, 1), seed }, 1)
       expect(open).toHaveLength(3)
       expect(new Set(open.map((o) => TRADE.letters[o.id].who)).size).toBe(3)
