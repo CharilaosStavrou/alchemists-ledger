@@ -50,12 +50,12 @@ describe('guide', () => {
   it('never praises a spoiled brew', () => {
     const cauldron = { ...potWith(portion('willowBark', 3, 0.8), 4, 3), temp: 80, extracted: 0.95 }
     const pot = (over: object) => nextHint({ ...read, brewery: { ...read.brewery, cauldron: { ...cauldron, ...over } } })?.id
-    expect(pot({ scorched: 0.45 })).toBe('potSpoiled')
-    expect(pot({ bitter: 0.45 })).toBe('potSpoiled')
+    expect(pot({ scorched: 0.55 })).toBe('potSpoiled')
+    expect(pot({ bitter: 0.55 })).toBe('potSpoiled')
     expect(pot({ scorched: 0.05, bitter: 0.05 })).toBe('potReady')
     const alembic = { ...stillWith(portion('vinegar', 4), 1, 0.5), collected: 0.785 }
     const still = (impurity: number) => nextHint({ ...read, brewery: { ...read.brewery, alembic: { ...alembic, impurity } } })?.id
-    expect(still(0.4)).toBe('stillSpoiled')
+    expect(still(0.45)).toBe('stillSpoiled')
     expect(still(0.01)).toBe('stillReady')
   })
 
@@ -78,6 +78,18 @@ describe('guide', () => {
     expect(nextHint({ ...read, progress })).toMatchObject({ id: 'takeIngredient', potion: 'fieldTonic' })
   })
 
+  it('goes on to warn somebody who has long learned, but only when something is about to be lost', () => {
+    const progress = readRequests(newProgress())
+    for (const r of Object.values(progress.requests)) r.fulfilled = true
+    const pot = (over: object) => nextHint({ ...read, progress, brewery: { ...read.brewery, cauldron: { ...potWith(portion('willowBark', 3, 0.8), 4, 3), temp: 80, extracted: 0.5, ...over } } })?.id ?? null
+    expect(pot({})).toBeNull()
+    expect(pot({ extracted: 0.83 })).toBeNull()
+    expect(pot({ temp: 96 })).toBe('potTooHot')
+    expect(pot({ temp: 96, extracted: 0.83 })).toBe('potTooHot')
+    expect(pot({ scorched: 0.6 })).toBe('potSpoiled')
+    expect(nextHint({ ...read, progress, brewery: { ...read.brewery, cauldron: potWith(portion('vinegar', 4), 1, 3) } })?.id).toBe('wrongVessel')
+    expect(nextHint({ ...read, progress, brewery: { ...read.brewery, alembic: { ...stillWith(portion('vinegar', 4), 1, 1), vapour: 2.5, collected: 0.2 } } })?.id).toBe('stillTooFast')
+  })
   it('is silent in free brewing', () => {
     const progress = readRequests(newProgress())
     for (const r of Object.values(progress.requests)) r.fulfilled = true

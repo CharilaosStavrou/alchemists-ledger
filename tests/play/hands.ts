@@ -24,6 +24,10 @@ export interface Skill {
   /** Seconds that he lets pass after it is ready, on purpose or not, and how much that varies. The best moment is about two seconds later. */
   dawdles: number
   wavers: number
+  /** Seconds until he does something about it when the game warns him that it spoils. */
+  startles: number
+  /** How often he thinks of the cold water for the still: when it has worn off to this. */
+  cools: number
   /** How often in ten seconds his eyes are somewhere else, for five of them. */
   drifts: number
   /** How far off the grain is, and how often he counts wrong. */
@@ -39,9 +43,9 @@ export interface Skill {
 }
 
 export const SKILLS = {
-  weak: { name: 'weak', looks: 2.4, foresees: -3, misjudges: 1.3, dawdles: 7, wavers: 4, drifts: 0.3, grain: 0.18, miscounts: 0.2, pumps: false, dares: 0.5, stays: 21, strolls: 1.8 },
-  average: { name: 'average', looks: 1.9, foresees: -1, misjudges: 1.05, dawdles: 5, wavers: 3, drifts: 0.22, grain: 0.14, miscounts: 0.08, pumps: false, dares: 0.9, stays: 22, strolls: 1.4 },
-  good: { name: 'very good', looks: 0.7, foresees: 9, misjudges: 0.3, dawdles: 1.9, wavers: 1.2, drifts: 0.02, grain: 0.04, miscounts: 0, pumps: true, dares: 1, stays: 23.5, strolls: 1 },
+  weak: { name: 'weak', looks: 2.4, foresees: -3, misjudges: 1.3, dawdles: 7, wavers: 4, startles: 2.4, cools: 0.1, drifts: 0.3, grain: 0.18, miscounts: 0.2, pumps: false, dares: 0.5, stays: 21, strolls: 1.8 },
+  average: { name: 'average', looks: 1.9, foresees: -1, misjudges: 1.05, dawdles: 5, wavers: 3, startles: 1.7, cools: 0.25, drifts: 0.22, grain: 0.14, miscounts: 0.08, pumps: false, dares: 0.9, stays: 22, strolls: 1.4 },
+  good: { name: 'very good', looks: 0.7, foresees: 9, misjudges: 0.3, dawdles: 1.9, wavers: 1.2, startles: 0.6, cools: 0.4, drifts: 0.02, grain: 0.04, miscounts: 0, pumps: true, dares: 1, stays: 23.5, strolls: 1 },
 } as const satisfies Record<string, Skill>
 
 /** Random numbers that are the same every time. */
@@ -97,12 +101,17 @@ function boiled(potion: PotionId, portion: Portion, skill: Skill, gear: Gear, we
   for (let i = 0; i < ladles; i++) s = cauldron.addWater(s)
   if (weather.wind > BALANCE.weather.windy && skill.name !== 'weak') s = cauldron.turnDamper(s)
   const waits = Math.max(0.3, skill.dawdles + d.about() * skill.wavers)
-  let [seconds, look, warm, ready] = [0, 0, false, -1]
+  let [seconds, look, warm, ready, warned] = [0, 0, false, -1, 0]
+  const { spoilAbove } = BALANCE.ingredients[portion.ingredient].cauldron
   for (; seconds < 300; seconds += DT) {
     if (ready < 0 && s.extracted >= BALANCE.scoring.potReady) ready = seconds
     if (ready >= 0 && seconds >= ready + waits) break
+    // The warning is red. Nobody overlooks it for long.
+    warned = s.temp > spoilAbove ? warned + DT : 0
+    if (warned > skill.startles) look = 0
     if ((look -= DT) <= 0) {
       look = nextLook(skill, d)
+      warned = 0
       // With the second hand he sees where it is going. Without it he guesses, or does not.
       const at = gear.marks ? headedPot(s, gear) : s.temp + (s.ironTemp - s.temp) * (skill.foresees > 5 ? 0.2 : 0)
       const margin = gear.marks ? 0 : Math.max(0, skill.foresees)
@@ -127,16 +136,21 @@ function distilled(portion: Portion, skill: Skill, gear: Gear, d: Dice, bottles:
   // Drop by drop, or what he takes for it.
   const fastest = clean * 0.95 + Math.max(0, d.about() * skill.misjudges * 0.4 + skill.misjudges * 0.2)
   const waits = Math.max(0.3, skill.dawdles + d.about() * skill.wavers)
-  let [seconds, look, ready] = [0, 0, -1]
+  let [seconds, look, ready, warned] = [0, 0, -1, 0]
   for (; seconds < 400; seconds += DT) {
     if (ready < 0 && s.collected >= BALANCE.scoring.stillReady) ready = seconds
     if (ready >= 0 && seconds >= ready + waits) break
+    warned = s.vapour > alembic.RUSHED * clean ? warned + DT : 0
+    if (warned > skill.startles) look = 0
     if ((look -= DT) <= 0) {
       look = nextLook(skill, d)
+      warned = 0
       const early = gear.marks ? 8 : Math.max(0, skill.foresees)
       const top = BALANCE.alembic.cleanTemp + BALANCE.alembic.vapourScale * Math.log(fastest)
       const flame = s.temp < top - 4 - early ? 1 : s.vapour > fastest ? 0.3 : s.vapour > fastest * 0.75 ? 0.5 + (clean - 1) * 0.1 : 0.6 + (clean - 1) * 0.15
       s = alembic.setFlame(s, flame)
+      // Cold water while it drips, but not any more when it is nearly done.
+      if (s.vapour > 0.3 && s.collected < 0.68 && (s.cold ?? 0) < skill.cools) s = alembic.pourCold(s)
     }
     s = alembic.stepAlembic(s, DT, gear)
   }

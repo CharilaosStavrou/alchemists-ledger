@@ -171,10 +171,10 @@ export const TRADE = {
     /** What a level brings. From 8 on the points count, and the next phase says what for. */
     rewards: { 2: 'tobias', 3: 'rowan', 4: 'hat', 5: 'aldous', 6: 'larger', 7: 'lord' } as Readonly<Record<number, RewardId>>,
     masterpieces: [
-      { rank: 'journeyman', least: 60, judges: { feverDraught: 'marta', fieldTonic: 'elsa', rustRemover: 'bram' } },
-      { rank: 'adept', least: 74, judges: { feverDraught: 'rowan', fieldTonic: 'aldous', rustRemover: 'tobias' } },
-      { rank: 'master', least: 82, judges: { feverDraught: 'marta', fieldTonic: 'elsa', rustRemover: 'lord' } },
-      { rank: 'grand', least: 88, judges: { feverDraught: 'aldous', fieldTonic: 'elsa', rustRemover: 'bram' } },
+      { rank: 'journeyman', least: 80, judges: { feverDraught: 'marta', fieldTonic: 'elsa', rustRemover: 'bram' } },
+      { rank: 'adept', least: 83, judges: { feverDraught: 'rowan', fieldTonic: 'aldous', rustRemover: 'tobias' } },
+      { rank: 'master', least: 87, judges: { feverDraught: 'marta', fieldTonic: 'elsa', rustRemover: 'lord' } },
+      { rank: 'grand', least: 90, judges: { feverDraught: 'aldous', fieldTonic: 'elsa', rustRemover: 'bram' } },
     ] as readonly Masterpiece[],
   },
 
@@ -213,8 +213,8 @@ export const TRADE = {
     marks: { price: 85, ahead: 5 },
     /** One push fills it with so much air, 1 being all it holds. While it blows, heat goes through the iron so much faster, and less of it is left to come late. */
     bellows: { price: 150, push: 1, through: 1.6 },
-    /** The still may run this much faster before dirt comes over, and then less of it does. */
-    coil: { price: 250, clean: 1.8, dirt: 0.4 },
+    /** The still may run this much faster before dirt comes over, and then less of it does. A full still fills the coil as well, and it helps less, by this power of the amount. */
+    coil: { price: 250, clean: 1.8, dirt: 0.4, full: 0.55 },
     /** Good heat changes this much slower: down at any time, and up in the last few degrees before the brew would spoil. */
     cauldron: { price: 380, changes: 0.35, near: 6 },
   },

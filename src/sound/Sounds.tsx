@@ -102,6 +102,10 @@ function answer(what: Pulse): void {
       return stepOutside(bram.x, bram.z, 0.55, 0.86)
     case 'pump':
       return void shot('bellows', { at: [0.9, 0.3, -1.4], gain: 0.7, rate: around(1) })
+    case 'cool':
+      // Cold water on hot copper: a small splash, and the hiss of what becomes steam at once.
+      shot('quench', { at: here, gain: 0.28, rate: around(1.5) })
+      return void shot('splash', { at: here, gain: 0.5, rate: around(1.35) })
     case 'splash':
       return void shot('splash', { at: here, gain: 0.7, rate: around(1) })
     case 'ladle':

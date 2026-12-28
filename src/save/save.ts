@@ -126,7 +126,7 @@ function readCauldron(v: unknown): CauldronState {
 }
 
 function readAlembic(v: unknown): AlembicState {
-  const n = numbers<Omit<AlembicState, 'charge' | 'record'>>(v, {
+  const n = numbers<Omit<AlembicState, 'charge' | 'record' | 'cold'>>(v, {
     water: [0, MAX_WATER],
     flame: SHARE,
     heat: SHARE,
@@ -137,7 +137,8 @@ function readAlembic(v: unknown): AlembicState {
   })
   const charge = readCharge((v as Dict | undefined)?.charge)
   const record = readRecord((v as Dict | undefined)?.record)
-  return n && charge !== undefined && record ? { ...n, charge, record } : emptyAlembic()
+  const { cold } = isDict(v) ? v : {}
+  return n && charge !== undefined && record ? { ...n, charge, record, ...(isNumber(cold, 0.001, 1) ? { cold } : {}) } : emptyAlembic()
 }
 
 function readBrewery(v: unknown): Brewery {

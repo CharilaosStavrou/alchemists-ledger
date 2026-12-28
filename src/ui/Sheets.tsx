@@ -60,13 +60,14 @@ export function ResultSheet() {
   const count = useGame((s) => (s.hand?.kind === 'bottle' ? (s.hand.count ?? 1) : 1))
   if (!result) return null
   const { report: r, best } = result
-  const good = r.notes.filter((n) => n.good)
-  const improve = r.notes.filter((n) => !n.good).map((n) => remark(n, r))
+  const usable = r.quality >= BALANCE.acceptFrom
+  const good = usable ? r.notes.filter((n) => n.good) : []
+  // What did the most harm comes first.
+  const improve = r.notes.filter((n) => !n.good).sort((a, b) => r[a.about] - r[b.about]).map((n) => remark(n, r))
   // Only when nothing is wrong any more does it say what separates it from a hundred.
   const missing = improve.length > 0 ? [] : r.notes.flatMap((n) => nearly(n, r) ?? [])
   const advice = improve.length > 0 ? improve : missing.length > 0 ? missing : [t.result.perfect]
   const title = t.result.title(t.grades[gradeOf(r.quality)], t.potions[r.potion].name)
-  const usable = r.quality >= BALANCE.acceptFrom
   // A very good brew and a very bad one have their moment over the bottle first, see src/world/fx/Moments.tsx.
   const late = r.quality >= 100 ? 'rare' : r.quality >= BALANCE.grades.fine || !usable
   return (
@@ -93,7 +94,7 @@ export function ResultSheet() {
           </ul>
         </>
       )}
-      <h3>{missing.length > 0 ? t.result.last : t.result.change}</h3>
+      <h3>{!usable ? t.result.wrong : missing.length > 0 ? t.result.last : t.result.change}</h3>
       <ul className="remarks change">
         {advice.map((line) => (
           <li key={line}>{line}</li>

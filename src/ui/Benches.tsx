@@ -45,6 +45,8 @@ import {
   sendOff,
   stillAddCharge,
   stillAddWater,
+  stillPourCold,
+  drips,
   stillEmpty,
   stillTake,
   stillTurnFlame,
@@ -373,6 +375,7 @@ function AlembicBench() {
   const gear = gearOf(owned)
   const { charge } = s
   const ladles = useGame((g) => ladlesFor(g, 'alembic'))
+  const dripping = useGame(drips)
   const room = useGame(roomNow)
   const fills = useGame((g) => fillsOf(g, 'alembic'))
   const holding = hand?.kind === 'ingredient' ? hand.portion : null
@@ -394,7 +397,10 @@ function AlembicBench() {
         }
         says={contents}
         tools={[
-          { key: '1', label: ladles > 1 ? t.station.cauldron.waterMore(ladles) : text.water, run: stillAddWater, disabled: s.water >= room || s.collected > 0, main: charge !== null && s.water === 0 && s.collected === 0 },
+          // Once it drips, the same ladle goes over the copper head.
+          dripping
+            ? { key: '1', label: text.cool, run: stillPourCold }
+            : { key: '1', label: ladles > 1 ? t.station.cauldron.waterMore(ladles) : text.water, run: stillAddWater, disabled: s.water >= room || s.collected > 0, main: charge !== null && s.water === 0 && s.collected === 0 },
           { key: '2', label: text.charge, run: stillAddCharge, disabled: !holding || charge !== null, main: holding !== null && charge === null },
           { key: '↑', label: text.raise, run: () => stillTurnFlame(1), disabled: s.flame >= 1 },
           { key: '↓', label: text.lower, run: () => stillTurnFlame(-1), disabled: s.flame <= 0 },

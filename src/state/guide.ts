@@ -66,43 +66,53 @@ function letterHint({ hand, brewery, trade, world }: GuideContext): Hint | null 
   return trade.day !== null || !['dawn', 'day'].includes(partOf(world.time)) ? hint('restForLetters', 'fireside') : null
 }
 
-/** The one next useful thing to do, or null when the player no longer needs help. */
-export function nextHint(context: GuideContext): Hint | null {
-  const { progress, hand, brewery } = context
-  const gear = context.trade ? gearOf(context.trade.owned) : BARE
-  const open = nextOpenRequest(progress)
-  if (!open) return letterHint(context)
-  const hint = (id: HintId, station: StationId, potion: PotionId = open): Hint => ({ id, station, potion })
+/** What is worth a warning to everybody, however long he has been brewing: something is about to be lost, or lost already. */
+export const WARNINGS: readonly HintId[] = ['potTooHot', 'potSpoiled', 'stillTooFast', 'stillSpoiled', 'wrongVessel']
 
-  if (!requestsRead(progress)) return hint('readRequests', 'desk')
-  if (hand?.kind === 'bottle') return hint('goDeliver', 'delivery', hand.report.potion)
-  if (hand?.kind === 'brew') return hint('goBottle', 'bottling', potionOf(hand.brew.ingredient))
-
-  const { cauldron: pot, alembic: still, mortar } = brewery
-
+/** What the brew in the pot or in the still needs now. */
+function vesselHint({ brewery: { cauldron: pot, alembic: still }, trade }: GuideContext, learning: boolean): Hint | null {
+  const gear = trade ? gearOf(trade.owned) : BARE
+  const hint = (id: HintId, station: StationId, potion: PotionId): Hint => ({ id, station, potion })
   if (pot.charge) {
     const potion = potionOf(pot.charge.ingredient)
     const recipe = BALANCE.potions[potion]
     if (recipe.vessel !== 'cauldron') return hint('wrongVessel', 'cauldron', potion)
     if (1 - (1 - pot.scorched) * (1 - pot.bitter) > BALANCE.scoring.spoiledFrom) return hint('potSpoiled', 'cauldron', potion)
-    if (pot.extracted >= BALANCE.scoring.potReady) return hint('potReady', 'cauldron', potion)
-    if (pot.water < recipe.water) return hint('addWater', 'cauldron', potion)
-    if (pot.temp > BALANCE.ingredients[pot.charge.ingredient].cauldron.spoilAbove) return hint('potTooHot', 'cauldron', potion)
+    const tooHot = pot.temp > BALANCE.ingredients[pot.charge.ingredient].cauldron.spoilAbove
+    // Whoever is learning hears that it is ready, and then the heat does not matter any more. Everybody else sees that for himself.
+    if (learning && pot.extracted >= BALANCE.scoring.potReady) return hint('potReady', 'cauldron', potion)
+    if (learning && pot.water < recipe.water) return hint('addWater', 'cauldron', potion)
+    if (tooHot) return hint('potTooHot', 'cauldron', potion)
     if (pot.fuel < 0.6 && pot.temp < recipe.idealTemp[0]) return hint('lightFire', 'cauldron', potion)
     return hint('tendPot', 'cauldron', potion)
   }
-
   if (still.charge) {
     const potion = potionOf(still.charge.ingredient)
     const recipe = BALANCE.potions[potion]
     if (recipe.vessel !== 'alembic') return hint('wrongVessel', 'alembic', potion)
     if (still.impurity > BALANCE.scoring.spoiledFrom * still.collected && still.collected > 0.15) return hint('stillSpoiled', 'alembic', potion)
-    if (still.collected >= BALANCE.scoring.stillReady) return hint('stillReady', 'alembic', potion)
+    if (learning && still.collected >= BALANCE.scoring.stillReady) return hint('stillReady', 'alembic', potion)
     if (still.water < recipe.water && still.collected === 0) return hint('stillWater', 'alembic', potion)
     if (still.vapour > RUSHED * cleanRate(gear, contents(still))) return hint('stillTooFast', 'alembic', potion)
     if (still.flame === 0) return hint('lightFlame', 'alembic', potion)
     return hint('tendStill', 'alembic', potion)
   }
+  return null
+}
+
+/** The one next useful thing to do, or null when the player no longer needs help. */
+export function nextHint(context: GuideContext): Hint | null {
+  const { progress, hand, brewery } = context
+  const open = nextOpenRequest(progress)
+  const vessel = vesselHint(context, open !== null)
+  if (!open) return vessel && WARNINGS.includes(vessel.id) ? vessel : letterHint(context)
+  const hint = (id: HintId, station: StationId, potion: PotionId = open): Hint => ({ id, station, potion })
+
+  if (!requestsRead(progress)) return hint('readRequests', 'desk')
+  if (hand?.kind === 'bottle') return hint('goDeliver', 'delivery', hand.report.potion)
+  if (hand?.kind === 'brew') return hint('goBottle', 'bottling', potionOf(hand.brew.ingredient))
+  if (vessel) return vessel
+  const { mortar } = brewery
 
   if (hand?.kind === 'ingredient') {
     const { ingredient, fineness } = hand.portion

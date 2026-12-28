@@ -3,7 +3,7 @@ import { t } from '../i18n'
 import { swipe } from '../input/pointer'
 import { useTouch } from '../input/touch'
 import { brewing, canWalk, clearNotice, openLedger, pointsToChain, setSettingsOpen, use, useGame } from '../state/game'
-import { nextHint, type HintId } from '../state/guide'
+import { nextHint, type HintId, WARNINGS } from '../state/guide'
 import { isStation } from '../world/layout'
 import { useEdge } from '../world/square/edge'
 import { controls, onScreen } from '../world/runtime'
@@ -11,7 +11,7 @@ import { describeHand, weatherNote } from './Benches'
 import { Dial } from './Dial'
 import { BookIcon, GearIcon, Key } from './icons'
 
-const ALARMS: readonly HintId[] = ['potTooHot', 'potSpoiled', 'stillTooFast', 'stillSpoiled']
+const ALARMS: readonly HintId[] = WARNINGS.filter((id) => id !== 'wrongVessel')
 
 /** At the cauldron, what the weather does to the fire comes before the usual advice, but not before these. */
 const FIRST: readonly HintId[] = [...ALARMS, 'addWater', 'potReady']

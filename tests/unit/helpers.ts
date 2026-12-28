@@ -101,7 +101,7 @@ export function finest(potion: 'feverDraught' | 'fieldTonic' | 'rustRemover'): n
     }
     return best
   }
-  const [ingredient, measures, water, grains, holds] = potion === 'feverDraught' ? (['willowBark', 3, 4, [0.88, 0.9], [[70, 76], [74, 80]]] as const) : (['woodAsh', 4, 3, [0.45, 0.49], [[101, 102.4], [101.6, 102.6]]] as const)
+  const [ingredient, measures, water, grains, holds] = potion === 'feverDraught' ? (['willowBark', 3, 4, [0.88, 0.9], [[70, 76], [74, 80]]] as const) : (['woodAsh', 4, 3, [0.45, 0.49], [[101, 102.4], [101.2, 102.3], [101.6, 102.6]]] as const)
   for (const grain of grains)
     for (const [low, high] of holds) {
       const each = tendPot(low, high)

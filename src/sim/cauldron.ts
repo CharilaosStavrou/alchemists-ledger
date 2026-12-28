@@ -85,7 +85,7 @@ const beyondOne = ({ water, charge }: Pick<CauldronState, 'water' | 'charge'>): 
 }
 /** How much hotter the bottom is than the glass shows. A single bottle can be stirred, a large batch cannot, and a big fire makes it worse. */
 export const bottomHeat = (s: Pick<CauldronState, 'water' | 'charge' | 'ironTemp' | 'temp'>): number =>
-  s.charge ? BALANCE.ingredients[s.charge.ingredient].cauldron.settles * beyondOne(s) * Math.max(0, s.ironTemp - s.temp) : 0
+  s.charge ? BALANCE.ingredients[s.charge.ingredient].cauldron.settles * beyondOne(s) ** 0.8 * Math.max(0, s.ironTemp - s.temp) : 0
 
 /** `gust` is what the wind does to the fire at this moment, -1 to 1. */
 export function stepCauldron(s: CauldronState, dt: number, gust = 0, gear: Gear = BARE): CauldronState {
@@ -118,9 +118,10 @@ export function stepCauldron(s: CauldronState, dt: number, gust = 0, gear: Gear 
   const { cauldron: c, cloudAbove, cloudMax } = BALANCE.ingredients[s.charge.ingredient]
   const surface = lerp(c.wholeShare, 1, s.charge.fineness ** c.finenessPower)
   const k = c.rate * surface * arrhenius(temp, c.refTemp, c.activation)
-  const kBitter = c.bitterRate * s.extracted ** 2 * arrhenius(temp, c.refTemp, c.bitterActivation)
-  // In a large batch the bottom spoils first, where the iron is.
-  const over = Math.max(0, temp + bottomHeat(next) - c.spoilAbove)
+  // In a large batch the bottom is where it turns bitter, and where it spoils first.
+  const bottom = temp + bottomHeat(next)
+  const kBitter = c.bitterRate * s.extracted ** 2 * arrhenius(bottom, c.refTemp, c.bitterActivation)
+  const over = Math.max(0, lerp(temp, bottom, BALANCE.batch.burns) - c.spoilAbove)
   const dust = cloudMax * ramp(s.charge.fineness, cloudAbove, 1)
 
   next.extracted = 1 - (1 - s.extracted) * Math.exp(-k * dt)

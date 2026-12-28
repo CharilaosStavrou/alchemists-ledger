@@ -78,7 +78,9 @@ export function scoreBrew(b: Brew): BrewReport {
 
   const residue = b.vessel === 'cauldron' ? cauldron.residue : 0
   const clean = (1 - b.bitter) * (1 - b.scorched) * (1 - b.cloud) * (1 - b.carried) * (1 - residue)
-  const purity = strictly(ramp(clean, S.purityFrom, cleanest), strict)
+  // A small fault costs little and a larger one more, but only what is really spoiled is of no use to anybody.
+  const line = 1 - S.spoiledFrom
+  const purity = clean > line ? S.usable + (1 - S.usable) * strictly(ramp(clean, line, cleanest), strict) : S.usable * (clean / line) ** 3
 
   const error = ratioError(b)
   const beyond = Math.max(0, Math.abs(error) - S.ratioFree)

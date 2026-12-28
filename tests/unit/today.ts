@@ -5,7 +5,7 @@ import { stepAlembic, takeBrew as takeStill } from '../../src/sim/alembic'
 import { scoreBrew } from '../../src/sim/scoring'
 import { portion, potWith, runPot, runStill, STEP, stillWith, tendPot, tendStill } from './helpers'
 
-/** By the clock, as they were brewed then. What counts as careful has changed since, but the brewing itself has not. */
+/** By the clock, as they were brewed then. What counts as careful has changed since, but the pot has not. The still runs a little quicker. */
 const fever = (fineness = 0.78) => takeBrew(runPot(potWith(portion('willowBark', 3, fineness), 4), 60, tendPot(78, 86))).brew!
 const tonic = (fineness = 0.32) => takeBrew(runPot(potWith(portion('woodAsh', 4, fineness), 3), 75, tendPot(99, 101.5))).brew!
 function rust() {

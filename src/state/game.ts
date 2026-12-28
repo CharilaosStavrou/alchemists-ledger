@@ -458,6 +458,15 @@ export function stillAddWater(): void {
   for (let i = 0; i < ladles; i++) still(alembic.addWater)
 }
 
+/** It drips. From now on water is of no use inside, but a ladle of it over the copper head is. */
+export const drips = ({ brewery: { alembic: s } }: Pick<GameState, 'brewery'>): boolean => s.charge !== null && (s.collected > 0.004 || s.vapour > 0.3)
+
+export function stillPourCold(): void {
+  if (!drips(get())) return
+  pulse('cool')
+  still(alembic.pourCold)
+}
+
 export function stillAddCharge(): void {
   const { hand, brewery } = get()
   if (hand?.kind !== 'ingredient' || brewery.alembic.charge) return

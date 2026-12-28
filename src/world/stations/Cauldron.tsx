@@ -180,8 +180,8 @@ export function Cauldron() {
     if (target !== null) {
       height.current = Math.abs(height.current - target) > 0.4 ? target : THREE.MathUtils.damp(height.current, target, 5, dt)
       const look = potLook(s)
-      // A little too much heat only clouds the colour. Past a third the brew is lost, and has to look it.
-      brew.foul = THREE.MathUtils.smoothstep(look.murk, 0.22, 0.72)
+      // A little too much heat only clouds the colour. Past half of it the brew is lost, and has to look it.
+      brew.foul = THREE.MathUtils.smoothstep(look.murk, 0.32, 0.8)
       const [r, g, b] = brewRgb(s.charge?.ingredient ?? null, look)
       brew.colour.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace)
     } else height.current = FLOOR

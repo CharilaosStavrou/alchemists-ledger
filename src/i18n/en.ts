@@ -116,10 +116,10 @@ export const en = {
       steps: [
         'Do not grind anything. Pour the vinegar into the alembic.',
         'Warm it with a strong flame, then turn the flame low.',
-        'Let it fall drop by drop. A running stream carries the dirt over.',
+        'Let it fall drop by drop, and pour cold water over the copper head. A running stream carries the dirt over.',
       ],
       ready: 'Stop when the flask is about two thirds full. The dregs come last.',
-      short: ['No grinding', 'Drop by drop', 'Stop before the dregs'],
+      short: ['No grinding', 'Drop by drop', 'Cool the copper head', 'Stop before the dregs'],
     },
   } satisfies Record<PotionId, { name: string; use: string; steps: string[]; ready: string; short: string[] }>,
 
@@ -323,7 +323,7 @@ export const en = {
     goAlembic: same('Vinegar goes straight into the alembic, on the bench to the right of the hearth.'),
     stillWater: same('Add 1 ladle of water, so the still does not run dry.'),
     lightFlame: same('Light the flame. Start strong to warm it, then turn it down.'),
-    tendStill: same('Wait for the drops. One at a time is perfect.'),
+    tendStill: same('Drop by drop is perfect. Cold water over the copper head makes more drops of the steam. When it slows down again, pour once more.'),
     stillTooFast: same('It is running too fast and carrying dirt with it. Turn the flame down.'),
     stillReady: same('The flask is full enough. Collect it before the dregs come over.'),
     stillSpoiled: same('Too much dirt has come over. Empty the still and start again, with a lower flame.'),
@@ -446,6 +446,7 @@ export const en = {
       take: 'Collect flask',
       empty: 'Empty still',
       emptyStill: 'The still is empty.',
+      cool: 'Cool the head',
     },
 
     thermometer: {
@@ -501,6 +502,7 @@ export const en = {
     best: 'Your best so far.',
     went: 'What went well',
     change: 'What to change',
+    wrong: 'What went wrong',
     last: 'What the last points are missing',
     perfect: 'Nothing to change. Write this one down.',
   },

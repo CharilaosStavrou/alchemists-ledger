@@ -81,7 +81,7 @@ describe('what Bram makes', () => {
     ['marks', 'feverDraught', 4, 0],
     ['marks', 'rustRemover', 4, 0],
     ['bellows', 'fieldTonic', 0, 4],
-    ['coil', 'rustRemover', 3, 7],
+    ['coil', 'rustRemover', 1.5, 4],
     ['cauldron', 'feverDraught', 2, 0],
   ] as [ThingId, PotionId, number, number, Weather?][])
     it(`${id} helps average hands with ${potion}${weather ? ' in the rain' : ''}`, () => {
