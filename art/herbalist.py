@@ -85,7 +85,7 @@ def front():
         D = v.half(h, 'w'); v.skin('masonry', -D, D, 0, .75, tile=1.8, step=.5, rough=.03, seed=23); v.skin('plaster', -D, D, .72, top + .1, tile=1.8, step=.5, tint=WARM, seed=24, foot=.2)
         for u in (-D + .1, -1.0, 1.0, D - .1):
             v.post(u, .72, top, .17, step=.8)
-        v.rail(-D, D, .8, .15, step=.8); v.rail(-D, D, F1, .2, step=.8); v.rail(-D, D, top - .02, .18, step=.8); v.window(w, 0, 1.55, .72, .8, .7, near=False, hours=.55); v.window(w, 1.9, 3.4, .7, .8, .5, near=False, hours=.3)
+        v.rail(-D, D, .8, .15, step=.8); v.rail(-D, D, F1, .2, step=.8); v.rail(-D, D, top - .02, .18, step=.8); v.window(w, 0, 1.55, .72, .8, .7, near=False, hours=.55, deep=v.ON); v.window(w, 1.9, 3.4, .7, .8, .5, near=False, hours=.3, deep=v.ON)
         v.brace(-D + .2, F1 + .2, -1.1, top - .2, .13, step=.8); v.brace(D - .2, F1 + .2, 1.1, top - .2, .13, step=.8)
     with v.wall_of(h, 'e') as w:
         v.skin('plaster', -D, D, .0, top + .1, tile=1.8, step=1.0, tint=WARM, seed=25, foot=.3)

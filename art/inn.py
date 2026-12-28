@@ -70,7 +70,7 @@ def front():
                 v.post(u, F1 + .1, top, .17, step=.8)
             v.rail(lo, hi, F1 + .1, .2, step=.8); v.rail(lo, hi, top - .02, .18, step=.8)
             if side == 'w':
-                v.window(w, .6, 1.5, .8, .85, .7, near=False, hours=.8); v.window(w, -.9, F1 + 1.3, .78, .88, .6, near=False, hours=.5); v.window(w, 1.8, F1 + 1.3, .78, .88, .3, near=False, hours=.35)
+                v.window(w, .6, 1.5, .8, .85, .7, near=False, hours=.8, deep=v.ON); v.window(w, -.9, F1 + 1.3, .78, .88, .6, near=False, hours=.5, deep=v.ON); v.window(w, 1.8, F1 + 1.3, .78, .88, .3, near=False, hours=.35, deep=v.ON)
     for side in 'we':
         v.gable_wall(up, side, top, tint=WARM, near=False, holes=((0, 7.2, .7, .8, .6),), seed=59, step=.6)
     v.roof(up['x0'], up['x1'], up['z0'], up['z1'], top, h['ridge'], 'x', 'tile', over=.46, gable=.34, seed=54)

@@ -254,6 +254,12 @@ def look_round():
 
 def lit_inside():
     """A corner that lies inside another thing sees no sky at all. Whatever runs from there into the open would begin in black, so it takes the light of its neighbours."""
+    at, bright_of, was = {}, [], {}
+    for n in small:
+        co = np.empty(len(fixed[n].data.vertices) * 3); fixed[n].data.vertices.foreach_get('co', co); at[n] = co.reshape(-1, 3); was[n] = {g: points[n][g].copy() for g in KINDS}
+        if n not in ('greens', 'panes', 'water', 'coal'):
+            bright_of += [(n, int(j)) for j in np.nonzero(points[n]['sky'] >= 2e-4)[0]]
+    bright = KDTree(len(bright_of)); [bright.insert(at[n][j], i) for i, (n, j) in enumerate(bright_of)]; bright.balance()
     for n in small:
         edges = np.empty(len(fixed[n].data.edges) * 2, int); fixed[n].data.edges.foreach_get('vertices', edges); a, b = edges.reshape(-1, 2).T
         a, b = np.concatenate([a, b]), np.concatenate([b, a]); size = len(points[n]['sky'])
@@ -266,8 +272,15 @@ def lit_inside():
             for g in KINDS:
                 points[n][g] = np.where(now, np.bincount(a[ok], points[n][g][b[ok]], size) / np.maximum(count, 1), points[n][g])
             todo &= ~now
+        # And a short bar has only points at its ends, both of them inside. It takes the light of whatever stands nearest.
+        alone = np.nonzero(todo)[0]
+        for i in alone:
+            near = [(name, j) for name, j, far in ((bright_of[j][0], bright_of[j][1], far) for _, j, far in bright.find_n(at[n][i], 6) if far < .5)] if len(bright_of) else []
+            for g in KINDS:
+                if near:
+                    points[n][g][i] = .8 * np.mean([was[name][g][j] for name, j in near])
         if had:
-            say(n, had, 'points lie inside something,', int(todo.sum()), 'stay dark')
+            say(n, had, 'points lie inside something,', len(alone), 'of them take the light of what stands nearest')
 
 
 lit_inside()

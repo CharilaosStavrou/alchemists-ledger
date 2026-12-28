@@ -127,13 +127,18 @@ def half(h, side):
     return ((h['x1'] - h['x0']) if side in 'sn' else (h['z1'] - h['z0'])) / 2
 
 
+def lines(a, b, step, edges):
+    """Where a wall is divided: evenly, but always exactly at the edges of its openings, or one could look through beside a window."""
+    edges = sorted({round(float(e), 4) for e in edges if a + .01 < e < b - .01})
+    even = np.linspace(a, b, max(2, round((b - a) / step)) + 1)
+    return np.array(sorted([even[0], even[-1], *edges, *(q for q in even[1:-1] if all(abs(q - e) > .35 * step for e in edges))]))
+
+
 def skin(material, u0, u1, y0, y1, tile=1.6, step=.3, d=0.0, rough=.012, tint=(1, 1, 1), holes=(), top=None, seed=0.0, foot=.35):
     """A flat piece of wall in the place of the open Wall: hand-laid, never quite even. top(u) may cut it to a gable."""
-    nx, ny = max(2, round((u1 - u0) / step)), max(2, round((y1 - y0) / step))
-    us, ys = np.linspace(u0, u1, nx + 1), np.linspace(y0, y1, ny + 1)
-    for a, b, c, e in holes:
-        for edge, arr in ((a, us), (b, us), (c, ys), (e, ys)):
-            arr[np.argmin(np.abs(arr - edge))] = edge
+    us = lines(u0, u1, step, [q for a, b, _, _ in holes for q in (a, b)])
+    ys = lines(y0, y1, step, [q for _, _, c, e in holes for q in (c, e)])
+    nx, ny = len(us) - 1, len(ys) - 1
     inside = lambda u, y: any(a - 1e-3 < u < b + 1e-3 and c - 1e-3 < y < e + 1e-3 for a, b, c, e in holes)
 
     def at(s, t):
@@ -164,9 +169,13 @@ def brace(u0, y0, u1, y1, w=.14, d=.10, out=.045, shade=.95, step=.3):
     beam((w, n, d), ((u0 + u1) / 2, (y0 + y1) / 2, out), (0, 0, -math.atan2(u1 - u0, y1 - y0)), along='y', jag=.009, step=step, radius=.018, shade=shade, skip='b')
 
 
+ON = -.016
+
+
 def window(wall, u, y, w, h, lit=.5, shutters=True, deep=.10, near=True, hours=.5):
     """
-    A window from outside: a frame, small panes in lead, and what burns behind them. The game draws lead and light: the picture corner
+    A window from outside: a frame, small panes in lead, and what burns behind them. On a wall without an opening, deep is ON.
+    The game draws lead and light: the picture corner
     holds metres, the red of the colour how warm it is lit, the green when somebody goes to bed.
     """
     q = sheet(1, 1, lambda s, t: (u + (s - .5) * w, y + (t - .5) * h, -deep + .02), lambda s, t: ((s - .5) * w + 10, (t - .5) * h + 10))
@@ -213,7 +222,8 @@ def slope(material, a, b, c, d, rows_, cols, tile, lift, seed, sag=.0, wild=.0, 
             off = 0
         q = mix(mix(a, b, s), mix(d, c, s), t)
         hang = -sag * math.sin(s * math.pi) * (.4 + .6 * t)
-        w = wild * mnoise.fractal(Vector((s * wide * .9 + seed, t * tall * .9, seed)), 1, 2, 3)
+        # Along its edges it lies where the edges do.
+        w = wild * mnoise.fractal(Vector((s * wide * .9 + seed, t * tall * .9, seed)), 1, 2, 3) * min(1, s * wide / .5, (1 - s) * wide / .5, .15 + t * tall / .5)
         jag = lift * .8 * mnoise.noise(Vector((s * wide * 5 + seed, round(t * rows_) * 3.7, 1))) if lift else 0
         return q + n * (off + w + jag + thick) + V([0, hang, 0])
     q = sheet(cols, n_, at, lambda s, t: (s * wide / tile + seed, (round(t * n_) // 2 + (round(t * n_) % 2) * .96) / rows_ * tall / tile if lift else t * tall / tile))
@@ -262,7 +272,8 @@ def roof(x0, x1, z0, z1, eaves, ridge, along, kind, over=.45, gable=.35, near=Tr
         def lip(s, t):
             p = mix(under[0], under[1], s) + V([0, -(.10 if near else .05) * math.sin(s * math.pi) * .4, 0])
             r_ = mnoise.fractal(Vector((s * wide * 3.2 + seed, 2, 0)), 1, 2, 3) * (.05 if thatch else .006)
-            return p + nrm * t_ * t * (1.0 if not thatch else 1.02) + (V([0, -1, 0]) * r_ + (under[0] - under[3]) / tall * (.05 if thatch else 0) * math.sin(t * math.pi)) * (1 if t < .9 else .2)
+            corner = min(1, s * wide / .4, (1 - s) * wide / .4)
+            return p + nrm * t_ * t * (1.0 if not thatch else 1.02) + corner * (V([0, -1, 0]) * r_ + (under[0] - under[3]) / tall * (.05 if thatch else 0) * math.sin(t * math.pi)) * (1 if t < .9 else .2)
         q = sheet(fringe, 3, lip, lambda s, t: (s * wide / 2.0, t * .16))
         out = under[0] - under[3]
         if q.normals()[fringe + 2].dot(out) < 0:
@@ -277,7 +288,7 @@ def roof(x0, x1, z0, z1, eaves, ridge, along, kind, over=.45, gable=.35, near=Tr
                     d_ = (b - a); nn = np.cross(V(at(way, 0, 0)), d_); nn = nn / np.linalg.norm(nn)
                     if nn[1] < 0:
                         nn = -nn
-                    return mix(a, b, s) + nn * .31 * t + V(at(way, 0, 0)) * (.05 * math.sin(t * math.pi) + .03 * mnoise.noise(Vector((s * 9, t * 3, way))))
+                    return mix(a, b, s) + nn * .306 * t + min(1, s * tall / .4) * V(at(way, 0, 0)) * (.05 * math.sin(t * math.pi) + .03 * mnoise.noise(Vector((s * 9, t * 3, way))))
                 q = sheet(max(6, round(tall / .3)), 3, edge, lambda s, t: (t * .16, s * tall / 2.0))
                 if q.normals()[8].dot(V(at(way, 0, 0))) < 0:
                     q.flip()
@@ -334,7 +345,7 @@ def gable_wall(h, side, y0, material='plaster', tint=(1, 1, 1), frame=True, near
                 brace(a * w * .97, y0, a * .02, h['ridge'] - .06, .2, .16, .07, .9, st)
             rail(-w * .5, w * .5, y0 + (h['ridge'] - y0) * .48, .15, step=st)
         for u, y, ww, hh, lit in holes:
-            window(wall, u, y, ww, hh, lit, shutters=near, near=near)
+            window(wall, u, y, ww, hh, lit, shutters=near, near=near, deep=ON)
     return top
 
 
@@ -441,7 +452,7 @@ def home():
         rail(-D - JET, D, F1 + .1, .22, step=.6)
         for u in (-D - JET + .1, -1.7, 0, 1.7, D - .1):
             post(u, F1, h['eaves'], step=.6)
-        window(w, -.85, 3.95, .8, .85, .5, near=False, hours=.4)
+        window(w, -.85, 3.95, .8, .85, .5, near=False, hours=.4, deep=ON)
     with wall_of(h, 'n') as w:
         skin('masonry', -W, W, 0, h['eaves'], tile=1.9, step=.6, rough=.03, seed=7)
     tall = dict(up, ridge=h['ridge'])
@@ -1211,7 +1222,7 @@ def neighbour(id_, seen, stone_floor=False, jetty=0.0, bays=4, seed=1, lit=.6, g
     """A house that is only looked at: walls with a timber frame, windows, a door, a roof. seen lists the sides one can see."""
     h = HOUSE[id_]; tone = TONES[id_]; top = h['eaves']; F1 = 2.7 if top > 4.2 else top
     door = h['door']
-    q = random.Random(seed)
+    q = random.Random(seed); ends = 'we' if h['along'] == 'x' else 'ns'
     for side in seen:
         W = half(h, side); front = side == h['front']
         with wall_of(h, side) as w:
@@ -1226,9 +1237,9 @@ def neighbour(id_, seen, stone_floor=False, jetty=0.0, bays=4, seed=1, lit=.6, g
                         post(u, .72, F1, .17, step=.9)
                 rail(-W, W, .80, .15, step=.9)
             for u in wins:
-                window(w, u, 1.53, .72, .82, lit * q.uniform(.3, 1) * (q.random() < .8), shutters=q.random() < .7, near=False, hours=q.uniform(.1, .95))
+                window(w, u, 1.53, .72, .82, lit * q.uniform(.3, 1) * (q.random() < .8), shutters=q.random() < .7, near=False, hours=q.uniform(.1, .95), deep=ON if stone_floor else .10)
             if front:
-                S.add('table', block((1.06, 2.1, .06), .008, .7, 1.1, 'b', 3, .004, along='y').move((du, 1.05, -.06)).tint(.62)); beam((1.44, .19, .2), (du, 2.18, .03), jag=.01, step=.7, radius=.02)
+                S.add('table', block((1.14, 2.1, .06), .008, .7, 1.1, 'b', 3, .004, along='y').move((du, 1.05, -.06)).tint(.62)); beam((1.44, .19, .2), (du, 2.18, .03), jag=.01, step=.7, radius=.02)
                 for a in (-1, 1):
                     beam((.15, 2.1, .2), (du + a * .62, 1.05, .02), along='y', jag=.008, step=.7, radius=.02)
                 for y in (.45, 1.65):
@@ -1242,12 +1253,12 @@ def neighbour(id_, seen, stone_floor=False, jetty=0.0, bays=4, seed=1, lit=.6, g
                     holes = [(u - .38, u + .38, F1 + .62, F1 + 1.5) for u in np.linspace(-W, W, bays + 1)[:-1] + W / bays]
                     # The sides reach as far out as the front does.
                     way = 0 if front or not jetty else round(float((w.r.T @ (rot(0, FACES[h['front']], 0) @ V([0, 0, 1])))[0]))
-                    skin('plaster', -W - jetty * (way < 0), W + jetty * (way > 0), F1, top + .15, tile=1.8, step=.6, tint=tone, seed=seed + 5, holes=holes, foot=0)
+                    skin('plaster', -W - jetty * (way < 0), W + jetty * (way > 0), F1, top + (.15 if side in ends else .03), tile=1.8, step=.6, tint=tone, seed=seed + 5, holes=holes, foot=0)
                     if way:
                         post(way * (W + jetty - .09), F1 + .1, top, .16, step=.9); rail(way * W, way * (W + jetty), F1 + .08, .2, step=.9) if way > 0 else rail(way * (W + jetty), way * W, F1 + .08, .2, step=.9)
                     for u in np.linspace(-W + .1, W - .1, bays + 1):
-                        post(u, F1 + .1, top, .16, step=.9)
-                    rail(-W, W, F1 + .08, .2, step=.9); rail(-W, W, top - .02, .18, step=.9)
+                        post(u, F1 + .1, top - (0 if side in ends else .2), .16, step=.9)
+                    rail(-W, W, F1 + .08, .2, step=.9); rail(-W, W, top - (.02 if side in ends else .22), .18, step=.9)     # below the eaves it stays under the roof
                     for a in (-1, 1):
                         brace(a * (W - .15), F1 + .2, a * (W - 2 * W / bays * .92), F1 + .62 + .9, .12, step=.9)
                 for u in np.linspace(-W, W, bays + 1)[:-1] + W / bays:
@@ -1256,7 +1267,6 @@ def neighbour(id_, seen, stone_floor=False, jetty=0.0, bays=4, seed=1, lit=.6, g
     box = dict(h)
     if jetty:
         k = {'n': ('z0', -jetty), 's': ('z1', jetty), 'e': ('x1', jetty), 'w': ('x0', -jetty)}[h['front']]; box[k[0]] += k[1]
-    ends = 'we' if h['along'] == 'x' else 'ns'
     for side in ends:
         if side in seen or side in gables:
             gable_wall(box, side, top, tint=tone, near=False, holes=((0, top + (h['ridge'] - top) * .34, .6, .7, lit * .7 if q.random() < .7 else 0),), seed=seed + 7, step=.7)
@@ -1296,7 +1306,7 @@ def church():
                 S.add('table', block((1.5, 2.5, .08), .01, .8, 1.1, 'b', 3, .004, along='y').move((0, 1.25, .02)).tint(.5))
                 for a in (-1, 1):
                     beam((.28, 2.6, .34), (a * .9, 1.3, .08), along='y', jag=.012, step=.7, radius=.03, material='stone')
-                beam((2.2, .34, .36), (0, 2.76, .08), jag=.012, step=.6, radius=.04, material='stone'); window(w, 0, 3.6, .8, .7, .0, False, near=False)
+                beam((2.2, .34, .36), (0, 2.76, .08), jag=.012, step=.6, radius=.04, material='stone'); window(w, 0, 3.6, .8, .7, .0, False, near=False, deep=ON)
     # The spire: eight sides, shingles, and a cross.
     cx, cz = (T['x0'] + T['x1']) / 2, (T['z0'] + T['z1']) / 2; R0 = (T['x1'] - T['x0']) / 2 + .35
     def cone(s, t_):
@@ -1347,7 +1357,7 @@ def round_about():
                         post(u, 0, e, .17, step=2)
                     rail(-W, W, 1.1, .15, step=2); rail(-W, W, e - .05, .18, step=2)
                     for u in (-W * .5, W * .5):
-                        window(wl, u, 1.8, .7, .8, .6 * (R.random() < .6), False, near=False, hours=R.random())
+                        window(wl, u, 1.8, .7, .8, .6 * (R.random() < .6), False, near=False, hours=R.random(), deep=ON)
             for side in ('we' if along == 'x' else 'ns'):
                 gable_wall(HOUSE['far'], side, e, tint=TONES['far'], near=False, seed=seed, step=1.0)
             roof(x, x + w, z, z + d, e, r_, along, kind, over=.4, gable=.3, near=False, seed=seed)

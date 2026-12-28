@@ -22,6 +22,7 @@ from people import M, Mover, Skin, begin, blurred, cloth_of, follow, godot, holl
 
 OUT, NAME = sys.argv[sys.argv.index('--') + 1:][:2]
 QUICK = 'QUICK' in os.environ                # no baking, to look at the shape
+PAINTED = 'PAINTED' in os.environ            # her skin has not changed: its pictures stay
 os.makedirs(OUT, exist_ok=True)
 say = lambda *a: print(NAME.upper(), *a, flush=True)
 MPFB = os.path.dirname(sys.modules['bl_ext.user_default.mpfb'].__file__)
@@ -619,11 +620,8 @@ def apron_():
 
 
 apron = dropped('apron', apron_)
-places = []
-for q_ in apron.p.v:
-    a = math.atan2(q_[0] - axis[0], q_[2] - axis[2]) / math.tau % 1
-    places.append((a, float(np.clip((TOPY - q_[1]) / (TOPY - HEM), 0, 1))))
-apron.w = hang(places)
+# It moves exactly as the wool below it does. Going by its own angle and height, it would sink into the folds as soon as she walks.
+apron.w = follow(apron.p, skirt, 10).w
 gathered(apron)
 n_a = (AW + 1) * (AH + 1)
 number = np.arange(n_a).reshape(AH + 1, AW + 1)
@@ -632,7 +630,7 @@ edging = [hem(apron.p.v[[int(i) for i in list(number[1:, 0]) + list(number[-1, 1
 # Under it the wool steps back, so that no fold comes through.
 q_ = skirt.p.v
 a_ = np.abs(np.arctan2(q_[:, 0] - axis[0], q_[:, 2] - axis[2]))
-behind = np.clip((WIDE * .97 - a_) / .16, 0, 1) * np.clip((q_[:, 1] - LOW - .005) / .03, 0, 1)
+behind = np.clip((WIDE * .985 - a_) / .055, 0, 1) * np.clip((q_[:, 1] - LOW - .005) / .03, 0, 1)
 q_[:, [0, 2]] -= (q_[:, [0, 2]] - axis[[0, 2]]) * (behind * .016 / np.maximum(np.hypot(q_[:, 0] - axis[0], q_[:, 2] - axis[2]), .05))[:, None]
 
 
@@ -862,9 +860,9 @@ if NAME == 'elsa':                                       # the plait, coiled at 
             a = t * math.tau * 1.72; r = .030 - .013 * t
             w = t * 46 + strand * math.tau / 3
             return c0 + V([math.sin(a) * (r + .0052 * math.cos(w)), math.cos(a) * (r + .0052 * math.cos(w)) * .86, -.012 - .012 * t - .0048 * math.sin(w)])
-        p = tube([at_(t) for t in np.linspace(0, 1, 150)], .0074, 7, .02, 150)
+        p = tube([at_(t) for t in np.linspace(0, 1, 96)], .0074, 6, .02, 96)
         p.c = np.ones((len(p.v), 3)) * (V(HAIR[0]) * .55 + V(HAIR[1]) * .45) * (.80 + .35 * R.random((len(p.v), 1)))
-        ring_n = 7; k = np.arange(len(p.v)) % ring_n
+        ring_n = 6; k = np.arange(len(p.v)) % ring_n
         p.c *= (.78 + .34 * np.cos(k / ring_n * math.tau * 2)[:, None] ** 2)
         along_ = np.arange(len(p.uv)) * 0
         p.uv = np.stack([(p.uv[:, 0] % 1) * .06 + .03, .60 + (p.uv[:, 1] % .3)], 1)
@@ -932,6 +930,19 @@ to_hand = np.clip(((av - elbow) @ arm_way) / np.linalg.norm(wrist - elbow), 0, 1
 grime_a = np.clip((to_hand - .95) * 2.0, 0, 1) * (.75 if NAME == 'elsa' else .0)
 MASKS = {'body/head': {'scalp': np.clip(scalp, 0, 1), 'brow': brow_on, 'lip': np.clip(lip, 0, 1), 'flush': np.clip(flush, 0, 1), 'freckle': freckle, 'grime': spot(q, (.043, nose[1] - .010, nose[2] - .034), .010) * (.8 if NAME == 'elsa' else 0)},
          'body/arms': {'scalp': 0 * to_hand, 'brow': 0 * to_hand, 'lip': 0 * to_hand, 'flush': np.clip((to_hand - .95) * (1.2 if NAME == 'elsa' else 2.2), 0, 1) * (.45 if NAME == 'elsa' else .8), 'freckle': np.clip(1 - to_hand, 0, 1) * .55 * (NAME == 'elsa') + .2 * (NAME == 'elsa'), 'grime': grime_a}}
+
+# What lies under linen and wool is not there: when she folds her arms, it would come through.
+in_linen, in_wool = tree_of(shift.p)[0], tree_of(bodice.p)[0]
+hidden = np.array([v[1] < neck[1] + .01 and any(t.ray_cast(Vector(v - n * .004), Vector(n), .045)[0] is not None for t in (in_linen, in_wool)) for v, n in zip(q, n_head)])
+i_, j_, n_ = links(head.p.f, len(q))
+for _ in range(4):                                       # but a finger's breadth below the edge it is
+    hidden &= np.bincount(i_, hidden[j_], len(q)) >= n_ - .5
+used = np.array(sorted({i for f in head.p.f if not all(hidden[i] for i in f) for i in f}))
+say('under the shift', int(hidden.sum()), 'points left out')
+shapes_, ear_ = head.shapes, head.ear
+head.only(~hidden, whole=False)
+head.shapes = {k: d[used] for k, d in shapes_.items()}; head.ear = ear_[used]
+MASKS['body/head'] = {k: (m[used] if np.ndim(m) else m) for k, m in MASKS['body/head'].items()}
 
 # ---------------------------------------------------------------- shoes and stockings
 shoes = Skin(got['shoes']); shoes.p.uv *= 2.0
@@ -1118,11 +1129,12 @@ def bake(what, samples):
 for n, o in made.items():
     if n not in ('body/head', 'body/arms', 'outfit/shift', 'outfit/scarf'):
         o.hide_render = True
-bake('skin', 4); bake('masks', 4); bake('marks', 4); bake('ao', 48)
+if not PAINTED:
+    bake('skin', 4); bake('masks', 4); bake('marks', 4); bake('ao', 48)
 for n, o in made.items():
     o.hide_render = False
 for n in ('body/head', 'body/arms'):
-    made[n].data.materials[0] = bpy.data.materials['skin!']
+    made[n].data.materials.clear(); made[n].data.materials.append(bpy.data.materials.get('skin!') or bpy.data.materials.new('skin!'))
     made[n].data.uv_layers.remove(made[n].data.uv_layers['Old'])
 for n, masks in MASKS.items():
     for k in masks:
