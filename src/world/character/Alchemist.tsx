@@ -211,7 +211,7 @@ export function Alchemist() {
     const several = hand?.kind === 'bottle' && (hand.count ?? 1) > 1
     const single = hand?.kind === 'bottle' && !several
     // No lower than the arms can reach with bent elbows.
-    carried.current.position.set(single ? 0.03 : 0, chest - (single ? 0.115 : 0.17), single ? -0.31 : -0.33)
+    carried.current.position.set(single ? 0.03 : 0, chest - (single ? 0.115 : several ? 0.15 : 0.17), single ? -0.31 : several ? -0.268 : -0.33)
     for (const s of ['l', 'r'] as const) {
       const right = s === 'r' ? 1 : -1
       target.pole.set(right * 0.55, -1, 0.35).applyAxisAngle(UP, player.yaw)
@@ -237,7 +237,7 @@ export function Alchemist() {
         // A bowl or a pail: a hand on either side.
         else if (hand.kind === 'ingredient' && hand.portion.ingredient !== 'vinegar') put(x + right * 0.098, y + 0.036, z, [-right * 0.12, 0, -1], [-right * 0.72, 0.7, 0], CUPPED, w)
         // A crate: a hand at each end, and the fingers round its front corners, where one can see that they hold it.
-        else if (several) put(x + right * 0.24, y + 0.06, z - 0.092, [right * 0.02, 0.05, -1], [-right, 0.08, 0], CORNER, w)
+        else if (several) put(x + right * 0.24, y + 0.062, z - 0.05, [right * 0.03, 0.05, -1], [-right, 0.08, 0], CORNER, w)
         else put(x + right * 0.092, y + 0.055, z, [-right * 0.1, 0, -1], [-right, 0.12, 0], CUPPED, w)
       }
       // With empty hands he leans on the shelf, and steadies the mortar while the other hand has the pestle.
