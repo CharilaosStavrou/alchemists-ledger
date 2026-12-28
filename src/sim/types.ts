@@ -1,10 +1,29 @@
-import type { IngredientId, VesselId } from '../data/balance'
+import type { ExtraId, IngredientId, VesselId } from '../data/balance'
 
 /** Something measured out: how much of it, and how finely it is ground (0 whole, 1 dust). */
 export interface Portion {
   ingredient: IngredientId
   measures: number
   fineness: number
+  /** Galls only: how strong this basket is, around 1. One finds out by the colour. */
+  rich?: number
+}
+
+/** What happens in the pot besides heat and time, in the three recipes of Elsa. Not there in any other brew. */
+export interface Craft {
+  /** What was added after the first ingredient, in measures. */
+  added: Partial<Record<ExtraId, number>>
+  /** Wax: how much of it has melted, how far that has set again, and how much of it in lumps. All 0 to 1. */
+  melted: number
+  set: number
+  lumps: number
+  /** Share of the scent that has gone off with the steam. */
+  lost: number
+  /** Iron that has bitten the galls, in pinches. What was added and is not in here yet is still loose. */
+  bitten: number
+  /** Air that was stirred in, and clots of iron. */
+  froth: number
+  clots: number
 }
 
 /** What the brew went through. Used only to explain the result. */
@@ -37,6 +56,12 @@ export interface CauldronState {
   damp?: number
   /** True while the damper of the chimney is half closed. */
   damper?: boolean
+  /** Only there once one of the recipes of Elsa is in it. */
+  craft?: Craft
+  /** The lid is on. */
+  lid?: true
+  /** How fast it turns with the stick, 0 to 1. Not there when it stands still. */
+  stir?: number
 }
 
 /** Logs that stand beside the hearth to dry, all equally damp. */
@@ -89,4 +114,21 @@ export interface Brew {
   /** Share distilled over (1 for a pot). */
   collected: number
   record: BrewRecord
+  craft?: Craft
+  /** Galls only, see `Portion`. */
+  rich?: number
+  /** It has stood in the settling jar, and so much of it was poured off, 0 to 1. */
+  poured?: number
+}
+
+/** The settling jar: what stands in it, how much of what floated has sunk, and what was poured off. */
+export interface JarState {
+  brew: Brew
+  /** 0 to 1. */
+  settled: number
+  /** How far it is tilted, 0 to 1. */
+  tilt: number
+  /** Share that is in the clean flask, and how much sediment went with it. */
+  poured: number
+  drawn: number
 }

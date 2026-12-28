@@ -3,9 +3,10 @@ import { BALANCE } from '../data/balance'
 import { TRADE } from '../data/trade'
 import { stepAlembic } from './alembic'
 import { stepCauldron } from './cauldron'
+import { inkOf, ironShare } from './craft'
 import type { Gear } from './gear'
 import { clamp, ramp, smooth } from './maths'
-import type { AlembicState, CauldronState } from './types'
+import type { AlembicState, Brew, CauldronState } from './types'
 
 export type HeatZone = 'cold' | 'warm' | 'simmer' | 'boil' | 'fierce'
 export const HEAT_ZONES: readonly HeatZone[] = ['cold', 'warm', 'simmer', 'boil', 'fierce']
@@ -21,11 +22,36 @@ export interface BrewLook {
   murk: number
   /** 0 clear, 1 milky with dust. */
   cloud: number
+  /** Balm: how far the wax has turned it from a clear green to a pale cream. */
+  creamy?: number
+  /** Ink: 0 pale brown, 1 black. And how far too much iron has turned it brown again. */
+  black?: number
+  harsh?: number
 }
 
 export function potLook(s: CauldronState): BrewLook {
   const full = BALANCE.scoring.potStrength[1]
-  return { tint: clamp(s.extracted / full), murk: clamp((1 - (1 - s.scorched) * (1 - s.bitter)) * 1.6), cloud: clamp(s.cloud * 1.8) }
+  const look: BrewLook = { tint: clamp(s.extracted / full), murk: clamp((1 - (1 - s.scorched) * (1 - s.bitter)) * 1.6), cloud: clamp(s.cloud * 1.8) }
+  if (!s.craft || !s.charge) return look
+  const { potion } = BALANCE.ingredients[s.charge.ingredient]
+  if (potion === 'comfreyBalm') return { ...look, creamy: s.craft.melted * (0.25 + 0.75 * s.craft.set), cloud: clamp(look.cloud + s.craft.froth) }
+  if (potion === 'ironGallInk') return { ...look, ...blackness(ironShare(s)) }
+  return look
+}
+/** Black as soon as there is enough iron, and brown when there is too much. Both seen a little before they do harm. */
+const blackness = (share: number) => ({ black: clamp(share / BALANCE.ink.black), harsh: ramp(share, BALANCE.ink.harsh - 0.04, BALANCE.ink.harsh + 0.4) })
+
+/** What stands in a flask or in the settling jar. */
+export function flaskLook(b: Brew, cloud = b.cloud): BrewLook {
+  const { potStrength, stillStrength } = BALANCE.scoring
+  const still = b.vessel === 'alembic'
+  const look: BrewLook = { tint: still ? 1 : clamp(b.extracted / (still ? stillStrength : potStrength)[1]), murk: still ? clamp((b.carried - 0.02) * 2.2) : clamp((1 - (1 - b.scorched) * (1 - b.bitter)) * 1.6), cloud: clamp(cloud * 1.8) }
+  if (!b.craft) return look
+  const { potion } = BALANCE.ingredients[b.ingredient]
+  if (potion === 'comfreyBalm') return { ...look, creamy: b.craft.melted }
+  if (potion !== 'ironGallInk') return look
+  const { black, harsh } = inkOf(b)
+  return { ...look, black, harsh }
 }
 
 /** The colour in the receiving flask. */

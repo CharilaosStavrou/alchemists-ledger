@@ -121,7 +121,7 @@ function brewIn(kind: 'fever' | 'tonic', outside: (t: number) => Outside, more: 
     const wanted = tend(b.cauldron)
     if (wanted.fuel > b.cauldron.fuel) b = feedFire(b, now)
     else b = { ...b, cauldron: wanted }
-    b = stepBrewery(b, 0, STEP, now)
+    b = stepBrewery(b, {}, STEP, now)
     if (b.cauldron.extracted > 0.8) finest = Math.max(finest, scoreBrew(cauldron.takeBrew(b.cauldron).brew!).quality)
   }
   return { seconds, finest, report: scoreBrew(cauldron.takeBrew(b.cauldron).brew!), brewery: b }
@@ -155,7 +155,7 @@ describe('brewing in the rain', () => {
     const after = (logs: number, seconds: number) => {
       let b = setToDry({ ...newBrewery(), cauldron: potWith(null, 4, logs) }, RAIN)
       expect(b.drying).toEqual({ logs: 3, damp: 1 })
-      for (let t = 0; t < seconds; t += STEP) b = stepBrewery(b, 0, STEP, RAIN)
+      for (let t = 0; t < seconds; t += STEP) b = stepBrewery(b, {}, STEP, RAIN)
       return b.drying!.damp
     }
     expect(after(4, 75)).toBe(0)

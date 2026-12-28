@@ -1,5 +1,6 @@
-import { BALANCE } from '../data/balance'
+import { BALANCE, type ExtraId } from '../data/balance'
 import { TRADE } from '../data/trade'
+import { addExtra as tipExtra, hasCraft, newCraft, stepCraft, stepStir, waxHeat } from './craft'
 import { BARE, type Gear } from './gear'
 import { arrhenius, clamp, lerp, ramp, relax } from './maths'
 import { addToRecord, emptyRecord } from './record'
@@ -22,18 +23,22 @@ export const emptyCauldron = (): CauldronState => ({
   record: emptyRecord(),
 })
 
-const heatCapacity = (water: number): number => B.baseHeat + B.heatPerLadle * water
+const heatCapacity = (s: Pick<CauldronState, 'water' | 'craft'>): number => B.baseHeat + B.heatPerLadle * s.water + waxHeat(s)
 
 export function addWater(s: CauldronState): CauldronState {
   if (s.water >= BALANCE.limits.water) return s
-  const held = heatCapacity(s.water)
+  const held = heatCapacity(s)
   const temp = (held * s.temp + B.heatPerLadle * B.ambient) / (held + B.heatPerLadle)
   return { ...s, water: s.water + 1, temp }
 }
 
 export function addCharge(s: CauldronState, charge: Portion): CauldronState {
-  return s.charge ? s : { ...s, charge }
+  if (s.charge) return s
+  return hasCraft({ charge }) ? { ...s, charge, craft: newCraft() } : { ...s, charge }
 }
+
+/** Wax, honey, iron and the rest, for the recipes of Elsa. */
+export const addExtra = (s: CauldronState, id: ExtraId, measures: number): CauldronState => tipExtra(s, id, measures, heatCapacity)
 
 const withDamp = (s: CauldronState, damp: number): CauldronState => {
   const { damp: _, ...dry } = s
@@ -65,7 +70,7 @@ export function pumpBellows(s: CauldronState, gear: Gear = BARE): CauldronState 
   return { ...s, air: clamp(s.air + (gear.bellows ? TRADE.things.bellows.push : B.airPerPump)) }
 }
 
-const contentsGone = (s: CauldronState): CauldronState => ({
+const contentsGone = ({ craft: _, stir: __, ...s }: CauldronState): CauldronState => ({
   ...s,
   water: 0,
   charge: null,
@@ -87,8 +92,9 @@ const beyondOne = ({ water, charge }: Pick<CauldronState, 'water' | 'charge'>): 
 export const bottomHeat = (s: Pick<CauldronState, 'water' | 'charge' | 'ironTemp' | 'temp'>): number =>
   s.charge ? BALANCE.ingredients[s.charge.ingredient].cauldron.settles * beyondOne(s) ** 0.8 * Math.max(0, s.ironTemp - s.temp) : 0
 
-/** `gust` is what the wind does to the fire at this moment, -1 to 1. */
-export function stepCauldron(s: CauldronState, dt: number, gust = 0, gear: Gear = BARE): CauldronState {
+/** `gust` is what the wind does to the fire at this moment, -1 to 1, and `stirred` how hard somebody works the stick, 0 to 1. */
+export function stepCauldron(from: CauldronState, dt: number, gust = 0, gear: Gear = BARE, stirred = 0): CauldronState {
+  const s = stepStir(from, stirred, dt)
   const { rack, bellows, cauldron } = TRADE.things
   const fuel = Math.max(0, s.fuel - (s.fuel / B.burnSeconds) * (1 + B.airBurnsFaster * s.air) * dt)
   const air = relax(s.air, 0, B.airFadeSeconds, dt)
@@ -101,14 +107,16 @@ export function stepCauldron(s: CauldronState, dt: number, gust = 0, gear: Gear 
   const beyond = beyondOne(s)
   const toLiquid = (B.ironContact / (1 + BALANCE.batch.lag * beyond)) * (gear.bellows ? 1 + bellows.through * air : 1) * (s.ironTemp - s.temp)
   const ironTemp = s.ironTemp + ((fire * B.heatPower - toLiquid) / B.ironHeat) * dt
-  const boilLoss = s.temp > B.boilFrom ? B.boilLoss * (s.temp - B.boilFrom) ** B.boilPower : 0
+  // The lid keeps the heat in, also when it boils.
+  const kept = s.lid ? BALANCE.cordial.lidKeeps : 1
+  const boilLoss = s.temp > B.boilFrom ? kept * B.boilLoss * (s.temp - B.boilFrom) ** B.boilPower : 0
   // A fuller pot loses more, at its sides and at its larger surface. So it needs more wood to stay as hot.
   const larger = 1 + BALANCE.batch.loss * beyond
-  const gains = toLiquid - (s.temp - B.ambient) * larger - boilLoss
+  const gains = toLiquid - (s.temp - B.ambient) * larger * kept - boilLoss
   // The thick one keeps good heat as it is. Heat that would spoil the brew it lets go as before.
   const good = s.charge ? BALANCE.ingredients[s.charge.ingredient].cauldron.spoilAbove : B.boilFrom
   const keeps = gear.cauldron && s.temp < good && (gains < 0 || s.temp > good - cauldron.near) ? cauldron.changes : 1
-  const temp = s.temp + ((gains * keeps) / heatCapacity(s.water)) * dt
+  const temp = s.temp + ((gains * keeps) / heatCapacity(s)) * dt
 
   let next: CauldronState = { ...s, fuel, air, fire, ironTemp, temp }
   // The fire dries its own wood, and the bellows help.
@@ -122,14 +130,16 @@ export function stepCauldron(s: CauldronState, dt: number, gust = 0, gear: Gear 
   const bottom = temp + bottomHeat(next)
   const kBitter = c.bitterRate * s.extracted ** 2 * arrhenius(bottom, c.refTemp, c.bitterActivation)
   const over = Math.max(0, lerp(temp, bottom, BALANCE.batch.burns) - c.spoilAbove)
-  const dust = cloudMax * ramp(s.charge.fineness, cloudAbove, 1)
+  const ground = cloudMax * ramp(s.charge.fineness, cloudAbove, 1)
+  // Petals float in it as well, until they have settled in the jar.
+  const dust = c.floats ? 1 - (1 - ground) * (1 - c.floats) : ground
 
   next.extracted = 1 - (1 - s.extracted) * Math.exp(-k * dt)
   next.bitter = 1 - (1 - s.bitter) * Math.exp(-kBitter * dt)
   next.scorched = 1 - (1 - s.scorched) * Math.exp(-((c.spoilRate * over) / 10) * dt)
   next.cloud = relax(s.cloud, dust, B.cloudSeconds, dt)
   next.record = addToRecord(s.record, temp, over > 0, dt)
-  return next
+  return next.craft ? stepCraft(next, s.temp, beyond, dt) : next
 }
 
 export function takeBrew(s: CauldronState): { brew: Brew | null; state: CauldronState } {
@@ -147,6 +157,8 @@ export function takeBrew(s: CauldronState): { brew: Brew | null; state: Cauldron
     carried: 0,
     collected: 1,
     record: s.record,
+    ...(s.craft ? { craft: s.craft } : {}),
+    ...(s.charge.rich === undefined ? {} : { rich: s.charge.rich }),
   }
   return { brew, state: contentsGone(s) }
 }

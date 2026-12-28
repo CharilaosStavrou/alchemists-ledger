@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BALANCE, POTION_IDS, type PotionId } from '../../src/data/balance'
+import { BALANCE, FIRST_POTIONS, type PotionId } from '../../src/data/balance'
 import { THINGS, type ThingId } from '../../src/data/trade'
 import { addLog, pumpBellows, removeLog, stepCauldron } from '../../src/sim/cauldron'
 import { gearOf, type Gear } from '../../src/sim/gear'
@@ -25,7 +25,7 @@ function many(potion: PotionId, gear: Gear, weather?: Weather) {
 
 describe('what Bram makes', () => {
   it('is not needed: a hundred is possible with bare hands, for every potion', () => {
-    for (const potion of POTION_IDS) expect(finest(potion), potion).toBe(100)
+    for (const potion of FIRST_POTIONS) expect(finest(potion), potion).toBe(100)
   })
   it('heavy mortar: the bark is fine in little more than half the time, and has longer until it is dust', () => {
     const until = (from: number, to: number, gear: Gear) => {
@@ -92,7 +92,7 @@ describe('what Bram makes', () => {
       if (!better) expect(after.quality).toBeGreaterThan(before.quality - 5)
     })
   it('all six together never make it harder, beyond what the dice explain', () => {
-    for (const potion of POTION_IDS) expect(many(potion, own(...THINGS)).quality, potion).toBeGreaterThan(many(potion, {}).quality - 2)
+    for (const potion of FIRST_POTIONS) expect(many(potion, own(...THINGS)).quality, potion).toBeGreaterThan(many(potion, {}).quality - 2)
   }, 30_000)
   it('leaves the brewing alone as long as nothing was bought', () => {
     const plain = run(addLog(potWith(portion('woodAsh', 4, 0.3), 3, 3)), 30, {})

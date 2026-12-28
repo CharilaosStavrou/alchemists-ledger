@@ -18,7 +18,7 @@ export function playToday() {
   const pumped = runPot(pumpBellows(potWith(portion('woodAsh', 4, 0.3), 3, 5)), 47)
   const cooled = runPot(addWater(removeLog(runPot(potWith(portion('willowBark', 3, 0.7), 4, 4), 33))), 41)
   let whole: Brewery = { ...newBrewery(), mortar: portion('willowBark', 3), cauldron: potWith(portion('willowBark', 2, 0.5), 3, 3), alembic: stillWith(portion('vinegar', 4), 1, 0.7) }
-  for (let i = 0; i < 1500; i++) whole = stepBrewery(whole, i % 90 < 45 ? 1 : 0, STEP)
+  for (let i = 0; i < 1500; i++) whole = stepBrewery(whole, i % 90 < 45 ? { pestle: 1 } : {}, STEP)
   const brews = [fever(), fever(0.5), tonic(), tonic(0.7), rust(), takeBrew(pumped).brew!]
   return {
     empty: runPot(emptyCauldron(), 10),

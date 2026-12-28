@@ -9,8 +9,15 @@
  * Temperatures are in °C, times in seconds unless they say hours, activation energies in J/mol.
  */
 
-export type IngredientId = 'willowBark' | 'woodAsh' | 'vinegar'
-export type PotionId = 'feverDraught' | 'fieldTonic' | 'rustRemover'
+/** What a brew begins with. The first three stand on the shelf for nothing, the others come from Elsa. */
+export type IngredientId = 'willowBark' | 'woodAsh' | 'vinegar' | 'comfreyRoot' | 'chamomile' | 'oakGalls'
+/** What is added on the way. */
+export type ExtraId = 'beeswax' | 'valerian' | 'honey' | 'ironVitriol' | 'gum'
+/** The three that the first letters ask for. Everybody knows them from the beginning, and the masterpieces are made of them. */
+export type FirstPotionId = 'feverDraught' | 'fieldTonic' | 'rustRemover'
+/** The three that Elsa teaches. */
+export type TaughtId = 'comfreyBalm' | 'sleepCordial' | 'ironGallInk'
+export type PotionId = FirstPotionId | TaughtId
 export type VesselId = 'cauldron' | 'alembic'
 
 /** A range that is ideal, for example of fineness or temperature. */
@@ -39,6 +46,8 @@ export interface CauldronProfile {
    * the iron is hotter for the second bottle, and by nearly twice that for the third.
    */
   settles: number
+  /** Dust and petals that float in it whatever one does, until it has stood in the settling jar. */
+  floats?: number
 }
 
 export interface AlembicProfile {
@@ -73,10 +82,16 @@ export interface PotionProfile {
   idealTemp: Window
   /** Hours on the clock that one bottle takes, from the first grain to the cork. */
   hours: number
+  /** What is added on the way, for one bottle. Iron is not counted here: that is done by eye. */
+  extras?: Partial<Record<ExtraId, number>>
 }
 
-export const INGREDIENT_IDS: readonly IngredientId[] = ['willowBark', 'woodAsh', 'vinegar']
-export const POTION_IDS: readonly PotionId[] = ['feverDraught', 'fieldTonic', 'rustRemover']
+export const INGREDIENT_IDS: readonly IngredientId[] = ['willowBark', 'woodAsh', 'vinegar', 'comfreyRoot', 'chamomile', 'oakGalls']
+export const EXTRA_IDS: readonly ExtraId[] = ['beeswax', 'valerian', 'honey', 'ironVitriol', 'gum']
+export const FIRST_POTIONS: readonly FirstPotionId[] = ['feverDraught', 'fieldTonic', 'rustRemover']
+export const TAUGHT: readonly TaughtId[] = ['comfreyBalm', 'sleepCordial', 'ironGallInk']
+export const POTION_IDS: readonly PotionId[] = [...FIRST_POTIONS, ...TAUGHT]
+export const isTaught = (id: PotionId): id is TaughtId => (TAUGHT as readonly PotionId[]).includes(id)
 
 export const BALANCE = {
   clock: {
@@ -108,6 +123,9 @@ export const BALANCE = {
 
   /** The day of the blacksmith, in hours, and how fast he walks, in metres per second. */
   bram: { up: 6, starts: 6.7, ends: 18.3, closes: 20.5, bed: 21, walk: 1.05 },
+  /** Elsa is up with the birds, and sits outside in the evening. The inn of Marta closes when the last guest has gone. */
+  elsa: { up: 5.6, rests: 18.8, bed: 21.2, walk: 1.25 },
+  marta: { up: 6.1, evening: 17.5, bed: 23.4, walk: 0.95 },
 
   weather: {
     air: {
@@ -250,6 +268,92 @@ export const BALANCE = {
     zones: [40, 87.5, 98.5, 101] as const,
   },
 
+  /** The stirring stick. */
+  stick: {
+    /** Seconds until the brew stands still again once nobody stirs, and until it turns with the stick. */
+    fades: 1.1,
+    catches: 0.35,
+    /** Each further bottle in the pot takes this much of its effect away. */
+    larger: 0.1,
+  },
+
+  /** Comfrey Balm: wax melts into the brew, and sets again as that cools. */
+  balm: {
+    /** Wax begins to melt here, and melts quickly there. */
+    melts: [58, 70] as Window,
+    /** How fast it melts then, per second, and how much faster when it is stirred. */
+    meltRate: 0.1,
+    meltStirred: 0.8,
+    /** One cake is cold, and takes this much heat with it. */
+    heatPerCake: 2.6,
+    /** Between these it sets: at the first it begins, at the second it is firm. */
+    sets: [61, 53] as Window,
+    /** Lumps, as a share of what sets while nobody stirs, and for every degree a second that it cools faster than wax likes. */
+    lumps: 0.8,
+    fast: 0.5,
+    gently: 0.82,
+    /** What was not firm yet when it was ladled out sets in the bottle, where nobody stirs. */
+    inBottle: 0.62,
+    /** Warmed up again, the lumps melt, in about so many seconds. */
+    forgives: 7,
+    /** Stirred while it is thin and hot, it takes in air, and froths. */
+    frothFrom: 62,
+    froth: 0.0125,
+  },
+
+  /** Sleep Cordial: the scent is what brings sleep, and it leaves with the steam. */
+  cordial: {
+    /** Under the lid less heat is lost, and next to nothing of the scent. */
+    lidKeeps: 0.62,
+    lidScent: 0.05,
+    /** Share of the scent that goes in a second, when it is as warm as that. */
+    scent: 0.011,
+    scentFrom: [38, 66] as Window,
+  },
+
+  /** The settling jar on the bottling table. */
+  jar: {
+    /** Seconds until most of what floats has sunk, and how much longer that takes in a fuller jar, as a power of the bottles. */
+    sinks: 6.5,
+    fuller: 0.35,
+    /** How fast it tilts, and how fast it comes up again. */
+    tilts: 0.42,
+    rights: 1.5,
+    /** Share of the jar that runs out in a second when it is tilted all the way. */
+    runs: 0.2,
+    /** What runs faster than this draws the sediment with it: while the jar is full, and when it is nearly empty. */
+    clear: [0.105, 0.024] as const,
+    nearly: [0.5, 0.92] as Window,
+    /** How much it draws, and what lies at the very bottom. */
+    draws: 1.1,
+    bottom: 0.9,
+    deep: 4,
+    /** Share of the finest dust that never sinks. */
+    stays: 0.45,
+    /** So much of it has to be poured off for a full bottle. */
+    enough: 0.86,
+  },
+
+  /** Iron Gall Ink: iron bites the galls black. */
+  ink: {
+    /** Pinches of iron that a handful of good galls can bind, once they have given everything. */
+    binds: 2,
+    /** No two baskets of galls are equally strong. */
+    strongest: 0.16,
+    /** Seconds until most of a pinch has turned the colour. */
+    bites: 3.2,
+    /** More than so many loose pinches for one bottle clot, and that clouds it. */
+    loose: 1.45,
+    fuller: 0.92,
+    clots: 0.045,
+    /** From this share of the iron on it is as black as it gets, and from here it turns brown and harsh. */
+    black: 0.9,
+    harsh: 1.14,
+    /** How harsh, for each further part, and how much paler with too little. */
+    burns: 1.5,
+    pale: 1.15,
+  },
+
   ingredients: {
     willowBark: {
       potion: 'feverDraught',
@@ -323,12 +427,88 @@ export const BALANCE = {
       },
       alembic: { carries: 1 },
     },
+    comfreyRoot: {
+      potion: 'comfreyBalm',
+      liquid: false,
+      grindRate: 0.15,
+      idealGrind: [0.24, 0.46],
+      cleanest: 0.968,
+      strict: 0.3,
+      cloudAbove: 0.52,
+      cloudMax: 0.5,
+      cauldron: {
+        rate: 0.085,
+        refTemp: 72,
+        activation: 48_000,
+        wholeShare: 0.05,
+        finenessPower: 0.6,
+        bitterRate: 0.0008,
+        bitterActivation: 60_000,
+        spoilAbove: 82,
+        spoilRate: 0.07,
+        residue: 0,
+        settles: 0.03,
+      },
+      alembic: { carries: 0.05 },
+    },
+    chamomile: {
+      potion: 'sleepCordial',
+      liquid: false,
+      grindRate: 0.24,
+      idealGrind: [0, 0.1],
+      cleanest: 0.971,
+      strict: 0.4,
+      cloudAbove: 0.12,
+      cloudMax: 0.42,
+      cauldron: {
+        rate: 0.06,
+        refTemp: 65,
+        activation: 45_000,
+        wholeShare: 0.94,
+        finenessPower: 1,
+        bitterRate: 0.0016,
+        bitterActivation: 70_000,
+        spoilAbove: 76,
+        spoilRate: 0.1,
+        residue: 0,
+        settles: 0.03,
+        floats: 0.4,
+      },
+      alembic: { carries: 0.35 },
+    },
+    oakGalls: {
+      potion: 'ironGallInk',
+      liquid: false,
+      grindRate: 0.115,
+      idealGrind: [0.5, 0.68],
+      cleanest: 0.969,
+      strict: 0.4,
+      cloudAbove: 0.74,
+      cloudMax: 0.42,
+      cauldron: {
+        rate: 0.085,
+        refTemp: 88,
+        activation: 60_000,
+        wholeShare: 0.06,
+        finenessPower: 1.5,
+        bitterRate: 0.0013,
+        bitterActivation: 60_000,
+        spoilAbove: 97.5,
+        spoilRate: 0.09,
+        residue: 0,
+        settles: 0.03,
+      },
+      alembic: { carries: 0.02 },
+    },
   } satisfies Record<IngredientId, IngredientProfile> as Record<IngredientId, IngredientProfile>,
 
   potions: {
     feverDraught: { ingredient: 'willowBark', vessel: 'cauldron', measures: 3, water: 4, idealTemp: [74, 91], hours: 2 },
     fieldTonic: { ingredient: 'woodAsh', vessel: 'cauldron', measures: 4, water: 3, idealTemp: [97, 102.5], hours: 1.5 },
     rustRemover: { ingredient: 'vinegar', vessel: 'alembic', measures: 4, water: 1, idealTemp: [90, 98.5], hours: 3 },
+    comfreyBalm: { ingredient: 'comfreyRoot', vessel: 'cauldron', measures: 3, water: 4, idealTemp: [66, 79], hours: 2, extras: { beeswax: 2 } },
+    sleepCordial: { ingredient: 'chamomile', vessel: 'cauldron', measures: 3, water: 4, idealTemp: [58, 71], hours: 2.5, extras: { valerian: 1, honey: 2 } },
+    ironGallInk: { ingredient: 'oakGalls', vessel: 'cauldron', measures: 3, water: 3, idealTemp: [82, 95], hours: 3, extras: { gum: 1 } },
   } satisfies Record<PotionId, PotionProfile> as Record<PotionId, PotionProfile>,
 
   scoring: {

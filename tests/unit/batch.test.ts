@@ -37,7 +37,7 @@ describe('one batch for several bottles', () => {
     }
   })
   it('takes longer on the clock than one bottle, and less than one after the other', () => {
-    expect(POTION_IDS.map((p) => hoursFor(p, 1))).toEqual([2, 1.5, 3])
+    expect(POTION_IDS.map((p) => hoursFor(p, 1))).toEqual([2, 1.5, 3, 2, 2.5, 3])
     for (const p of POTION_IDS) for (const n of [2, 3]) {
       expect(hoursFor(p, n)).toBeGreaterThan(hoursFor(p, n - 1))
       expect(hoursFor(p, n)).toBeLessThan(hoursFor(p, 1) * n * 0.75)
