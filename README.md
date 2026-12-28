@@ -30,6 +30,14 @@ A peaceful 3D medieval game that runs in the browser. You look after a small wor
 |---|---|---|
 | ![Bench](docs/screenshots/bench.jpg) | ![Storm outside](docs/screenshots/square-storm.jpg) | ![Night outside](docs/screenshots/square-night.jpg) |
 
+| Orders to choose from | The counter of Bram | A new rank |
+|---|---|---|
+| ![Orders](docs/screenshots/orders.jpg) | ![Counter](docs/screenshots/counter.jpg) | ![A new rank](docs/screenshots/journeyman.jpg) |
+
+| Silver comes with the thanks | What he has learned | Everything from the counter |
+|---|---|---|
+| ![Thanks](docs/screenshots/thanks.jpg) | ![Rank](docs/screenshots/rank.jpg) | ![Six things](docs/screenshots/things.jpg) |
+
 | The square at noon | The valley, from the gate |
 |---|---|
 | ![Noon outside](docs/screenshots/square-noon.jpg) | ![The valley](docs/screenshots/valley.jpg) |
