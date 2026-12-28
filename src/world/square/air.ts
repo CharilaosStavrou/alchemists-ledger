@@ -26,6 +26,8 @@ const lum = (c: THREE.Color): number => c.r * 0.3 + c.g * 0.5 + c.b * 0.2
 
 /** `shade` is how far the eye has got used to the dark under the roof of the smithy, 0 to 1. */
 export const airNow = { exposure: 1, forge: 0, lamps: 0, shade: 0 }
+/** How bright the sky is drawn: a clear one shines, and a storm hangs low. */
+export const domeNow = { value: 1.12 }
 
 /** Whoever steps under a roof on a bright day sees little at first, and then more. At night there is nothing to get used to. */
 export function getUsedTo(x: number, z: number, dt: number): void {
@@ -36,7 +38,7 @@ export function getUsedTo(x: number, z: number, dt: number): void {
 /** Sets every number that the surfaces of the square read. */
 export function setAir(light: Light, world: World, flash: number, time: number, dt: number, calm: boolean): void {
   const { high, low, glow, bright, dull, haze, from, numbers } = light
-  const { cloud, rain, mist, stars, lamps } = numbers
+  const { cloud, rain, mist, stars, lamps, thunder } = numbers
   const hour = hourOf(world.time)
   const o = openAir
   o.hour.value = hour
@@ -53,15 +55,17 @@ export function setAir(light: Light, world: World, flash: number, time: number, 
   o.skySide.value.add(a.copy(NIGHT).multiplyScalar(dark * (0.66 + cloud * 0.3)))
   const sunny = o.sunLight.value
   // What the ground sends back up, and with it a little of the sun into the shade.
-  o.skyBelow.value.copy(o.skyTop.value).multiplyScalar(0.20).add(a.copy(sunny).multiplyScalar(0.17 * Math.max(0.12, from.y))).multiply(b.setRGB(1, 0.92, 0.8))
+  o.skyBelow.value.copy(o.skyTop.value).multiplyScalar(0.20).add(a.copy(sunny).multiplyScalar(0.34 * Math.max(0.12, from.y))).multiply(b.setRGB(1, 0.92, 0.8))
   // Sunlit walls and stones send warmth into every shadow: that is why shade by day is never black.
-  o.skySide.value.add(a.copy(sunny).multiplyScalar(0.075))
-  o.skyTop.value.add(a.copy(sunny).multiplyScalar(0.03))
+  o.skySide.value.add(a.copy(sunny).multiplyScalar(0.075 + 0.105 * Math.max(0, from.y)))
+  o.skyTop.value.add(a.copy(sunny).multiplyScalar(0.05))
 
   const k = calm ? 0 : 1
   airNow.forge = forgeAt(hour)
   o.coals.value = airNow.forge
-  o.forgeLight.value.copy(FORGE).multiplyScalar(1.75 * airNow.forge * (1 + (flicker(time, 2) - 1) * k * 1.6))
+  // Beside a bright day the same fire looks weaker.
+  const day = smooth(lum(o.skyTop.value), 0.15, 0.9)
+  o.forgeLight.value.copy(FORGE).multiplyScalar(1.75 * (1 - 0.68 * day) * airNow.forge * (1 + (flicker(time, 2) - 1) * k * 1.6))
   // In a storm by day somebody lights them as well.
   airNow.lamps = Math.max(smooth(hour, 18.9, 19.7), 1 - smooth(hour, 5.6, 6.3), lamps * 0.8 * smooth(rain, 0.5, 0.9))
   o.lampLight.value.copy(LAMP).multiplyScalar(airNow.lamps * 1.15 * (1 + (flicker(time, 7) - 1) * k * (0.7 + wind.gust)))
@@ -73,12 +77,15 @@ export function setAir(light: Light, world: World, flash: number, time: number, 
   o.raining.value = rain
   o.mist.value = mist
   // Air shows the colour of the sky behind it.
-  o.mistColour.value.copy(haze).lerp(a.copy(bright), cloud * 0.35).multiplyScalar(1 - rain * 0.38).add(a.copy(NIGHT).multiplyScalar(dark * 0.55)).add(a.copy(FLASH).multiplyScalar(flash * 0.3))
+  o.mistColour.value.copy(haze).lerp(a.copy(bright), cloud * 0.35).multiplyScalar(1 - rain * 0.34 - thunder * 0.16).add(a.copy(NIGHT).multiplyScalar(dark * 0.55)).add(a.copy(FLASH).multiplyScalar(flash * 0.3))
 
   // The pupil. Wide at night, narrow at noon, and it never quite makes up for the difference.
   const amount = lum(o.skyTop.value) * 0.62 + lum(o.skySide.value) * 0.36 + lum(sunny) * 0.42 * Math.max(0.04, from.y)
-  airNow.exposure = clamp(1.34 / Math.max(amount + 0.10, 0.05) ** 0.50, 0.6, 3.3) * (1 - rain * 0.16) * (1 + 0.5 * airNow.shade * smooth(amount, 0.12, 0.7))
-  glow_.glowDeep.value = 0.25 * smooth(lum(sunny), 0.5, 2)
+  airNow.exposure = clamp((1.34 + 0.16 * smooth(lum(sunny), 0.4, 2)) / Math.max(amount + 0.10, 0.05) ** 0.50, 0.6, 3.3) * (1 - rain * 0.08 - thunder * 0.10) * (1 + 0.95 * airNow.shade * smooth(amount, 0.12, 0.7))
+  // A dull sky lights everything alike. So that a storm looks like one, its darks are made darker.
+  glow_.glowDeep.value = Math.max(0.25 * smooth(lum(sunny), 0.5, 2), smooth(rain, 0.25, 0.9) * 0.95) * (1 - 0.7 * airNow.shade * (1 - dark))
+
+  domeNow.value = 1.12 + 0.34 * smooth(lum(sunny), 0.5, 2) - 0.36 * thunder * (1 - dark)
 
   // People read the same sun as the stones.
   beamNow.beamLight.value.copy(sunny).multiplyScalar(1 / 0.62)

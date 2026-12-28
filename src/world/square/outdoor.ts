@@ -180,8 +180,12 @@ vec3 k = bakedLight();
   k.g = max(k.g, 0.36); albedo *= 1.3;
 #endif
 float open = k.g;
-// Under a deep roof the eye opens: half of what gets lost on the way in is given back.
-vec3 light = skyOn(n) * (open * 0.72 + 0.28 * sqrt(max(open, 0.0)));
+// Under a roof and in the shade of a wall the eye opens: much of what gets lost on the way in is given back.
+vec3 light = skyOn(n) * (open * 0.50 + 0.50 * sqrt(max(open, 0.0)));
+// A square full of sun sends light back into every shadow, and in under every roof that is open to it.
+light += sunLight * vec3(1.0, 0.95, 0.86) * 0.26 * sqrt(max(open, 0.0)) * (1.0 - 0.72 * open) * (0.72 - 0.28 * n.y);
+// And walls that stand in the open look at the bright ground before them.
+light += sunLight * vec3(1.0, 0.94, 0.82) * 0.32 * open * max(1.0 - 1.2 * abs(n.y), 0.0);
 light += k.r * forgeLight * (0.55 + 0.75 * max(dot(n, normalize(vec3(-8.72, 1.0, 12.4) - vPlace)), 0.0)) + k.b * lampLight + flashLight * open * (0.35 + 0.65 * max(n.y, 0.0));
 float falls = dot(n, sunFrom), flat_ = dot(facing, sunFrom), sun = 0.0;
 #ifdef LEAVES
@@ -340,7 +344,7 @@ void main() {
   #ifdef PLAIN
     c += skySide * f * (0.1 + k.g);
   #else
-    c += seenFrom(vPlace, normalize(vec3(r.x, abs(r.y), r.z)), 1.0) * f * clamp(k.g * 1.4 + 0.05, 0.0, 1.0);
+    c += seenFrom(vPlace, normalize(vec3(r.x, abs(r.y), r.z)), 1.0) * f * clamp(k.g * k.g * 2.6 + 0.02, 0.0, 1.0); // Under a roof it mirrors the roof, and not the sky.
   #endif
   gl_FragColor = vec4(inAir(c, far), 1.0);
   #include <tonemapping_fragment>

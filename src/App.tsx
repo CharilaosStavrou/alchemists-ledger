@@ -42,6 +42,12 @@ class Safely extends Component<{ children: ReactNode; failed: () => void }, { br
 
 const Stage = lazy(() => import('./world/Stage'))
 
+/** The dark round the edge of a candlelit room. Under the open sky there is none. */
+function Rim() {
+  const outside = useGame((s) => s.phase === 'play' && s.place === 'square')
+  return <div className={outside ? 'dusk is-outside' : 'dusk'} />
+}
+
 export function App() {
   const [webgl] = useState(hasWebgl)
   const [ready, setReady] = useState(false)
@@ -87,7 +93,7 @@ export function App() {
           </Suspense>
         </Safely>
       )}
-      <div className="dusk" />
+      <Rim />
       <Passage />
       <StationBench />
       <Talk />

@@ -98,7 +98,7 @@ export const SMITHY = {
 export function skyAbove(x: number, z: number): number {
   const { x0, x1, z0, z1 } = houseOf('smithy')
   const deep = Math.min(x1 + 0.7 - x, x - x0, z - z0 + 0.5, z1 - z)
-  return 1 - 0.72 * Math.max(0, Math.min(1, deep / 1.9))
+  return 1 - 0.58 * Math.max(0, Math.min(1, deep / 1.9))
 }
 
 /** Lamps outdoors, lit from dusk on. */

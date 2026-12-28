@@ -10,7 +10,7 @@ import { type Level, useLevel } from '../quality'
 import { DOOR } from '../layout'
 import { player } from '../runtime'
 import { SKY, skyNow } from '../sky/sky'
-import { mirrorOf } from './air'
+import { mirrorOf, domeNow } from './air'
 import { Bram } from './Bram'
 import { Lamps, Smoke } from './Fires'
 import { bakeOf, openAir, outdoorMaterial } from './outdoor'
@@ -59,9 +59,9 @@ function Dome({ level }: { level: Level }) {
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
-        uniforms: { ...skyNow, strength: { value: 1 } },
+        uniforms: { ...skyNow, strength: domeNow },
         vertexShader: 'varying vec3 vWay; void main() { vWay = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = vec4(p.xy, p.w * 0.99999, p.w); }',
-        fragmentShader: `${SKY}\nvarying vec3 vWay; void main() { gl_FragColor = vec4(skyAt(normalize(vWay)) * 1.12, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`,
+        fragmentShader: `${SKY}\nuniform float strength; varying vec3 vWay; void main() { gl_FragColor = vec4(skyAt(normalize(vWay)) * strength, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`,
         side: THREE.BackSide,
         depthWrite: false,
       }),

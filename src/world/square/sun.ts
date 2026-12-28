@@ -36,7 +36,11 @@ export const haze = { mist: { value: 0 }, raining: { value: 0 }, mistColour: { v
 export const HAZE = /* glsl */ `
 uniform float mist, raining; uniform vec3 mistColour;
 /** How much of something this far away the air has taken. */
-float airBefore(float far, float y) { return 1.0 - exp(-far * (0.0009 + raining * 0.0045 + mist * mist * 0.027 * exp(-max(y, 0.0) * 0.16))); }`
+float airBefore(float far, float y) {
+  // What is near stays clear, in every weather: rain and mist gather only behind it.
+  float thick = raining * 0.013 * smoothstep(0.0, 1.0, (far - 9.0) / 16.0) + mist * mist * 0.030 * smoothstep(1.0, 9.0, far) * exp(-max(y, 0.0) * 0.16);
+  return 1.0 - exp(-far * (0.0009 + thick));
+}`
 
 export const sunNow = {
   /** What falls on a surface that faces the sun, and where it comes from. */
