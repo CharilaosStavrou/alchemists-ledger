@@ -1,32 +1,45 @@
 import { create } from 'zustand'
-import type { IngredientId } from '../data/balance'
-import { type LetterId, THINGS, type ThingId } from '../data/trade'
-import { BALANCE } from '../data/balance'
+import { BALANCE, type ExtraId, type FirstPotionId, INGREDIENT_IDS, type IngredientId, isTaught, type TaughtId } from '../data/balance'
+import { type LetterId, THINGS, type ThingId, TRADE, type WareId } from '../data/trade'
 import * as alembic from '../sim/alembic'
 import { batchOf, bottlesOf, hoursFor } from '../sim/batch'
 import { gearOf, type Gear } from '../sim/gear'
-import { feedFire, newBrewery, setToDry, stepBrewery, type Brewery } from '../sim/brewery'
+import { feedFire, type Hands, newBrewery, setToDry, stepBrewery, type Brewery } from '../sim/brewery'
 import * as cauldron from '../sim/cauldron'
+import { fillJar, mustSettle, takePoured, takes, turnLid } from '../sim/craft'
 import { hourOf, hoursIn, nextTime, partOf } from '../sim/day'
 import { smooth } from '../sim/maths'
 import { scoreBrew, type BrewReport } from '../sim/scoring'
 import type { Outside } from '../sim/types'
-import { airOf, gustAt, letWeatherIn, newWorld, passTime, type Weather, type World } from '../sim/weather'
-import { newMorning } from '../trade/mornings'
+import { airOf, gustAt, letWeatherIn, newWorld, passTime, skyOf, tomorrow, type Weather, type World } from '../sim/weather'
+import { newMorning, nextWriter } from '../trade/mornings'
 import { mailDay } from '../trade/today'
-import { type Answer, type Bottle, buy, chapelTakes, choose, decline, firstDelivery, giveAway, levelNow, mayBuy, newTrade, type Now, ordersFor, type Risen, sendTo, sendWork, type Sent, type Trade, wishOf, workNeeds } from '../trade/trade'
+import { type Answer, type Bottle, buy, chapelTakes, choose, decline, firstDelivery, giveAway, isWare, learn, lessonsFor, levelNow, mayBuy, mayStock, newTrade, type Now, ordersFor, type Risen, sendTo, sendWork, type Sent, stockOf, stockUp, type Trade, useUp, waresOf, wishOf, workNeeds } from '../trade/trade'
 import { browserStorage, clearSave, loadSave, olderTrade, olderWorld, storeSave, strangers, type Folk, type SaveData } from '../save/save'
 import { DOOR, isStation, type Nearby, type Place, SPAWN, type StationId } from '../world/layout'
 import { placePlayer, player, pulse } from '../world/runtime'
 import { dutyAt } from '../world/square/bram/mind'
-import { conversation, type LineId, type Moment, REMEMBERED } from '../world/square/bram/words'
+import { conversation, type Gossip, type LineId, type Moment, REMEMBERED, type VillagerId, VILLAGERS } from '../world/square/words'
+import { elsaAt } from '../world/square/elsa/mind'
+import { martaAt } from '../world/square/marta/mind'
 import type { Hand } from './hand'
 import { allFulfilled, deliver, newProgress, noteBrew, readRequests, received, type Progress, type Reply } from './progress'
 
 export type Phase = 'title' | 'intro' | 'play'
 export type LedgerPage = 'recipes' | 'requests' | 'notes' | 'purse' | 'rank'
 /** A line that stands on the screen for a few seconds, and then goes by itself. */
-export type Notice = 'brewLeft' | 'brewBack' | 'doorStuck' | 'oneMore' | 'twoMore' | 'bramMore' | 'chapel' | 'workWaits' | 'ready'
+export type Notice = 'brewLeft' | 'brewBack' | 'doorStuck' | 'oneMore' | 'twoMore' | 'bramMore' | 'elsaMore' | 'martaMore' | 'chapel' | 'workWaits' | 'ready'
+
+/** What lies on somebody's counter: things from Bram, a lesson from Elsa, and what is sold by the handful. */
+export type GoodsId = ThingId | TaughtId | WareId
+export interface Talk {
+  who: VillagerId
+  lines: readonly LineId[]
+  at: number
+  counter?: { sold: GoodsId | null }
+  /** What Marta has heard, for the line that tells of it. */
+  gossip?: Gossip
+}
 
 export interface GameState {
   phase: Phase
@@ -60,8 +73,8 @@ export interface GameState {
   /** A bottle is filled, and the hours that the brewing took go by all at once. `letters` is true when a morning came in between. */
   lapse: { from: number; until: number; spent: number; letters: boolean; hurry?: boolean } | null
 
-  /** What Bram is saying: three lines, and which of them is on the screen. At his counter, also what was bought last. */
-  talk: { lines: readonly LineId[]; at: number; counter?: { sold: ThingId | null } } | null
+  /** Who is talking to him: three lines, and which of them is on the screen. At the counter, also what was bought last. */
+  talk: Talk | null
   folk: Folk
   notice: Notice | null
 
@@ -137,7 +150,7 @@ const snapshot = (s: GameState): SaveData => ({
   // Whoever closes the page while the label is on the table, or the light is moving, finds the hours gone all the same.
   ...hoursGone(s, s.lapse ? s.lapse.until : s.result ? s.world.time + hoursOf(s.hand) : s.world.time),
   player: { x: player.x, z: player.z, yaw: player.yaw, ...(s.place === 'square' ? { place: s.place } : {}) },
-  ...(s.folk.bram.talks > 0 ? { folk: s.folk } : {}),
+  ...(VILLAGERS.some((who) => s.folk[who].talks > 0) ? { folk: s.folk } : {}),
 })
 
 export function saveNow(): void {
@@ -183,11 +196,11 @@ export function enterStation(id: StationId): void {
   set({ station: id })
 }
 
-/** Whatever is within reach: a station, the door, or Bram. */
+/** Whatever is within reach: a station, the door, or somebody. */
 export function use(near: Nearby): void {
   if (isStation(near)) return enterStation(near)
   if (!canWalk(get())) return
-  if (near === 'bram') return greetBram()
+  if (near !== 'door' && near !== 'home') return greet(near)
   goThrough(near === 'door' ? 'square' : 'workshop')
 }
 
@@ -215,7 +228,7 @@ export const setSettingsOpen = (open: boolean): void => set({ settingsOpen: open
 
 /* The door */
 
-/** Something is on the fire or in the still. */
+/** Something is on the fire or in the still. What stands in the settling jar needs nobody. */
 export const brewing = (s: Pick<GameState, 'brewery'>): boolean => s.brewery.cauldron.charge !== null || s.brewery.alembic.charge !== null
 
 /**
@@ -254,81 +267,123 @@ export function stayInside(): void {
 
 export const clearNotice = (): void => set({ notice: null })
 
-/* Bram */
+/* The people outside */
 
 /** What the sky looks like to somebody who stands under it. */
-export function skyNow(world: World): Weather {
-  const air = airOf(world)
-  if (air.thunder > 0.4) return 'storm'
-  if (air.rain > 0.3) return 'rain'
-  if (air.wind > 0.5) return 'wind'
-  if (air.mist > 0.5) return 'mist'
-  return air.cloud > 0.5 ? 'cloudy' : 'clear'
-}
+export const skyNow = (world: World): Weather => skyOf(airOf(world))
 
-/** A bottle in his hand that Bram has asked for. */
-export function forBram({ hand, progress, trade }: Pick<GameState, 'hand' | 'progress' | 'trade'>): LetterId | 'first' | null {
+/** A bottle in his hand that this person has asked for. */
+export function forPerson({ hand, progress, trade }: Pick<GameState, 'hand' | 'progress' | 'trade'>, who: VillagerId): LetterId | 'first' | null {
   if (hand?.kind !== 'bottle') return null
-  if (!allFulfilled(progress)) return hand.report.potion === 'rustRemover' && !progress.requests.rustRemover.fulfilled ? 'first' : null
-  return ordersFor(trade, bottleOf(hand), 'bram')[0]?.id ?? null
+  const { potion } = hand.report
+  if (!allFulfilled(progress)) return !isTaught(potion) && potion === ASKED[who] && !progress.requests[potion].fulfilled ? 'first' : null
+  return ordersFor(trade, bottleOf(hand), who)[0]?.id ?? null
+}
+/** What each of them asked for in the very first letter. */
+const ASKED: Readonly<Record<VillagerId, FirstPotionId>> = { bram: 'rustRemover', elsa: 'fieldTonic', marta: 'feverDraught' }
+
+/** He is there, and sells: Bram while he works, Elsa while she is at her table or in the garden, Marta as long as the inn is open. */
+const atWork = (who: VillagerId, world: World): boolean => {
+  const hour = hourOf(world.time)
+  return who === 'bram' ? dutyAt(hour, airOf(world)) === 'work' : who === 'elsa' ? elsaAt(hour, airOf(world)) === 'open' : martaAt(hour, airOf(world)) !== 'away'
+}
+/** What lies on the counter. Nobody shows him anything that he could not use. */
+export function goodsOf({ trade }: Pick<GameState, 'trade'>, who: VillagerId): GoodsId[] {
+  if (who === 'bram') return trade.points > 0 && trade.owned.length < THINGS.length ? [...THINGS] : []
+  if (who === 'marta') return waresOf(trade, 'marta')
+  return [...lessonsFor(trade).map((l) => l.recipe), ...waresOf(trade, 'elsa')]
+}
+/** A counter is open for whoever has earned something, and as long as there is anything on it. */
+export const counterOpen = (s: Pick<GameState, 'world' | 'trade' | 'place'>, who: VillagerId): boolean => s.place === 'square' && goodsOf(s, who).length > 0 && atWork(who, s.world)
+
+/** What Marta knows today: tomorrow's sky, and who will write next. */
+export const gossipNow = ({ world, trade }: Pick<GameState, 'world' | 'trade'>): Gossip => ({ ...tomorrow(world), next: nextWriter(trade) })
+
+export function momentOf(s: Pick<GameState, 'world' | 'progress' | 'hand' | 'folk' | 'trade'>, who: VillagerId): Moment {
+  const { world, progress, folk, trade } = s
+  const goods = counterOpen({ world, trade, place: 'square' }, who) ? goodsOf(s, who) : []
+  return {
+    who,
+    part: partOf(world.time),
+    weather: skyNow(world),
+    wet: world.damp > 0.3,
+    got: received(progress, ASKED[who]),
+    carried: forPerson(s, who) !== null,
+    counter: who === 'bram' ? THINGS.some((id) => goods.includes(id) && mayBuy(trade, id)) : who === 'elsa' ? lessonsFor(trade).some((l) => l.price <= trade.coins) && goods.length > 0 : goods.length > 0,
+    hat: levelNow(trade) >= 4,
+    fever: progress.requests.feverDraught.fulfilled,
+    tonic: progress.requests.fieldTonic.fulfilled,
+    rust: progress.requests.rustRemover.fulfilled,
+    letters: trade.past.filter((id) => TRADE.letters[id].who === who),
+    knows: trade.knows ?? [],
+    talks: folk[who].talks,
+    ...(who === 'marta' && trade.day !== null ? { gossip: gossipNow(s) } : {}),
+  }
 }
 
-/** His counter is open while he works, for whoever has earned something, and as long as there is anything on it. */
-export const counterOpen = ({ world, trade, place }: Pick<GameState, 'world' | 'trade' | 'place'>): boolean =>
-  place === 'square' && trade.points > 0 && trade.owned.length < THINGS.length && dutyAt(hourOf(world.time), airOf(world)) === 'work'
-
-export const momentOf = ({ world, progress, hand, folk, trade }: Pick<GameState, 'world' | 'progress' | 'hand' | 'folk' | 'trade'>): Moment => ({
-  part: partOf(world.time),
-  weather: skyNow(world),
-  wet: world.damp > 0.3,
-  rust: received(progress, 'rustRemover'),
-  carried: forBram({ hand, progress, trade }) !== null,
-  counter: counterOpen({ world, trade, place: 'square' }) && THINGS.some((id) => mayBuy(trade, id)),
-  hat: levelNow(trade) >= 4,
-  fever: progress.requests.feverDraught.fulfilled,
-  tonic: progress.requests.fieldTonic.fulfilled,
-  talks: folk.bram.talks,
-})
-
-export function greetBram(): void {
+export function greet(who: VillagerId): void {
   const s = get()
   if (!canWalk(s) || s.place !== 'square') return
-  set({ talk: { lines: conversation(momentOf(s), s.folk.bram.heard), at: 0 }, notice: null })
+  const moment = momentOf(s, who)
+  set({ talk: { who, lines: conversation(moment, s.folk[who].heard), at: 0, ...(moment.gossip ? { gossip: moment.gossip } : {}) }, notice: null })
 }
 
-/** The next thing he says, or the end of it. */
+/** What was heard is remembered. What Marta said about the next letter will come true. */
+function heard({ talk, folk, trade }: GameState): Partial<GameState> {
+  if (!talk) return {}
+  const { talks, heard: before } = folk[talk.who]
+  const said = talk.lines.slice(0, talk.at + 1)
+  const next = said.includes('gossip') && talk.gossip?.next
+  return { talk: null, folk: { ...folk, [talk.who]: { talks: talks + 1, heard: [...before, ...said].slice(-REMEMBERED) } }, ...(next ? { trade: { ...trade, rumour: next } } : {}) }
+}
+
+/** The next thing they say, or the end of it. */
 export function nextLine(): void {
-  const { talk, folk } = get()
-  if (!talk) return
-  if (talk.at + 1 < talk.lines.length) return set({ talk: { ...talk, at: talk.at + 1 } })
-  set({ talk: null, folk: { bram: { talks: folk.bram.talks + 1, heard: [...folk.bram.heard, ...talk.lines].slice(-REMEMBERED) } } })
+  const s = get()
+  if (!s.talk) return
+  if (s.talk.at + 1 < s.talk.lines.length) return set({ talk: { ...s.talk, at: s.talk.at + 1 } })
+  set(heard(s))
+  rise()
   saveNow()
 }
 
 /** Over to the counter, and back to the talk. */
 export function lookAtCounter(open: boolean): void {
   const s = get()
-  if (!s.talk || (open && !counterOpen(s))) return
-  const { lines, at } = s.talk
+  if (!s.talk || (open && !counterOpen(s, s.talk.who))) return
+  const { counter: _, ...talk } = s.talk
   pulse('reach')
-  set({ talk: { lines, at, ...(open ? { counter: { sold: null } } : {}) } })
+  set({ talk: open ? { ...talk, counter: { sold: null } } : talk })
 }
 
-export function buyThing(id: ThingId): void {
+const isThing = (id: GoodsId): id is ThingId => (THINGS as readonly GoodsId[]).includes(id)
+/** He has the silver for it, and room. */
+export const mayHave = (trade: Trade, id: GoodsId): boolean => (isThing(id) ? mayBuy(trade, id) : isWare(id) ? mayStock(trade, id) : lessonsFor(trade).some((l) => l.recipe === id && l.price <= trade.coins))
+
+export function buyGoods(id: GoodsId): void {
   const { talk, trade, brewery } = get()
-  if (!talk?.counter || !mayBuy(trade, id)) return
+  if (!talk?.counter || !mayHave(trade, id)) return
   pulse('coins')
-  // The rack stands where his logs lay to dry. The boy has put them on it.
-  const { drying: _, ...tidy } = brewery
-  set({ trade: buy(trade, id), talk: { ...talk, counter: { sold: id } }, ...(id === 'rack' ? { brewery: tidy } : {}) })
+  const sold = { talk: { ...talk, counter: { sold: id } } }
+  if (isWare(id)) set({ trade: stockUp(trade, id), ...sold })
+  else if (isThing(id)) {
+    // The rack stands where his logs lay to dry. The boy has put them on it.
+    const { drying: _, ...tidy } = brewery
+    set({ trade: buy(trade, id), ...sold, ...(id === 'rack' ? { brewery: tidy } : {}) })
+  } else {
+    const learned = learn(trade, id)!
+    // The light of a new level waits until he has said goodbye.
+    set({ trade: learned.trade, ...sold, rising: { risen: learned.risen, ready: learned.ready } })
+  }
   saveNow()
 }
 
-/** Walks away in the middle of it. It still counts: he has been heard. */
+/** Walks away in the middle of it. It still counts: they have been heard. */
 export function endTalk(): void {
-  const { talk, folk } = get()
-  if (!talk) return
-  set({ talk: null, folk: { bram: { talks: folk.bram.talks + 1, heard: [...folk.bram.heard, ...talk.lines.slice(0, talk.at + 1)].slice(-REMEMBERED) } } })
+  const s = get()
+  if (!s.talk) return
+  set(heard(s))
+  rise()
   saveNow()
 }
 
@@ -348,10 +403,33 @@ export const ladlesFor = (s: Pick<GameState, 'progress' | 'trade' | 'hand' | 'br
 
 /* Ingredients */
 
+/** Jars on the shelf: the three old ones, and what he has bought for the recipes that he knows. */
+export const onShelf = ({ trade }: Pick<GameState, 'trade'>): IngredientId[] => INGREDIENT_IDS.filter((id) => !isWare(id) || stockOf(trade, id) > 0)
+/** How much of it there is: of the old ones as much as he likes. */
+export const plentyOf = ({ trade }: Pick<GameState, 'trade'>, id: IngredientId): number => (isWare(id) ? stockOf(trade, id) : BALANCE.limits.measures)
+/** No two baskets of galls are equally strong, but the same one always is. */
+const strength = ({ trade, progress }: GameState): number => {
+  const n = Math.sin((trade.seed % 9973) * 12.9898 + (progress.notes.ironGallInk.brewed + 1) * 78.233) * 43758.5453
+  return Math.round((1 + BALANCE.ink.strongest * (2 * (n - Math.floor(n)) - 1)) * 100) / 100
+}
+
 export function takeIngredient(ingredient: IngredientId, measures: number): void {
-  if (get().hand) return
+  const s = get()
+  if (s.hand || measures > plentyOf(s, ingredient)) return
   pulse('scoop')
-  set({ hand: { kind: 'ingredient', portion: { ingredient, measures, fineness: 0 } } })
+  set({
+    hand: { kind: 'ingredient', portion: { ingredient, measures, fineness: 0, ...(ingredient === 'oakGalls' ? { rich: strength(s) } : {}) } },
+    ...(isWare(ingredient) ? { trade: useUp(s.trade, ingredient, measures) } : {}),
+  })
+}
+
+/** Back into its jar, as long as nobody has ground it. */
+export function putBack(): void {
+  const { hand, trade } = get()
+  if (hand?.kind !== 'ingredient') return
+  const { ingredient, measures, fineness } = hand.portion
+  pulse('tip')
+  set({ hand: null, ...(isWare(ingredient) && fineness < 0.05 ? { trade: useUp(trade, ingredient, -measures) } : {}) })
 }
 
 export function emptyHands(): void {
@@ -392,6 +470,22 @@ export function potAddCharge(): void {
   pulse('tip')
   set({ hand: null })
   pot((c) => cauldron.addCharge(c, hand.portion))
+}
+
+/** Wax, honey, iron and the rest: a measure for each bottle that he has measured out, from what he has in the house. */
+export const extraNow = (s: Pick<GameState, 'progress' | 'trade' | 'hand' | 'brewery'>, id: ExtraId): number => (takes(s.brewery.cauldron, id) ? Math.min(ladlesFor({ ...s, brewery: { ...s.brewery, cauldron: { ...s.brewery.cauldron, water: 0 } } }, 'cauldron'), stockOf(s.trade, id)) : 0)
+export function potAddExtra(id: ExtraId): void {
+  const s = get()
+  const n = extraNow(s, id)
+  if (n < 1) return
+  pulse(id === 'ironVitriol' ? 'pinch' : 'tip')
+  set({ trade: useUp(s.trade, id, n) })
+  pot((c) => cauldron.addExtra(c, id, n))
+}
+
+export function potTurnLid(): void {
+  pulse('lid')
+  pot(turnLid)
 }
 
 export const gearNow = ({ trade }: Pick<GameState, 'trade'>): Gear => gearOf(trade.owned)
@@ -493,6 +587,29 @@ export function stillEmpty(): void {
   still(alembic.emptyStill)
 }
 
+/* The settling jar */
+
+/** This brew would get clear in the jar, and the jar is free. */
+export const jarWaits = ({ hand, brewery }: Pick<GameState, 'hand' | 'brewery'>): boolean => hand?.kind === 'brew' && mustSettle(hand.brew) && !brewery.jar
+export function jarFill(): void {
+  const { hand, brewery } = get()
+  if (hand?.kind !== 'brew' || !jarWaits({ hand, brewery })) return
+  pulse('ladle')
+  set({ hand: null, brewery: { ...brewery, jar: fillJar(hand.brew) } })
+}
+export function jarTake(): void {
+  const { hand, brewery: { jar, ...rest } } = get()
+  const brew = jar && takePoured(jar)
+  if (hand || !brew) return
+  pulse('ladle')
+  set({ hand: { kind: 'brew', brew }, brewery: rest })
+}
+export function jarEmpty(): void {
+  const { jar: _, ...brewery } = get().brewery
+  pulse('tip')
+  set({ brewery })
+}
+
 /* Bottling, delivery, and the letters back */
 
 export function corkBottle(): void {
@@ -538,6 +655,7 @@ export function sendBottle(inPerson = false): void {
   const { hand, progress, world, trade } = s
   if (hand?.kind !== 'bottle' || !firstDays(s)) return
   const sent = deliver(progress, hand.report)
+  if (!sent) return
   const { trade: after, pennies, points, risen, ready } = firstDelivery(trade, bottleOf(hand), nowOf(s), sent.reply.accepted && !sent.reply.extra)
   pulse(inPerson ? 'reach' : 'post')
   set({ hand: null, progress: sent.progress, world: letWeatherIn(world), trade: after, reply: { ...sent.reply, pennies, points, inPerson }, rising: { risen, ready }, ...(sent.closing ? { closing: 'due' } : {}) })
@@ -566,16 +684,18 @@ export function sendOff(goal: Goal, inPerson = false): void {
   if (answer.kind === 'done' || answer.kind === 'judged') set({ ...rest, answer: { answer, inPerson } })
   else {
     // Nothing comes back yet, so nothing has to be put away.
-    set({ ...rest, station: hand && !inPerson ? s.station : null, notice: answer.kind === 'chapel' ? 'chapel' : answer.kind === 'waits' ? 'workWaits' : inPerson ? 'bramMore' : answer.left === 1 ? 'oneMore' : 'twoMore' })
+    set({ ...rest, station: hand && !inPerson ? s.station : null, notice: answer.kind === 'chapel' ? 'chapel' : answer.kind === 'waits' ? 'workWaits' : inPerson && s.talk ? MORE[s.talk.who] : answer.left === 1 ? 'oneMore' : 'twoMore' })
     rise()
   }
   saveNow()
 }
 
-/** Bram holds out his hand, and gets what he asked for. */
+const MORE = { bram: 'bramMore', elsa: 'elsaMore', marta: 'martaMore' } as const
+
+/** Somebody holds out a hand, and gets what he or she asked for. */
 export function handOver(): void {
   const s = get()
-  const order = s.talk && forBram(s)
+  const order = s.talk && forPerson(s, s.talk.who)
   if (!order) return
   if (order === 'first') sendBottle(true)
   else sendOff({ to: 'order', id: order }, true)
@@ -598,8 +718,7 @@ export function finishRising(): void {
 }
 
 /** Whoever has handed something over in person is done with the talk as well. */
-const parted = ({ talk, folk }: GameState): Partial<GameState> =>
-  talk ? { talk: null, folk: { bram: { talks: folk.bram.talks + 1, heard: [...folk.bram.heard, ...talk.lines.slice(0, talk.at + 1)].slice(-REMEMBERED) } } } : {}
+const parted = (s: GameState): Partial<GameState> => heard(s)
 
 export function closeReply(): void {
   set((s) => ({ reply: null, station: null, ...parted(s), closing: s.closing === 'due' ? 'showing' : s.closing }))
@@ -638,21 +757,21 @@ const mail = ({ progress, trade }: GameState, before: World, after: World): Trad
 /* The clock */
 
 /** Works the brews on by whole steps. Gusts are counted in the same steps, so the same play always ends the same. */
-function brewed(s: GameState, steps: number, pestle: number): Pick<GameState, 'brewery' | 'world'> {
+function brewed(s: GameState, steps: number, hands: Hands): Pick<GameState, 'brewery' | 'world'> {
   let { brewery } = s
   const gear = gearNow(s)
   const { step } = BALANCE.clock
   const damp = dampOf(s)
   const { brewed: before } = s.world
   const { wind } = airOf(s.world)
-  for (let i = 0; i < steps; i++) brewery = stepBrewery(brewery, pestle, step, { damp, gust: gustAt(before + i * step, wind) }, gear)
+  for (let i = 0; i < steps; i++) brewery = stepBrewery(brewery, hands, step, { damp, gust: gustAt(before + i * step, wind) }, gear)
   // Only time spent in front of it counts as having seen it.
   const seen = s.station === 'cauldron' && pointsToChain(s) ? { chain: (s.world.chain ?? 0) + steps * step } : {}
   return { brewery, world: { ...s.world, brewed: before + steps * step, ...seen } }
 }
 
-export function advanceBrewery(steps: number, pestle: number): void {
-  if (steps > 0) set((s) => (brewWaits(s) ? s : brewed(s, steps, pestle)))
+export function advanceBrewery(steps: number, hands: Hands): void {
+  if (steps > 0) set((s) => (brewWaits(s) ? s : brewed(s, steps, hands)))
 }
 
 /** A damper that nobody needs any more is opened again. */
@@ -677,12 +796,12 @@ function hoursGone(s: GameState, time: number): Pick<GameState, 'world' | 'brewe
   const hours = time - s.world.time
   if (hours <= 0) return { world: s.world, brewery: s.brewery, trade: s.trade }
   const later = passTime(s.world, hours)
-  const { world, brewery } = brewing(s) ? { world: later, brewery: s.brewery } : brewed({ ...s, world: later }, Math.round(hours / hoursIn(BALANCE.clock.step)), 0)
+  const { world, brewery } = brewing(s) ? { world: later, brewery: s.brewery } : brewed({ ...s, world: later }, Math.round(hours / hoursIn(BALANCE.clock.step)), {})
   return { world, brewery: eased(brewery, later), trade: mail(s, s.world, later) }
 }
 
-/** Nobody falls asleep next to a brew that still needs them. */
-export const mayRest = (s: GameState): boolean => s.brewery.cauldron.charge === null && s.brewery.alembic.charge === null
+/** Nobody falls asleep next to a brew that still needs them. At Marta's table it is out of sight, and waits. */
+export const mayRest = (s: GameState): boolean => s.place === 'square' || (s.brewery.cauldron.charge === null && s.brewery.alembic.charge === null)
 
 /** Dusk and night, if somebody has asked for a bottle at that hour and it is not there yet. Otherwise nobody needs to wait for them. */
 export const lateWishes = ({ trade, world }: Pick<GameState, 'trade' | 'world'>): ('dusk' | 'night')[] =>
@@ -691,7 +810,7 @@ export const lateWishes = ({ trade, world }: Pick<GameState, 'trade' | 'world'>)
 /** Sits by the fire until the clock shows this hour. */
 export function restUntil(hour: number): void {
   const s = get()
-  if (s.station !== 'fireside' || s.rest || !mayRest(s)) return
+  if ((s.station !== 'fireside' && s.station !== 'table') || s.rest || !mayRest(s)) return
   set({ rest: { from: s.world.time, until: nextTime(s.world.time, hour), spent: 0 } })
 }
 

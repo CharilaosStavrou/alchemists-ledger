@@ -13,7 +13,7 @@ vi.stubGlobal('localStorage', localStorage)
 const game = await import('../../src/state/game')
 const { DOOR, SPAWN } = await import('../../src/world/layout')
 const { player } = await import('../../src/world/runtime')
-const { SAVE_KEY, SAVE_VERSION, parseSave } = await import('../../src/save/save')
+const { SAVE_KEY, SAVE_VERSION, parseSave, strangers } = await import('../../src/save/save')
 const { newProgress } = await import('../../src/state/progress')
 const { useGame: { getState: get, setState: set } } = game
 
@@ -74,19 +74,19 @@ describe('time outside', () => {
     set({ brewery })
     through('square')
     expect(get().notice).toBe('brewLeft')
-    game.advanceBrewery(STEPS, 0)
+    game.advanceBrewery(STEPS, {})
     game.advanceWorld(600)
     expect(get().brewery).toEqual(brewery)
     through('workshop')
     expect(get().notice).toBe('brewBack')
-    game.advanceBrewery(STEPS, 0)
+    game.advanceBrewery(STEPS, {})
     expect(get().brewery.cauldron.temp).toBeGreaterThan(brewery.cauldron.temp)
   })
   it('does the same for the still', () => {
     const brewery = { ...newBrewery(), alembic: stillWith(portion('willowBark', 2, 0.5), 2, 0.6) }
     set({ brewery })
     through('square')
-    game.advanceBrewery(STEPS, 0)
+    game.advanceBrewery(STEPS, {})
     expect(get().brewery).toEqual(brewery)
   })
   it('lets an empty hearth burn down, and says nothing', () => {
@@ -94,7 +94,7 @@ describe('time outside', () => {
     through('square')
     expect(get().notice).toBeNull()
     const { fuel } = get().brewery.cauldron
-    game.advanceBrewery(STEPS * 4, 0)
+    game.advanceBrewery(STEPS * 4, {})
     expect(get().brewery.cauldron.fuel).toBeLessThan(fuel)
   })
 })
@@ -115,7 +115,7 @@ describe('saving outside', () => {
   })
   it('remembers what the two have talked about', () => {
     through('square')
-    game.greetBram()
+    game.greet('bram')
     while (get().talk) game.nextLine()
     const { folk } = get()
     expect(folk.bram.talks).toBe(1)
@@ -133,7 +133,7 @@ describe('saving outside', () => {
     const old = { version: SAVE_VERSION, progress: newProgress(), hand: null, brewery: newBrewery(), player: { x: 1, z: 1, yaw: 0.5 } }
     expect(parseSave(JSON.stringify(old))).toEqual({ progress: old.progress, hand: null, brewery: old.brewery, player: old.player })
     expect(parseSave(JSON.stringify({ ...old, folk: { bram: { talks: -3, heard: 'x' } } }))!.folk).toBeUndefined()
-    expect(parseSave(JSON.stringify({ ...old, folk: { bram: { talks: 2, heard: ['first', 'nonsense', 'bye'] } } }))!.folk).toEqual({ bram: { talks: 2, heard: ['first', 'bye'] } })
+    expect(parseSave(JSON.stringify({ ...old, folk: { bram: { talks: 2, heard: ['first', 'nonsense', 'bye'] } } }))!.folk).toEqual({ ...strangers(), bram: { talks: 2, heard: ['first', 'bye'] } })
   })
   it('writes nothing about the square for whoever never went out', () => {
     game.saveNow()
@@ -157,8 +157,8 @@ describe('talking', () => {
   it('knows the bottle in his hand and the one that was sent', () => {
     const { progress } = get()
     set({ progress: { ...progress, requests: { ...progress.requests, rustRemover: { read: true, fulfilled: true, sent: 95 } } } })
-    expect(game.momentOf(get()).rust).toBe('masterful')
+    expect(game.momentOf(get(), 'bram').got).toBe('masterful')
     set({ progress: { ...progress, requests: { ...progress.requests, rustRemover: { read: true, fulfilled: false, sent: 20 } } } })
-    expect(game.momentOf(get()).rust).toBe('poor')
+    expect(game.momentOf(get(), 'bram').got).toBe('poor')
   })
 })

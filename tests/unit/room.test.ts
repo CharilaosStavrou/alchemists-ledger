@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { TAUGHT } from '../../src/data/balance'
 import { newBrewery } from '../../src/sim/brewery'
 import { parseSave, SAVE_VERSION } from '../../src/save/save'
 import { newProgress } from '../../src/state/progress'
@@ -28,7 +29,9 @@ describe('the smaller room', () => {
       expect(now.hand).toEqual(before.hand)
       expect(now.brewery.cauldron).toEqual(before.brewery.cauldron)
       expect(now.progress.requests).toEqual(before.progress.requests)
-      expect(now.progress.notes).toEqual(before.progress.notes)
+      // What he has never brewed is not in an old save, and nobody has to know about it.
+      expect(now.progress.notes).toMatchObject(before.progress.notes)
+      for (const id of TAUGHT) expect(now.progress.notes[id]).toEqual({ best: 0, brewed: 0 })
     }
   })
 

@@ -74,7 +74,7 @@ describe('guide', () => {
   })
 
   it('moves on to the next open request', () => {
-    const { progress } = deliver(read.progress, scoreBrew(carefulFever()))
+    const { progress } = deliver(read.progress, scoreBrew(carefulFever()))!
     expect(nextHint({ ...read, progress })).toMatchObject({ id: 'takeIngredient', potion: 'fieldTonic' })
   })
 
