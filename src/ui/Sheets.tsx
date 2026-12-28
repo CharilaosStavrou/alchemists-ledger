@@ -27,6 +27,14 @@ export function Sheet({ className, label, children, late = false }: { className:
   )
 }
 
+/** What the last points are missing, for a part that is good already. */
+function nearly(note: BrewNote, r: BrewReport): string | null {
+  if (!note.nearly) return null
+  if (note.about === 'strength') return t.notes.nearly.strength[note.nearly](r.ingredient)
+  if (note.about === 'purity') return t.notes.nearly.purity[note.nearly](r.ingredient)
+  return t.notes.nearly.proportions[note.nearly](recipeMix(r.potion))
+}
+
 function remark(note: BrewNote, r: BrewReport): string {
   if (note.about === 'strength') return t.notes.strength[note.reason](r.ingredient)
   if (note.about === 'purity') return t.notes.purity[note.reason](r.ingredient)
@@ -49,10 +57,14 @@ function Part({ name, score }: { name: string; score: number }) {
 
 export function ResultSheet() {
   const result = useGame((s) => s.result)
+  const count = useGame((s) => (s.hand?.kind === 'bottle' ? (s.hand.count ?? 1) : 1))
   if (!result) return null
   const { report: r, best } = result
   const good = r.notes.filter((n) => n.good)
-  const improve = r.notes.filter((n) => !n.good)
+  const improve = r.notes.filter((n) => !n.good).map((n) => remark(n, r))
+  // Only when nothing is wrong any more does it say what separates it from a hundred.
+  const missing = improve.length > 0 ? [] : r.notes.flatMap((n) => nearly(n, r) ?? [])
+  const advice = improve.length > 0 ? improve : missing.length > 0 ? missing : [t.result.perfect]
   const title = t.result.title(t.grades[gradeOf(r.quality)], t.potions[r.potion].name)
   const usable = r.quality >= BALANCE.acceptFrom
   // A very good brew and a very bad one have their moment over the bottle first, see src/world/fx/Moments.tsx.
@@ -65,6 +77,7 @@ export function ResultSheet() {
         {r.quality >= 100 && <Plume />}
         {best && <span className="best">{t.result.best}</span>}
       </p>
+      {count > 1 && <p className="alike">{t.batch.alike(count)}</p>}
       <div className="parts">
         <Part name={t.result.strength} score={r.strength} />
         <Part name={t.result.purity} score={r.purity} />
@@ -80,11 +93,15 @@ export function ResultSheet() {
           </ul>
         </>
       )}
-      <h3>{t.result.change}</h3>
-      <ul className="remarks change">{improve.length > 0 ? improve.map((n) => <li key={n.about}>{remark(n, r)}</li>) : <li>{t.result.perfect}</li>}</ul>
+      <h3>{missing.length > 0 ? t.result.last : t.result.change}</h3>
+      <ul className="remarks change">
+        {advice.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
       <div className="choices">
         <button type="button" className={`board${usable ? ' main' : ''}`} onClick={() => closeResult(true)}>
-          {t.result.keep}
+          {t.result.keep(count)}
         </button>
         <button type="button" className={usable ? 'board plain' : 'board main'} onClick={() => closeResult(false)}>
           {t.result.pourAway}

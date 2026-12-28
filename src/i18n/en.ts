@@ -24,6 +24,23 @@ const same = (text: string): PerPotion => ({ feverDraught: text, fieldTonic: tex
 /** "3 handfuls", "1 handful" */
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
+const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'] as const
+/** Hours in words, to the half hour: "two hours", "an hour and a half", "three and a half hours". */
+const hours = (n: number): string => {
+  const [whole, half] = [Math.floor(n), n % 1 > 0]
+  if (whole === 1) return half ? 'an hour and a half' : 'an hour'
+  return `${NUMBERS[whole]}${half ? ' and a half' : ''} hours`
+}
+/** The clock in words, to the half hour: "half past nine in the morning", "noon". */
+const oclock = (hour: number): string => {
+  const at = (Math.round(hour * 2) / 2) % 24
+  if (at === 0) return 'midnight'
+  if (at === 12) return 'noon'
+  const said = `${at % 1 ? 'half past ' : ''}${NUMBERS[Math.floor(at) % 12 || 12]}`
+  return `${said} ${at < 4.5 || at >= 21.5 ? 'at night' : at < 12 ? 'in the morning' : at < 17.5 ? 'in the afternoon' : 'in the evening'}`
+}
+const upper = (s: string): string => s[0]!.toUpperCase() + s.slice(1)
+
 const measureOf = {
   willowBark: (n: number) => count(n, 'handful', 'handfuls'),
   woodAsh: (n: number) => count(n, 'scoop', 'scoops'),
@@ -323,6 +340,35 @@ export const en = {
   sky: { clear: 'clear sky', cloudy: 'clouds', mist: 'mist', wind: 'strong wind', rain: 'rain', storm: 'a thunderstorm' } satisfies Record<Weather, string>,
   clock: (part: string, sky: string) => `${part}, ${sky}`,
 
+  /** How long a brew takes on the clock, before and after. */
+  time: {
+    /** On the recipe, at the shelf before he begins, and with an order. */
+    takes: (n: number) => `Takes about ${hours(n)}.`,
+    until: (n: number, hour: number) => `About ${hours(n)}, until about ${oclock(hour)}.`,
+    order: (one: number, n: number, batch: number) => (n === 1 ? `about ${hours(one)} of work` : `about ${hours(batch)} as one batch, ${hours(one * n)} one by one`),
+    /** Only said when it matters: the wish of whoever ordered it, and the working day of Bram. */
+    right: (who: string) => `Just the hour that ${who} asked for.`,
+    bram: 'Bram will have put the hammer down.',
+    /** When the bottle is filled. */
+    gone: (n: number) => `${upper(hours(n))} ${n === 1 ? 'has' : 'have'} gone by.`,
+    now: (hour: number) => `It is about ${oclock(hour)}.`,
+    letters: 'A new morning has brought new letters.',
+  },
+
+  batch: {
+    howMany: 'How many bottles?',
+    of: (n: number) => (n === 1 ? 'one bottle' : `${NUMBERS[n]} bottles`),
+    fills: (n: number) => `for ${NUMBERS[n]} bottles`,
+    alike: (n: number) => `${upper(NUMBERS[n]!)} bottles, and one as good as the other.`,
+    /** On the page of the recipe, once he may. */
+    larger: {
+      feverDraught: 'For two or three bottles at once, take more of everything alike. A full pot warms slowly and cools slowly, wants more wood, and its bottom spoils before the glass shows it.',
+      fieldTonic: 'For two or three bottles at once, take more of everything alike. A full pot takes long to boil, wants more wood, and its bottom scorches before the glass shows it.',
+      rustRemover: 'For two or three bottles at once, take more of everything alike. A full still wants a lower flame, and spits when it is hurried.',
+    } satisfies PerPotion,
+    longer: (two: number, three: number) => `Two take about ${hours(two)}, three about ${hours(three)}.`,
+  },
+
   hud: {
     openLedger: 'Ledger',
     openSettings: 'Settings',
@@ -337,7 +383,7 @@ export const en = {
     ingredient: (measure: string, name: string) => `${measure} of ${name.toLowerCase()}`,
     ground: { whole: 'whole', coarse: 'coarse', medium: 'half ground', fine: 'finely ground', dust: 'ground to dust' } satisfies Record<GrindWord, string>,
     brew: (potion: string) => `A warm brew of ${potion}`,
-    bottle: (potion: string, grade: string) => `${potion}, ${grade.toLowerCase()}`,
+    bottle: (potion: string, grade: string, n: number) => `${n > 1 ? `${n} bottles of ` : ''}${potion}, ${grade.toLowerCase()}`,
   },
 
   station: {
@@ -376,6 +422,7 @@ export const en = {
       empty: 'Empty pot',
       contents: (measure: string, name: string, water: string) => `${measure} of ${name.toLowerCase()}, ${water}`,
       onlyWater: (water: string) => water,
+      waterMore: (n: number) => `Add ${n} ladles`,
       emptyPot: 'The pot is empty.',
       dry: 'Dry logs',
       damper: 'Damper',
@@ -446,11 +493,12 @@ export const en = {
     strength: 'Strength',
     purity: 'Purity',
     proportions: 'Proportions',
-    keep: 'Keep the bottle',
+    keep: (n: number) => (n === 1 ? 'Keep the bottle' : 'Keep the bottles'),
     pourAway: 'Pour it away',
     best: 'Your best so far.',
     went: 'What went well',
     change: 'What to change',
+    last: 'What the last points are missing',
     perfect: 'Nothing to change. Write this one down.',
   },
 
@@ -476,6 +524,30 @@ export const en = {
       thin: (recipe: string) => `Too much water. The Ledger says ${recipe}.`,
       thick: (recipe: string) => `Too little water. The Ledger says ${recipe}.`,
     } as Record<ProportionReason, (recipe: string) => string>,
+    /** For a part that is good, and not yet perfect. */
+    nearly: {
+      strength: {
+        right: () => '',
+        short: (i: IngredientId) => (i === 'vinegar' ? 'A few drops more, and it would be as strong as it gets.' : 'A few breaths longer, and it would be as strong as it gets.'),
+        cool: () => 'A little more heat would have drawn out the rest.',
+        coarse: () => 'A little finer, and it would have given up the rest.',
+        vessel: () => 'It belongs in another vessel.',
+      } as Record<StrengthReason, (i: IngredientId) => string>,
+      purity: {
+        right: () => '',
+        hot: () => 'For a moment it was a little too hot.',
+        cloudy: () => 'There is a breath of dust in it. A turn or two less with the pestle.',
+        long: (i: IngredientId) => `A trace of bitterness. ${i === 'woodAsh' ? 'Bring it to the boil faster' : 'Heat it faster'}, and stop the moment it is strong.`,
+        rushed: () => 'For a moment it ran a little too fast.',
+        dregs: () => 'The last few drops were too many.',
+        vessel: () => 'It belongs in another vessel.',
+      } as Record<PurityReason, (i: IngredientId) => string>,
+      proportions: {
+        right: () => '',
+        thin: (recipe: string) => `A little less water. The Ledger says ${recipe}.`,
+        thick: (recipe: string) => `A little more water. The Ledger says ${recipe}.`,
+      } as Record<ProportionReason, (recipe: string) => string>,
+    },
   },
 
   ledger: {

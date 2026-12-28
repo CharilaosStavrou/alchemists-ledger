@@ -3,18 +3,20 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { BALANCE, INGREDIENT_IDS, type IngredientId, type PotionId, type Window } from '../data/balance'
 import { BREW_COLOUR, brewRgb, cssRgb } from '../data/look'
 import { t } from '../i18n'
-import { TRADE } from '../data/trade'
+import { THINGS, TRADE } from '../data/trade'
+import { bottlesOf, hoursFor } from '../sim/batch'
 import { useStationActions, type StationAction } from '../input/actions'
 import { dampShare } from '../sim/cauldron'
 import { type Gear, gearOf } from '../sim/gear'
-import { partOf } from '../sim/day'
+import { hourOf, partOf } from '../sim/day'
 import { cleanRate, contents as inStill } from '../sim/alembic'
 import { grindWord, GRIND_WORDS } from '../sim/mortar'
 import { headedPot, headedStill, potLook, stillLook } from '../sim/readings'
 import { gradeOf } from '../sim/scoring'
 import { airOf } from '../sim/weather'
-import { tooGoodFor, workNow } from '../trade/trade'
+import { mayBuy, tooGoodFor, wishOf, workNow } from '../trade/trade'
 import {
+  bottlesNow,
   dampOf,
   dryLogs,
   emptyHands,
@@ -22,9 +24,11 @@ import {
   gearNow,
   lateWishes,
   goalsFor,
+  ladlesFor,
   type Goal,
   leaveStation,
   mayRest,
+  mostBottles,
   potAddCharge,
   potAddLog,
   potAddWater,
@@ -35,6 +39,7 @@ import {
   potTurnDamper,
   pointsToChain,
   restUntil,
+  roomNow,
   scoopFromMortar,
   sendBottle,
   sendOff,
@@ -50,7 +55,7 @@ import {
 import { nextOpenRequest } from '../state/progress'
 import type { StationId } from '../world/layout'
 import { controls, onScreen } from '../world/runtime'
-import { GrainIcon, Key } from './icons'
+import { BottlesIcon, GrainIcon, Key } from './icons'
 import { benchPotion } from './Ledger'
 import { orderOf } from './Orders'
 import { Thermometer } from './Thermometer'
@@ -159,14 +164,39 @@ function Slip({ potion, now }: { potion: PotionId; now?: string }) {
   )
 }
 
+/** How long it will take, and what the clock will show by then. More is only said when it matters for the choice. */
+function Plan({ potion, bottles }: { potion: PotionId; bottles: number }) {
+  const time = useGame((s) => s.world.time)
+  const trade = useGame((s) => s.trade)
+  const hours = hoursFor(potion, bottles)
+  const then = time + hours
+  const order = trade.open.find((o) => o.id === trade.chosen && TRADE.letters[o.id].potion === potion)
+  const wish = order ? wishOf(order) : null
+  const { starts, ends } = BALANCE.bram
+  const closes = hourOf(time) > starts && hourOf(time) < ends && hourOf(then) > ends && THINGS.some((id) => mayBuy(trade, id))
+  return (
+    <p className="plan" data-hours={hours}>
+      {t.time.until(hours, hourOf(then))} {order && wish === partOf(then) ? t.time.right(t.people[TRADE.letters[order.id].who].name) : closes ? t.time.bram : null}
+    </p>
+  )
+}
+
 function ShelfBench() {
   const hand = useGame((s) => s.hand)
   const open = useGame((s) => nextOpenRequest(s.progress) ?? benchPotion(s.trade))
   const order = useGame((s) => s.trade.open.find((o) => o.id === s.trade.chosen))
   const [picked, setPicked] = useState<IngredientId>(open ? BALANCE.potions[open].ingredient : 'willowBark')
   const [measures, setMeasures] = useState(3)
+  const [bottles, setBottles] = useState(1)
+  const most = useGame(mostBottles)
+  const room = useGame(roomNow)
   const text = t.ingredients[picked]
-  const change = (by: number) => setMeasures((n) => Math.max(1, Math.min(BALANCE.limits.measures, n + by)))
+  // For several bottles everything grows alike, so what he has measured out for one is taken as often.
+  const change = (by: number) => setMeasures((n) => Math.max(bottles, Math.min(room, n + by * bottles)))
+  const makeFor = (n: number) => {
+    setMeasures((m) => Math.max(n, Math.min(room, Math.round(m / bottles) * n)))
+    setBottles(n)
+  }
 
   if (hand) {
     const own = hand.kind === 'ingredient'
@@ -176,10 +206,11 @@ function ShelfBench() {
     <Bench
       says={order ? t.orders.bench(t.people[TRADE.letters[order.id].who].name, orderOf({ id: order.id, wants: order.wants - order.sent.length }), TRADE.letters[order.id].least) : null}
       tools={[
-        { key: '←', label: t.station.shelf.less, run: () => change(-1), disabled: measures <= 1 },
-        { key: '→', label: t.station.shelf.more, run: () => change(1), disabled: measures >= BALANCE.limits.measures },
+        { key: '←', label: t.station.shelf.less, run: () => change(-1), disabled: measures <= bottles },
+        { key: '→', label: t.station.shelf.more, run: () => change(1), disabled: measures + bottles > room },
         { key: 'E', label: t.station.shelf.take(`${text.measure(measures)}`), run: () => takeIngredient(picked, measures), main: true },
         ...INGREDIENT_IDS.map((id, i) => ({ key: String(i + 1), label: t.ingredients[id].name, run: () => setPicked(id), silent: true })),
+        ...(most > 1 ? [{ key: 'B', label: t.batch.howMany, run: () => makeFor((bottles % most) + 1), silent: true }] : []),
       ]}
     >
       <div className="jars" role="radiogroup" aria-label={t.stations.shelf.name}>
@@ -192,6 +223,19 @@ function ShelfBench() {
             <span>{t.ingredients[id].about}</span>
           </button>
         ))}
+      </div>
+      <div className="planned">
+        {most > 1 && (
+          <div className="batches" role="radiogroup" aria-label={t.batch.howMany}>
+            {Array.from({ length: most }, (_, i) => i + 1).map((n) => (
+              <button key={n} type="button" role="radio" aria-checked={bottles === n} aria-label={t.batch.of(n)} data-bottles={n} className={bottles === n ? 'is-picked' : undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => makeFor(n)}>
+                <BottlesIcon count={n} />
+              </button>
+            ))}
+            <Key name="B" />
+          </div>
+        )}
+        <Plan potion={potionOf(picked)} bottles={bottles} />
       </div>
     </Bench>
   )
@@ -251,6 +295,13 @@ export function weatherNote(s: ReturnType<typeof useGame.getState>): string | nu
   return s.world.damp > BALANCE.weather.damp ? text.damp : null
 }
 
+/** ", for two bottles", once there is enough in it for more than one. */
+const fillsOf = (g: ReturnType<typeof useGame.getState>, vessel: 'cauldron' | 'alembic'): string => {
+  const { charge, water } = g.brewery[vessel]
+  const n = charge ? Math.min(mostBottles(g), bottlesOf({ ...charge, vessel, water })) : 1
+  return n > 1 ? `, ${t.batch.fills(n)}` : ''
+}
+
 function CauldronBench() {
   const pointed = useGame(pointsToChain)
   const windy = useGame((g) => airOf(g.world).wind > BALANCE.weather.windy)
@@ -261,11 +312,14 @@ function CauldronBench() {
   const s = useGame((g) => g.brewery.cauldron)
   const hand = useGame((g) => g.hand)
   const { charge } = s
+  const ladles = useGame((g) => ladlesFor(g, 'cauldron'))
+  const room = useGame(roomNow)
+  const fills = useGame((g) => fillsOf(g, 'cauldron'))
   const holding = hand?.kind === 'ingredient' ? hand.portion : null
   const potion = charge ? potionOf(charge.ingredient) : holding ? potionOf(holding.ingredient) : null
   const text = t.station.cauldron
   const contents = charge
-    ? text.contents(t.ingredients[charge.ingredient].measure(charge.measures), t.ingredients[charge.ingredient].name, t.water(s.water))
+    ? text.contents(t.ingredients[charge.ingredient].measure(charge.measures), t.ingredients[charge.ingredient].name, t.water(s.water)) + fills
     : s.water > 0
       ? text.onlyWater(t.water(s.water))
       : text.emptyPot
@@ -280,7 +334,7 @@ function CauldronBench() {
         }
         says={contents}
         tools={[
-          { key: '1', label: text.water, run: potAddWater, disabled: s.water >= BALANCE.limits.water, main: charge !== null && s.water === 0 },
+          { key: '1', label: ladles > 1 ? text.waterMore(ladles) : text.water, run: potAddWater, disabled: s.water >= room, main: charge !== null && s.water === 0 },
           { key: '2', label: text.charge, run: potAddCharge, disabled: !holding || charge !== null, main: holding !== null && charge === null },
           { key: '3', label: text.addLog, run: potAddLog, disabled: s.fuel >= BALANCE.cauldron.maxLogs },
           { key: '4', label: text.removeLog, run: potRemoveLog, disabled: s.fuel <= 0 },
@@ -325,11 +379,14 @@ function AlembicBench() {
   const owned = useGame((g) => g.trade.owned)
   const gear = gearOf(owned)
   const { charge } = s
+  const ladles = useGame((g) => ladlesFor(g, 'alembic'))
+  const room = useGame(roomNow)
+  const fills = useGame((g) => fillsOf(g, 'alembic'))
   const holding = hand?.kind === 'ingredient' ? hand.portion : null
   const potion = charge ? potionOf(charge.ingredient) : holding ? potionOf(holding.ingredient) : null
   const text = t.station.alembic
   const contents = charge
-    ? t.station.cauldron.contents(t.ingredients[charge.ingredient].measure(charge.measures), t.ingredients[charge.ingredient].name, t.water(s.water))
+    ? t.station.cauldron.contents(t.ingredients[charge.ingredient].measure(charge.measures), t.ingredients[charge.ingredient].name, t.water(s.water)) + fills
     : s.water > 0
       ? t.station.cauldron.onlyWater(t.water(s.water))
       : text.emptyStill
@@ -344,7 +401,7 @@ function AlembicBench() {
         }
         says={contents}
         tools={[
-          { key: '1', label: text.water, run: stillAddWater, disabled: s.water >= BALANCE.limits.water || s.collected > 0, main: charge !== null && s.water === 0 && s.collected === 0 },
+          { key: '1', label: ladles > 1 ? t.station.cauldron.waterMore(ladles) : text.water, run: stillAddWater, disabled: s.water >= room || s.collected > 0, main: charge !== null && s.water === 0 && s.collected === 0 },
           { key: '2', label: text.charge, run: stillAddCharge, disabled: !holding || charge !== null, main: holding !== null && charge === null },
           { key: '↑', label: text.raise, run: () => stillTurnFlame(1), disabled: s.flame >= 1 },
           { key: '↓', label: text.lower, run: () => stillTurnFlame(-1), disabled: s.flame <= 0 },
@@ -380,9 +437,10 @@ function Flame({ level }: { level: number }) {
 
 function BottlingBench() {
   const hand = useGame((s) => s.hand)
+  const n = useGame(bottlesNow)
   useEffect(() => () => void (controls.hold = false), [])
   if (hand?.kind === 'brew')
-    return <Bench says={describeHand(hand)} tools={[{ key: 'E', label: t.station.bottling.pour, hold: (down) => void (controls.hold = down), main: true }]} />
+    return <Bench says={`${describeHand(hand)}${n > 1 ? `, ${t.batch.fills(n)}` : ''}`} tools={[{ key: 'E', label: t.station.bottling.pour, hold: (down) => void (controls.hold = down), main: true }]} />
   return <Bench says={hand?.kind === 'bottle' ? t.station.bottling.already : t.station.bottling.empty} tools={[]} />
 }
 
@@ -441,7 +499,7 @@ function DeliveryBench() {
 
 export function describeHand(hand: NonNullable<ReturnType<typeof useGame.getState>['hand']>): string {
   if (hand.kind === 'brew') return t.hand.brew(t.potions[potionOf(hand.brew.ingredient)].name)
-  if (hand.kind === 'bottle') return t.hand.bottle(t.potions[hand.report.potion].name, t.grades[gradeOf(hand.report.quality)])
+  if (hand.kind === 'bottle') return t.hand.bottle(t.potions[hand.report.potion].name, t.grades[gradeOf(hand.report.quality)], hand.count ?? 1)
   const { ingredient, measures, fineness } = hand.portion
   const text = t.ingredients[ingredient]
   const what = t.hand.ingredient(text.measure(measures), text.name)

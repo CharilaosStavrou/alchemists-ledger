@@ -33,11 +33,14 @@ const widthAt = (y: number): number => {
   return INSIDE[INSIDE.length - 1]![1]
 }
 
+/** How full the pot is, 0 to 1. One bottle fills it to two thirds, as it always has, and three nearly to the rim. */
+export const potFill = (water: number): number => (water <= 4 ? water / 6 : 0.667 + ((water - 4) / (BALANCE.limits.water - 4)) * 0.4)
+
 /** Height of the liquid, or null when the pot is empty. */
 const liquidLevel = (): number | null => {
   const { water, charge } = useGame.getState().brewery.cauldron
   if (water === 0 && !charge) return null
-  return FLOOR + 0.06 + (water / BALANCE.limits.water) * 0.25 + (charge ? 0.012 : 0)
+  return FLOOR + 0.06 + potFill(water) * 0.25 + (charge ? 0.012 : 0)
 }
 
 export const firePower = (): number => useGame.getState().brewery.cauldron.fire

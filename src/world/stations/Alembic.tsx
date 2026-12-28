@@ -68,6 +68,9 @@ const burning = (): number => burner.now
 /** A weak flame is a small dim tongue on the wick, a strong one reaches the glass and is bright. */
 const [LEAST, GLOW] = [[0.3, 0.06], [0.85, 1.7]] as const
 
+/** How full the still is, 0 to 1. One bottle fills it to two thirds, and three to where the glass is widest. */
+const stillFill = (volume: number): number => (volume <= 5 ? volume / 7 : 0.714 + ((volume - 5) / 10) * 0.286)
+
 export function Alembic() {
   const level = useLevel()
   const { mirror } = roomSeen(useThree((s) => s.gl))
@@ -89,7 +92,7 @@ export function Alembic() {
     charge.current.visible = volume > 0
     boil.level = null
     if (volume > 0) {
-      const high = 0.3 + 0.03 + Math.min(1, (volume / 7) * (1 - s.collected * 0.92)) * 0.155
+      const high = 0.3 + 0.03 + Math.min(1, stillFill(volume) * (1 - s.collected * 0.92)) * 0.155
       parts.charge.fill(high)
       const brown = s.charge?.ingredient ?? null
       const [r, g, b] = brown === 'vinegar' ? [138, 75, 31] : brewRgb(brown, { tint: brown ? Math.min(1, s.collected + 0.35) : 0, murk: 0.1, cloud: 0 })

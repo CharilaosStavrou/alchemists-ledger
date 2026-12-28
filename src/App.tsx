@@ -15,6 +15,7 @@ import { Passage } from './ui/Passage'
 import { SettingsSheet } from './ui/Settings'
 import { AnswerSheet, ReplySheet, ResultSheet } from './ui/Sheets'
 import { Counter } from './ui/Counter'
+import { Lapse } from './ui/Lapse'
 import { Rise } from './ui/Rise'
 import { LoadingBar } from './ui/Loading'
 import { Talk } from './ui/Talk'
@@ -101,6 +102,7 @@ export function App() {
       <Talk />
       <Counter />
       <Hud />
+      <Lapse />
       <TitleScreen />
       <Words />
       <Ledger />

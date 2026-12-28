@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react'
 import { POTION_IDS, type PotionId } from '../data/balance'
 import { type LetterId, THINGS, TRADE, type ThingId } from '../data/trade'
 import { t } from '../i18n'
+import { hoursFor } from '../sim/batch'
 import { chooseOrder, declineOrder, useGame } from '../state/game'
 import { pointsFor } from '../trade/levels'
 import { lateDays } from '../trade/mornings'
@@ -16,7 +17,8 @@ export const signed = (id: LetterId): string => {
 export const orderOf = (o: Pick<Order, 'id' | 'wants'>): string => t.orders.what(o.wants, t.potions[TRADE.letters[o.id].potion].name)
 
 function OrderLetter({ order, today, chosen }: { order: Order; today: number; chosen: boolean }) {
-  const { least, price, days } = TRADE.letters[order.id]
+  const { least, price, days, potion } = TRADE.letters[order.id]
+  const left = order.wants - order.sent.length
   // To say no takes two clicks, because the letter does not come back.
   const [sure, setSure] = useState(false)
   const late = lateDays(order, today)
@@ -38,6 +40,7 @@ function OrderLetter({ order, today, chosen }: { order: Order; today: number; ch
         <li>{t.orders.least(least)}</li>
         <li className={late > 0 ? 'is-late' : undefined}>{late > 0 ? t.orders.late(late) : t.orders.due(order.day + days - today)}</li>
         {wish && <li>{t.wishes[wish]}</li>}
+        <li>{t.time.order(hoursFor(potion, 1), left, hoursFor(potion, left))}</li>
         <li className="pays">
           <Coin />
           {t.orders.price(price, order.wants)}

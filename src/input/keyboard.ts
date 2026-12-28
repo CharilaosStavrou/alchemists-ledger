@@ -1,5 +1,5 @@
 import { THINGS } from '../data/trade'
-import { buyThing, canWalk, closeLedger, endTalk, finishRising, handOver, leaveStation, lookAtCounter, nextLine, openLedger, setSettingsOpen, use, useGame } from '../state/game'
+import { buyThing, canWalk, closeLedger, endTalk, finishRising, handOver, hurryLapse, leaveStation, lookAtCounter, nextLine, openLedger, setSettingsOpen, use, useGame } from '../state/game'
 import { controls, view } from '../world/runtime'
 import { actionFor, type StationAction } from './actions'
 
@@ -15,7 +15,7 @@ const WALK: Record<string, ['forward' | 'side', number]> = {
 }
 
 /** The name printed on a button for each physical key. */
-const LABEL: Record<string, string> = { KeyE: 'E', KeyX: 'X', Space: 'Space', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', KeyW: '↑', KeyS: '↓', KeyA: '←', KeyD: '→' }
+const LABEL: Record<string, string> = { KeyE: 'E', KeyX: 'X', KeyB: 'B', Space: 'Space', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', KeyW: '↑', KeyS: '↓', KeyA: '←', KeyD: '→' }
 const labelOf = (code: string): string | undefined => LABEL[code] ?? /^(?:Digit|Numpad)(\d)$/.exec(code)?.[1]
 
 const down = new Set<string>()
@@ -40,6 +40,15 @@ export function letGo(): void {
 function onKeyDown(e: KeyboardEvent): void {
   const s = useGame.getState()
   if (e.ctrlKey || e.metaKey || e.altKey || s.phase !== 'play') return
+  // The hours go by. The usual keys make them hurry, and whoever wants to walk on already holds the key for it.
+  if (s.lapse) {
+    if (WALK[e.code]) {
+      e.preventDefault()
+      down.add(e.code)
+      readWalk()
+    } else if (!e.repeat && ['KeyE', 'Enter', 'Space', 'Escape'].includes(e.code)) hurryLapse()
+    return
+  }
   const covered = s.settingsOpen || s.result !== null || s.reply !== null || s.answer !== null || s.closing === 'showing'
 
   if (e.code === 'Escape') {

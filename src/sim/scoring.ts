@@ -13,7 +13,7 @@ export type ProportionReason = 'right' | 'thin' | 'thick'
 export type BrewNote =
   | { about: 'strength'; good: boolean; reason: StrengthReason; nearly?: StrengthReason }
   | { about: 'purity'; good: boolean; reason: PurityReason; nearly?: PurityReason }
-  | { about: 'proportions'; good: boolean; reason: ProportionReason }
+  | { about: 'proportions'; good: boolean; reason: ProportionReason; nearly?: ProportionReason }
 
 export interface BrewReport {
   potion: PotionId
@@ -90,6 +90,9 @@ export function scoreBrew(b: Brew): BrewReport {
   // Not rounded up: a hundred is only for what has nothing missing.
   const whole = (x: number): number => Math.floor(clamp(x) * 100 + 0.3)
   const praised = (x: number): boolean => whole(x) >= S.praiseFrom
+  /** What is good is praised, and what is wrong is named. What is good but not perfect is praised, and still says what it is missing. */
+  const verdict = <R extends string>(x: number, wrong: () => R): { good: boolean; reason: R | 'right'; nearly?: R } =>
+    praised(x) ? { good: true, reason: 'right', ...(whole(x) < 100 ? { nearly: wrong() } : {}) } : { good: false, reason: wrong() }
   return {
     potion,
     ingredient: b.ingredient,
@@ -98,9 +101,9 @@ export function scoreBrew(b: Brew): BrewReport {
     purity: whole(purity),
     proportions: whole(proportions),
     notes: [
-      { about: 'strength', good: praised(strength), reason: praised(strength) ? 'right' : strengthReason(b), ...(praised(strength) && whole(strength) < 100 ? { nearly: strengthReason(b) } : {}) },
-      { about: 'purity', good: praised(purity), reason: praised(purity) ? 'right' : purityReason(b), ...(praised(purity) && whole(purity) < 100 ? { nearly: purityReason(b) } : {}) },
-      { about: 'proportions', good: praised(proportions), reason: praised(proportions) ? 'right' : error > 0 ? 'thick' : 'thin' },
+      { about: 'strength', ...verdict(strength, () => strengthReason(b)) },
+      { about: 'purity', ...verdict(purity, () => purityReason(b)) },
+      { about: 'proportions', ...verdict(proportions, (): ProportionReason => (error > 0 ? 'thick' : 'thin')) },
     ],
   }
 }

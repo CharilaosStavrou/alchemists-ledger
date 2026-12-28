@@ -3,7 +3,8 @@ import { BALANCE, POTION_IDS, type PotionId } from '../data/balance'
 import { BREW_COLOUR } from '../data/look'
 import { t } from '../i18n'
 import { gradeOf } from '../sim/scoring'
-import { closeLedger, turnTo, useGame, type LedgerPage } from '../state/game'
+import { hoursFor } from '../sim/batch'
+import { closeLedger, mostBottles, turnTo, useGame, type LedgerPage } from '../state/game'
 import { nextOpenRequest } from '../state/progress'
 import { TRADE } from '../data/trade'
 import type { Trade } from '../trade/trade'
@@ -21,6 +22,9 @@ export function recipeMix(potion: PotionId): string {
   return t.ledger.recipeMix(t.ingredients[ingredient].measure(measures), t.ingredients[ingredient].name, t.water(water))
 }
 
+/** Once he may make several bottles at once: how long that takes, and what changes. */
+const Larger = ({ children }: { children: ReactNode }) => (useGame((s) => mostBottles(s) > 1) ? <p className="takes">{children}</p> : null)
+
 function Recipes({ potion }: { potion: PotionId }): [ReactNode, ReactNode] {
   const p = t.potions[potion]
   return [
@@ -28,6 +32,8 @@ function Recipes({ potion }: { potion: PotionId }): [ReactNode, ReactNode] {
       <h2>{p.name}</h2>
       <p className="use">{p.use}</p>
       <RecipeDrawing potion={potion} />
+      <p className="takes">{t.time.takes(hoursFor(potion, 1))}</p>
+      <Larger>{t.batch.longer(hoursFor(potion, 2), hoursFor(potion, 3))}</Larger>
     </>,
     <>
       <p className="mix">{recipeMix(potion)}</p>
@@ -40,6 +46,7 @@ function Recipes({ potion }: { potion: PotionId }): [ReactNode, ReactNode] {
         <i style={{ backgroundColor: BREW_COLOUR[BALANCE.potions[potion].ingredient] }} />
         <span>{p.ready}</span>
       </p>
+      <Larger>{t.batch.larger[potion]}</Larger>
     </>,
   ]
 }

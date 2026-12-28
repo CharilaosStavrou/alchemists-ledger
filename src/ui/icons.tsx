@@ -275,3 +275,18 @@ export const Plume = () => (
     <path d="M21 15c3 1 4 3 4 6 0 2-2 4-4 4s-4-2-4-4c0-3 1-5 4-6z" fill="#1c2060" />
   </svg>
 )
+
+/** One, two or three small bottles, side by side. */
+export function BottlesIcon({ count }: { count: number }) {
+  return (
+    <svg className="bottles" viewBox={`0 0 ${count * 20 + 4} 32`} height="32" width={count * 20 + 4} aria-hidden="true">
+      {Array.from({ length: count }, (_, i) => (
+        <g key={i} transform={`translate(${i * 20 + 12} 0)`}>
+          <path d="M-3 7v7c-7 4-7 15 0 15h6c7 0 7-11 0-15V7z" fill="currentColor" opacity="0.32" />
+          <path d="M-3 7v7c-7 4-7 15 0 15h6c7 0 7-11 0-15V7M-4.500 7h9" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M-2.200 2.500h4.400V7h-4.400z" fill="currentColor" />
+        </g>
+      ))}
+    </svg>
+  )
+}

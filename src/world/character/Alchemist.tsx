@@ -12,7 +12,7 @@ import { dot } from '../materials'
 import { useLevel } from '../quality'
 import { player, pouring, pulse, since } from '../runtime'
 import { pestleNow } from '../stations/Mortar'
-import { brewColour, CarriedBottle } from '../stations/Bottling'
+import { brewColour, CarriedBottle, CarriedCrate } from '../stations/Bottling'
 import { turn } from './arms'
 import { CUPPED, FLAT, HAND_BONES, lay, readHand, ROUND, type Grip, type Hand } from './hands'
 import { BLOCKS } from '../sky/beam'
@@ -56,6 +56,7 @@ export function Alchemist() {
   const dish = useRef<THREE.Group>(null!)
   const bucket = useRef<THREE.Group>(null!)
   const flask = useRef<THREE.Group>(null!)
+  const crate = useRef<THREE.Group>(null!)
   const pile = useRef<THREE.Mesh>(null!)
   const under = useRef<(THREE.Mesh | null)[]>([])
 
@@ -207,7 +208,8 @@ export function Alchemist() {
 
     // What is carried is held in front of the chest, and moves with it.
     const chest = bones.spine_03!.getWorldPosition(target.hand).y
-    const single = hand?.kind === 'bottle'
+    const several = hand?.kind === 'bottle' && (hand.count ?? 1) > 1
+    const single = hand?.kind === 'bottle' && !several
     // No lower than the arms can reach with bent elbows.
     carried.current.position.set(single ? 0.03 : 0, chest - (single ? 0.115 : 0.17), single ? -0.31 : -0.33)
     for (const s of ['l', 'r'] as const) {
@@ -233,6 +235,8 @@ export function Alchemist() {
         else if (single) put(x, y - 0.002, z, [0.8, 0, -0.6], [0, 1, 0], CUPPED, w)
         // A bowl or a pail: a hand on either side.
         else if (hand.kind === 'ingredient' && hand.portion.ingredient !== 'vinegar') put(x + right * 0.098, y + 0.036, z, [-right * 0.12, 0, -1], [-right * 0.72, 0.7, 0], CUPPED, w)
+        // A crate: a hand under each end.
+        else if (several) put(x + right * 0.222, y + 0.052, z + 0.02, [-right * 0.1, 0, -1], [-right, 0.25, 0], CUPPED, w)
         else put(x + right * 0.092, y + 0.055, z, [-right * 0.1, 0, -1], [-right, 0.12, 0], CUPPED, w)
       }
       // With empty hands he leans on the shelf, and steadies the mortar while the other hand has the pestle.
@@ -269,7 +273,16 @@ export function Alchemist() {
     carried.current.visible = hand !== null && motion.carry > 0.3 && !(station === 'bottling' && hand.kind === 'brew')
     dish.current.visible = hand?.kind === 'ingredient' && hand.portion.ingredient !== 'vinegar'
     bucket.current.visible = hand?.kind === 'brew' || (hand?.kind === 'ingredient' && hand.portion.ingredient === 'vinegar')
-    flask.current.visible = hand?.kind === 'bottle'
+    flask.current.visible = single
+    crate.current.visible = several
+    if (several) {
+      const [, ...bottles] = crate.current.children
+      const { count = 1 } = hand
+      bottles.forEach((bottle, i) => {
+        bottle.visible = i < count
+        bottle.position.x = (i - (count - 1) / 2) * 0.142
+      })
+    }
     if (hand?.kind === 'ingredient') {
       const hue = INGREDIENT_LOOK[hand.portion.ingredient]
       looks.pile.color.set(hue.whole).lerp(scratch.set(hue.dust), 0.2 + hand.portion.fineness * 0.8).multiplyScalar(2.2)
@@ -293,6 +306,9 @@ export function Alchemist() {
         </group>
         <group ref={flask}>
           <CarriedBottle material={liquid} />
+        </group>
+        <group ref={crate}>
+          <CarriedCrate material={liquid} />
         </group>
       </group>
       {/* The robe shades the floor softly, and each foot darkens it where it stands. */}

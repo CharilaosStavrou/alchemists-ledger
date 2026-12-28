@@ -1,3 +1,4 @@
+import { potFill } from '../stations/Cauldron'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -43,7 +44,7 @@ function watch(s: GameState, before: GameState): void {
   if (s.risen && s.risen !== before.risen) begin('rise', [player.x, 0.05, player.z], GOLD, s.risen.rank ? 2.7 : 2.2)
   const [pot, was] = [s.brewery.cauldron, before.brewery.cauldron]
   if (pot.charge && was.charge && pot !== was) {
-    const at = [POT.x, 0.72 + (pot.water / BALANCE.limits.water) * 0.2, POT.z] as const
+    const at = [POT.x, 0.72 + potFill(pot.water) * 0.2, POT.z] as const
     if (spoiled(pot) > spoiledFrom && spoiled(was) <= spoiledFrom) begin('poof', at, screen([40, 32, 26]), 1)
     else if (pot.extracted >= potReady && was.extracted < potReady && spoiled(pot) < spoiledFrom * 0.6) begin('bloom', at, screen(brewRgb(pot.charge.ingredient, potLook(pot))), 1)
   }

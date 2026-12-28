@@ -102,6 +102,8 @@ export const BALANCE = {
     dayEnd: 18,
     /** Real seconds a rest takes, however long the night is. */
     restSeconds: 9,
+    /** And how long the light takes to move on when a bottle is filled. */
+    lapseSeconds: 4.2,
   },
 
   /** The day of the blacksmith, in hours, and how fast he walks, in metres per second. */

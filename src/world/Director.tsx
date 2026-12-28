@@ -1,8 +1,9 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { BALANCE } from '../data/balance'
 import { createClock } from '../sim/clock'
-import { advanceBrewery, advanceRest, advanceWorld, arrive, canWalk, corkBottle, finishPassing, isPaused, useGame, type GameState } from '../state/game'
+import { advanceBrewery, advanceLapse, advanceRest, advanceWorld, arrive, bottlesNow, canWalk, corkBottle, finishPassing, isPaused, useGame, type GameState } from '../state/game'
 import { useSettings } from '../state/settings'
 import { figure } from './character/Alchemist'
 import { BOOK, DESK_TOP, DOOR, DOOR_REACH, EYE_HEIGHT, type Nearby, type Place, STATIONS, TALK_REACH } from './layout'
@@ -18,6 +19,8 @@ const REACH = 3.1
 const HONOUR = { x: -0.15, z: 0.35, away: 1.55 } as const
 const faced = (): number => Math.atan2(player.x - HONOUR.x, player.z - HONOUR.z)
 const POUR_SECONDS = 1.7
+/** Every further bottle of a batch adds this share of it. */
+const POUR_MORE = 0.75
 
 /** The two views of the book: closed on the table, and close over the open page. */
 const TITLE = { from: new THREE.Vector3(BOOK.x + 1.04, DESK_TOP + 0.74, BOOK.z + 0.10), to: new THREE.Vector3(BOOK.x - 0.24, DESK_TOP + 0.10, BOOK.z - 0.10) }
@@ -187,7 +190,7 @@ function pour(s: GameState, dt: number): void {
     if (s.hand?.kind !== 'bottle') pouring.share = 0
     return
   }
-  if (pouring.active) pouring.share = Math.min(1, pouring.share + dt / POUR_SECONDS)
+  if (pouring.active) pouring.share = Math.min(1, pouring.share + dt / (POUR_SECONDS * (1 + POUR_MORE * (bottlesNow(s) - 1))))
   if (pouring.share >= 1) {
     controls.hold = false
     pouring.active = false
@@ -233,6 +236,7 @@ export function Director() {
     walk(s, dt, talk.current)
     advanceWorld(dt * held.speed)
     advanceRest(dt)
+    advanceLapse(dt)
     if (!isPaused(s)) {
       pour(s, dt)
       const pestleWork = s.station === 'mortar' ? Math.max(controls.hold ? 1 : 0, controls.stir) : 0
@@ -266,6 +270,17 @@ export function Director() {
       want.eye.set(2.35 + drift * 0.4, 1.95, 1.75 - Math.abs(drift) * 0.3)
       want.to.set(-1.3 + drift, 1.05, -1.5)
       fov = 58
+    } else if (s.lapse) {
+      // Back from the bench, to where the big window and the floor before it are in view, and the light can be seen to move.
+      if (calm) {
+        want.eye.copy(rig.eye)
+        want.to.copy(rig.to)
+      } else {
+        const drift = THREE.MathUtils.smoothstep(s.lapse.spent, 0, BALANCE.day.lapseSeconds) * 0.34
+        want.eye.set(1.62 - drift, 1.9, -0.92 + drift * 0.4)
+        want.to.set(-2.5, 0.78, 1.95)
+      }
+      fov = calm ? 46 : 58
     } else if (s.risen?.rank) {
       const yaw = faced()
       const [dx, dz] = [-Math.sin(yaw), -Math.cos(yaw)]
@@ -315,7 +330,7 @@ export function Director() {
       fov = 54
     }
 
-    const key = s.phase !== 'play' ? s.phase : s.closing === 'showing' ? 'closing' : s.risen?.rank ? 'play:workshop:risen' : `play:${s.place}:${s.talk ? 'talk' : (s.station ?? '')}`
+    const key = s.phase !== 'play' ? s.phase : s.closing === 'showing' ? 'closing' : s.lapse ? 'play:workshop:lapse' : s.risen?.rank ? 'play:workshop:risen' : `play:${s.place}:${s.talk ? 'talk' : (s.station ?? '')}`
     // Between inside and outside the picture changes in the dark, so nothing has to travel.
     const outside = (k: string) => k.startsWith('play:square')
     const jumped = rig.key !== '' && outside(key) !== outside(rig.key)

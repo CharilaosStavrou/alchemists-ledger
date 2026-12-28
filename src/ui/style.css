@@ -450,6 +450,36 @@ html[data-calm] .board.is-fresh { animation: none; }
 .jar span { display: block; line-height: 1.22; font-size: 1rem; color: #4a311d; }
 .jar.is-picked { opacity: 1; background-color: #f2dfb2; box-shadow: 0 0 0 3px var(--gold), 0 4px 12px rgb(0 0 0 / 0.5); }
 
+/* How many bottles, and how long that takes. */
+.planned { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.4rem 0.7rem; flex-basis: 100%; }
+.plan { padding: 0.3rem 1rem 0.35rem; border-radius: var(--hand-cut); background: rgb(26 14 7 / 0.9); box-shadow: 0 2px 8px rgb(0 0 0 / 0.4); color: #f8e7c0; text-align: center; text-wrap: balance; max-width: min(44rem, 100%); }
+.batches { display: flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.6rem 0.25rem 0.3rem; border-radius: var(--hand-cut); background: rgb(26 14 7 / 0.9); box-shadow: 0 2px 8px rgb(0 0 0 / 0.4); }
+.batches button { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0.2rem 0.45rem; border-radius: 8px; color: #cdb58a; }
+.batches button.is-picked { background: #f0dcae; color: var(--ink); box-shadow: inset 0 0 0 2px var(--gold); }
+.batches .bottles { display: block; }
+
+/* The hours go by after a bottle is filled: two lines over the room, and nothing else. */
+.lapse {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  gap: 0.2rem;
+  padding: 0 1.2rem max(7vh, env(safe-area-inset-bottom));
+  color: var(--gold-pale);
+  font-size: 1.35rem;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow: 0 2px 10px #000, 0 0 26px rgb(20 8 2 / 0.9);
+  background: linear-gradient(transparent 58%, rgb(18 8 3 / 0.55));
+  animation: ink 0.7s ease 0.25s both;
+}
+.lapse .gone { font-size: clamp(1.7rem, 4vw, 2.5rem); color: var(--gold); }
+html[data-calm] .lapse { animation: none; }
+
 /* ---------- Paper that lies over the game ---------- */
 
 .veil {
@@ -639,6 +669,8 @@ input[type='range']::-moz-range-thumb { width: 1.35rem; height: 1.35rem; border:
 .steps { counter-reset: step; display: grid; gap: 0.75rem; }
 .steps li { position: relative; padding-left: 2.2rem; line-height: 1.35; }
 .steps li::before { counter-increment: step; content: counter(step); position: absolute; left: 0; top: -0.08em; font: 400 1.4rem / 1 var(--body); color: var(--rubric); }
+.takes { margin-top: 1rem; line-height: 1.35; }
+.page .takes + .takes { margin-top: 0.3rem; }
 .ready { display: flex; align-items: center; gap: 1rem; margin-top: 1.2rem; }
 .ready i { flex: none; width: 3.1rem; height: 3.1rem; border-radius: 46% 54% 51% 49% / 52% 47% 53% 48%; box-shadow: inset 0 0 12px rgb(0 0 0 / 0.28); opacity: 0.94; }
 .turners { display: flex; justify-content: space-between; margin-top: 0.7rem; }

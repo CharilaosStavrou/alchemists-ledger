@@ -14,5 +14,5 @@ export const batchOf = ({ ingredient, measures }: Pick<Portion, 'ingredient' | '
 export const bottlesOf = ({ vessel, ingredient, measures, water }: Pick<Brew, 'vessel' | 'ingredient' | 'measures' | 'water'>): number =>
   whole(vessel === 'cauldron' ? water / recipeOf(ingredient).water : measures / recipeOf(ingredient).measures)
 
-/** Hours on the clock from the first grain to the cork. A larger batch takes longer, but not as long as one after the other. */
-export const hoursFor = (potion: PotionId, bottles: number): number => BALANCE.potions[potion].hours * (1 + moreHours * (bottles - 1))
+/** Hours on the clock from the first grain to the cork, to the half hour. A larger batch takes longer, but not as long as one after the other. */
+export const hoursFor = (potion: PotionId, bottles: number): number => Math.round(BALANCE.potions[potion].hours * (1 + moreHours * (bottles - 1)) * 2) / 2

@@ -249,7 +249,7 @@ function readHand(v: unknown): Hand {
   const brew = readBrew(v.brew)
   if (!brew) return null
   if (v.kind === 'brew') return { kind: 'brew', brew }
-  return v.kind === 'bottle' ? { kind: 'bottle', brew, report: scoreBrew(brew) } : null
+  return v.kind === 'bottle' ? { kind: 'bottle', brew, report: scoreBrew(brew), ...(isNumber(v.count, 2, BALANCE.batch.most) ? { count: Math.floor(v.count) } : {}) } : null
 }
 
 function readProgress(v: unknown): Progress | undefined {
