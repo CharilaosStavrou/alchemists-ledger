@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BALANCE } from '../../src/data/balance'
+import { t } from '../../src/i18n'
 import { hoursFor } from '../../src/sim/batch'
 import { hourOf } from '../../src/sim/day'
 import { newWorld } from '../../src/sim/weather'
@@ -50,6 +51,14 @@ describe('the hours that a brew takes', () => {
     expect(get().world.time).toBeCloseTo(time + 2, 6)
     expect(canWalk(get())).toBe(true)
     expect(get().hand?.kind).toBe('bottle')
+  })
+  it('are told in plain words, and never half an hour wrong', () => {
+    // As it happened in play: half past seven and a bit, and two hours later.
+    const from = 31.533333333333342
+    expect(from + 2 - from).not.toBe(2)
+    expect(t.time.gone(from + 2 - from)).toBe('Two hours have gone by.')
+    expect([1.5, 2.5, 3, 5].map((n) => t.time.takes(n))).toEqual(['Takes about an hour and a half.', 'Takes about two and a half hours.', 'Takes about three hours.', 'Takes about five hours.'])
+    expect([0.1, 6.74, 9.5, 12.2, 13, 17.6, 21.4, 23.8].map((h) => t.time.now(h))).toEqual(['midnight', 'half past six in the morning', 'half past nine in the morning', 'noon', 'one in the afternoon', 'half past five in the evening', 'half past nine at night', 'midnight'].map((w) => `It is about ${w}.`))
   })
   it('go by for a brew that is poured away as well', () => {
     fill(1)

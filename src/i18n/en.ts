@@ -27,7 +27,9 @@ const count = (n: number, one: string, many: string): string => `${n} ${n === 1 
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'] as const
 /** Hours in words, to the half hour: "two hours", "an hour and a half", "three and a half hours". */
 const hours = (n: number): string => {
-  const [whole, half] = [Math.floor(n), n % 1 > 0]
+  // To the half hour first: the difference of two clocks is never quite a round number.
+  const near = Math.round(n * 2) / 2
+  const [whole, half] = [Math.floor(near), near % 1 > 0]
   if (whole === 1) return half ? 'an hour and a half' : 'an hour'
   return `${NUMBERS[whole]}${half ? ' and a half' : ''} hours`
 }
@@ -350,7 +352,7 @@ export const en = {
     right: (who: string) => `Just the hour that ${who} asked for.`,
     bram: 'Bram will have put the hammer down.',
     /** When the bottle is filled. */
-    gone: (n: number) => `${upper(hours(n))} ${n === 1 ? 'has' : 'have'} gone by.`,
+    gone: (n: number) => `${upper(hours(n))} have gone by.`,
     now: (hour: number) => `It is about ${oclock(hour)}.`,
     letters: 'A new morning has brought new letters.',
     waits: 'Your other brew has waited for you, just as it was.',
