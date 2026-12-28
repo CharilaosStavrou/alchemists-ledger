@@ -123,13 +123,24 @@
   "fine/wool.normal.ktx2": 259763
  },
  "village": {
-  "village/village.glb.gz": 3482847,
+  "village/village.glb.gz": 4985753,
   "village/smith.glb.gz": 1796031,
-  "village/round.png": 279212,
+  "village/elsa.glb.gz": 1512007,
+  "village/marta.glb.gz": 1502221,
+  "village/round.png": 299618,
+  "village/bleached.colour.ktx2": 67026,
   "village/cobble.colour.ktx2": 245185,
   "village/cobble.normal.ktx2": 1023004,
   "village/cobble.surface.ktx2": 276862,
-  "village/greens.colour.ktx2": 256224,
+  "village/elsaeye.colour.ktx2": 36521,
+  "village/elsaskin.colour.ktx2": 522694,
+  "village/elsaskin.normal.ktx2": 735410,
+  "village/elsaskin.surface.ktx2": 181570,
+  "village/greens.colour.ktx2": 479713,
+  "village/martaeye.colour.ktx2": 35215,
+  "village/martaskin.colour.ktx2": 558554,
+  "village/martaskin.normal.ktx2": 856237,
+  "village/martaskin.surface.ktx2": 182082,
   "village/masonry.colour.ktx2": 236635,
   "village/masonry.normal.ktx2": 1246068,
   "village/masonry.surface.ktx2": 243310,
@@ -142,7 +153,7 @@
   "village/shingle.colour.ktx2": 234872,
   "village/shingle.normal.ktx2": 1022507,
   "village/shingle.surface.ktx2": 95144,
-  "village/sign.colour.ktx2": 126431,
+  "village/sign.colour.ktx2": 232341,
   "village/smitheye.colour.ktx2": 36977,
   "village/smithhair.colour.ktx2": 475684,
   "village/smithhide.colour.ktx2": 217445,
@@ -160,6 +171,7 @@
   "village/turf.colour.ktx2": 81031,
   "village/turf.normal.ktx2": 79320,
   "village/turf.surface.ktx2": 26834,
-  "village/village.light.ktx2": 1568608
+  "village/village.light.ktx2": 3282559,
+  "village/womanhair.colour.ktx2": 549926
  }
 }

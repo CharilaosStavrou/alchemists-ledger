@@ -6,12 +6,13 @@ import { createClock } from '../sim/clock'
 import { advanceBrewery, advanceLapse, advanceRest, advanceWorld, arrive, bottlesNow, canWalk, corkBottle, finishPassing, isPaused, useGame, type GameState } from '../state/game'
 import { useSettings } from '../state/settings'
 import { figure } from './character/Alchemist'
-import { BOOK, DESK_TOP, DOOR, DOOR_REACH, EYE_HEIGHT, type Nearby, type Place, STATIONS, TALK_REACH } from './layout'
+import { BOOK, DESK_TOP, DOOR, DOOR_REACH, EYE_HEIGHT, type Nearby, type Place, STATIONS, TABLE_REACH, TALK_REACH } from './layout'
 import { type Area, clampCamera, clearView, isFree, movePlayer, nearestStation, WORKSHOP } from './navigation'
-import { bram, closeUp, controls, held, onScreen, player, pouring, since, view } from './runtime'
+import { closeUp, controls, held, onScreen, people, player, pouring, since, view, type Whereabouts } from './runtime'
 import { useEdge } from './square/edge'
 import { smith } from './square/bram/smith'
 import { edgeAt, OUTSIDE, OUTSIDE_AT_NIGHT } from './square/walk'
+import { VILLAGERS } from './square/words'
 
 const WALK_SPEED = 2.7
 const REACH = 3.1
@@ -37,7 +38,10 @@ const areaOf = (s: GameState): Area => (s.place !== 'square' ? WORKSHOP : smith.
 function nearestOf(s: GameState): Nearby | null {
   const to = (p: { x: number; z: number }) => Math.hypot(player.x - p.x, player.z - p.z)
   if (s.place === 'square') {
-    if (!bram.indoors && to(bram) < TALK_REACH) return 'bram'
+    // Whoever stands nearest is spoken to.
+    const who = VILLAGERS.filter((id) => !people[id].indoors && to(people[id]) < TALK_REACH).sort((a, b) => to(people[a]) - to(people[b]))[0]
+    if (who) return who
+    if (Math.abs(player.x - STATIONS.table.zone.x) < TABLE_REACH && Math.abs(player.z - STATIONS.table.zone.z) < 1.1) return 'table'
     return to(DOOR.outside) < DOOR_REACH + 0.25 ? 'home' : null
   }
   return to(DOOR.inside) < DOOR_REACH ? 'door' : nearestStation(player.x, player.z)
@@ -88,8 +92,8 @@ interface Scene {
   eye: THREE.Vector3
   to: THREE.Vector3
 }
-function sceneWith(): Scene {
-  const d = new THREE.Vector3(bram.x - player.x, 0, bram.z - player.z)
+function sceneWith(other: Whereabouts): Scene {
+  const d = new THREE.Vector3(other.x - player.x, 0, other.z - player.z)
   if (d.lengthSq() < 0.01) d.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw))
   d.normalize()
   // A good step apart, as people stand who like each other but not that much. Beside something solid he looks for another angle.
@@ -97,23 +101,25 @@ function sceneWith(): Scene {
   for (let i = 0; i < 24; i++) {
     const turn = Math.ceil(i / 2) * 0.16 * (i % 2 ? 1 : -1)
     const way = d.clone().applyAxisAngle(UP, turn)
-    const spot = { x: bram.x - way.x * 1.3, z: bram.z - way.z * 1.3 }
+    const spot = { x: other.x - way.x * 1.3, z: other.z - way.z * 1.3 }
     if (!isFree(spot.x, spot.z, OUTSIDE)) continue
     Object.assign(stand, spot)
     d.copy(way)
     break
   }
-  const middle = new THREE.Vector3((stand.x + bram.x) / 2, 1.45, (stand.z + bram.z) / 2)
+  // Somebody shorter is looked at from lower down.
+  const less = 1.61 - other.tall
+  const middle = new THREE.Vector3((stand.x + other.x) / 2, 1.45 - less, (stand.z + other.z) / 2)
   const side = new THREE.Vector3(-d.z, 0, d.x)
   const views = [1, -1].map((s) => {
-    // From a little behind the alchemist, so that it is Bram whose face one sees.
-    const want = middle.clone().addScaledVector(side, s * (bram.sits ? 2.3 : 1.75)).addScaledVector(d, bram.sits ? -1.1 : -0.85).setY(bram.sits ? 1.5 : 1.62)
+    // From a little behind the alchemist, so that it is the other whose face one sees.
+    const want = middle.clone().addScaledVector(side, s * (other.sits ? 2.3 : 1.75)).addScaledVector(d, other.sits ? -1.1 : -0.85).setY((other.sits ? 1.5 : 1.62) - less)
     const at = clampCamera(middle, want, OUTSIDE)
     const eye = new THREE.Vector3(at.x, at.y, at.z)
     return { eye, room: eye.distanceTo(middle) }
   })
   const best = views[0]!.room >= views[1]!.room - 0.05 ? views[0]! : views[1]!
-  return { stand, eye: best.eye, to: middle.clone().addScaledVector(d, 0.2).setY(bram.sits ? 0.92 : 1.22) }
+  return { stand, eye: best.eye, to: middle.clone().addScaledVector(d, 0.2).setY((other.sits ? 0.92 : 1.22) - less) }
 }
 const UP = new THREE.Vector3(0, 1, 0)
 const near = new THREE.Vector3()
@@ -132,7 +138,8 @@ function walk(s: GameState, dt: number, scene: Scene | null): void {
     if (s.station) {
       const { stand } = STATIONS[s.station]
       const pull = 1 - Math.exp(-7 * dt)
-      const p = movePlayer(player, (stand.x - player.x) * pull, (stand.z - player.z) * pull)
+      // The bench stands in his way. He climbs over it.
+      const p = s.station === 'table' ? { x: player.x + (stand.x - player.x) * pull, z: player.z + (stand.z - player.z) * pull } : movePlayer(player, (stand.x - player.x) * pull, (stand.z - player.z) * pull)
       player.x = p.x
       player.z = p.z
       player.yaw = turnToward(player.yaw, stand.yaw, 8, dt)
@@ -143,7 +150,7 @@ function walk(s: GameState, dt: number, scene: Scene | null): void {
       const p = movePlayer(player, (scene.stand.x - player.x) * pull, (scene.stand.z - player.z) * pull, area)
       player.x = p.x
       player.z = p.z
-      player.yaw = turnToward(player.yaw, Math.atan2(player.x - bram.x, player.z - bram.z), 8, dt)
+      player.yaw = turnToward(player.yaw, Math.atan2(player.x - people[s.talk.who].x, player.z - people[s.talk.who].z), 8, dt)
       view.yaw = player.yaw
       view.pitch = 0.16
       view.sinceLook = 0
@@ -232,15 +239,15 @@ export function Director() {
       if (s.phase !== 'play' || s.place !== 'square' || s.squareReady) wake.current += Math.min(dt, 0.05) / 0.7
       if (onScreen.passage) onScreen.passage.style.opacity = String(1 - THREE.MathUtils.smoothstep(wake.current, 0.25, 1))
     }
-    talk.current = s.talk ? (talk.current ?? sceneWith()) : null
+    talk.current = s.talk ? (talk.current ?? sceneWith(people[s.talk.who])) : null
     walk(s, dt, talk.current)
     advanceWorld(dt * held.speed)
     advanceRest(dt)
     advanceLapse(dt)
     if (!isPaused(s)) {
       pour(s, dt)
-      const pestleWork = s.station === 'mortar' ? Math.max(controls.hold ? 1 : 0, controls.stir) : 0
-      advanceBrewery(clock.steps(frame), pestleWork)
+      const [work, stirs, tilts] = [Math.max(controls.hold ? 1 : 0, controls.stir), s.station === 'cauldron' && controls.hold, s.station === 'bottling' && s.hand?.kind !== 'brew' && controls.hold]
+      advanceBrewery(clock.steps(frame), { ...(s.station === 'mortar' ? { pestle: work } : {}), ...(stirs ? { stick: 1 } : {}), ...(tilts ? { tilts } : {}) })
     }
     controls.stir = THREE.MathUtils.damp(controls.stir, 0, 6, dt)
 
@@ -307,8 +314,9 @@ export function Director() {
       want.eye.copy(talk.current.eye)
       want.to.copy(talk.current.to)
       // An upright phone has no room for two. It looks at the one who speaks, above the paper with his words.
-      if (aspect < 0.8) want.to.lerp(near.set(bram.x, talk.current.to.y - 0.16, bram.z), 0.72)
-      fov = bram.sits ? 40 : 34
+      const other = people[s.talk!.who]
+      if (aspect < 0.8) want.to.lerp(near.set(other.x, talk.current.to.y - 0.16, other.z), 0.72)
+      fov = other.sits ? 40 : 34
     } else {
       // Behind the shoulder, pulled in by whatever is in the way.
       const area = areaOf(s)

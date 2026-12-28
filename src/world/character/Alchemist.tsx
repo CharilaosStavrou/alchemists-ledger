@@ -133,9 +133,9 @@ export function Alchemist() {
     if (!g.visible) return
 
     motion.walk = damp(motion.walk, player.speed, 10, dt)
-    motion.work = damp(motion.work, station && station !== 'fireside' ? 1 : 0, 6, dt)
+    motion.work = damp(motion.work, station && station !== 'fireside' && station !== 'table' ? 1 : 0, 6, dt)
     // He sits down once he stands in front of the stool.
-    motion.sit = damp(motion.sit, station === 'fireside' && player.speed < 0.3 ? 1 : 0, 3.6, dt)
+    motion.sit = damp(motion.sit, (station === 'fireside' || station === 'table') && player.speed < 0.3 ? 1 : 0, 3.6, dt)
     motion.carry = damp(motion.carry, hand ? 1 : 0, 8, dt)
     // A quick reach forward whenever something is picked up, tipped in or pumped.
     const latest = Math.min(since('reach'), since('scoop'), since('tip'), since('splash'), since('log'), since('unlog'), since('pump'), since('ladle'), since('cork'), since('post'))

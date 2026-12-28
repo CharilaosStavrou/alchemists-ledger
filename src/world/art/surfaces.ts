@@ -10,6 +10,8 @@ import { art } from './load'
 interface Look {
   /** Which set of pictures to use, when it is not the name itself. */
   set?: string
+  /** Whose weave it has, when only the colour is its own. */
+  weave?: string
   rough?: number
   relief?: number
   shine?: number
@@ -34,13 +36,17 @@ const LOOKS: Record<string, Look> = {
   skin: { relief: 0.45 },
   smithskin: { relief: 0.8 },
   smithhide: { relief: 1 },
+  elsaskin: { relief: 0.7 },
+  martaskin: { relief: 0.8 },
+  bleached: { weave: 'linen' },
   robe: { relief: 0.8 },
 }
 
 const pictures = (name: string) => {
   const p = art().pictures
   const set = LOOKS[name]?.set ?? name
-  return { map: p[`${set}.colour`] ?? p[`${set}.alpha`] ?? null, normalMap: p[`${set}.normal`] ?? null, surface: p[`${set}.surface`] ?? null }
+  const weave = LOOKS[name]?.weave ?? set
+  return { map: p[`${set}.colour`] ?? p[`${set}.alpha`] ?? null, normalMap: p[`${weave}.normal`] ?? null, surface: p[`${weave}.surface`] ?? null }
 }
 
 const METAL_ON_LOW: Record<string, string> = { iron: '#7d7672', copper: '#b98f7c' }
@@ -328,7 +334,7 @@ export function sunlit(m: THREE.Material, wearer?: THREE.IUniform<THREE.Vector3>
 }
 
 /** Hair that is modelled with the light of the whole head on every strand (rounded() in art/people.py). It has no front and no back. */
-const ROUNDED = new Set(['smithhair'])
+const ROUNDED = new Set(['smithhair', 'womanhair'])
 const ONE_SIDED = THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '')
 
 /**

@@ -12,10 +12,12 @@ import { player } from '../runtime'
 import { SKY, skyNow } from '../sky/sky'
 import { mirrorOf, domeNow } from './air'
 import { Bram } from './Bram'
+import { FrontDoors } from './FrontDoors'
 import { Lamps, Smoke } from './Fires'
 import { bakeOf, openAir, outdoorMaterial } from './outdoor'
 import { Rain } from './Rain'
 import { Smithy } from './Smithy'
+import { Woman } from './Woman'
 
 const base = (name: string) => name.split(/[@#]/)[0]!
 /** What one stands close to comes first and hides the rest. The ground comes last, and after it only the sky. */
@@ -154,6 +156,9 @@ export function Square({ shown }: { shown: boolean }) {
       <Leaf />
       <Smithy shown={shown} />
       <Bram shown={shown} />
+      <FrontDoors />
+      <Woman who="elsa" shown={shown} />
+      <Woman who="marta" shown={shown} />
       <Lamps />
       <Smoke count={level === 'low' ? 5 : 11} />
       <Rain level={level} />
