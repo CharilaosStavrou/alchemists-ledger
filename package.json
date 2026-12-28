@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "oxlint src tests",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "days": "node scripts/days.mjs"
   },
   "dependencies": {
     "@fontsource/uncial-antiqua": "^6.0.0",
