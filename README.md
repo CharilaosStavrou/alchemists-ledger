@@ -34,6 +34,10 @@ A peaceful 3D medieval game that runs in the browser. You look after a small wor
 |---|---|---|
 | ![Orders](docs/screenshots/orders.jpg) | ![Counter](docs/screenshots/counter.jpg) | ![A new rank](docs/screenshots/journeyman.jpg) |
 
+| One batch, three bottles | Carried to the strongbox | The hours that a brew takes |
+|---|---|---|
+| ![Batch](docs/screenshots/batch.jpg) | ![Crate](docs/screenshots/crate.jpg) | ![Hours](docs/screenshots/hours.jpg) |
+
 | Silver comes with the thanks | What he has learned | Everything from the counter |
 |---|---|---|
 | ![Thanks](docs/screenshots/thanks.jpg) | ![Rank](docs/screenshots/rank.jpg) | ![Six things](docs/screenshots/things.jpg) |

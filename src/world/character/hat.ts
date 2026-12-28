@@ -57,7 +57,7 @@ function line(a: number): THREE.Vector3[] {
 
 /** The felt in one piece, from line to line round the head. */
 function felt(): THREE.BufferGeometry {
-  const [round, down] = [72, 52]
+  const [round, down] = [60, 38]
   const at: number[] = []
   const shade: number[] = []
   const uv: number[] = []
@@ -118,7 +118,7 @@ function cord(): THREE.BufferGeometry {
         const turn = t * turns * Math.PI * 2 + s
         return p.addScaledVector(side, Math.cos(turn) * thick * 0.8).addScaledVector(other, Math.sin(turn) * thick * 0.8)
       })
-      parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, closed), steps * 2, thick, 6, closed))
+      parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, closed), Math.round(steps * 1.3), thick, 5, closed))
     }
   }
   strands(round, 34, 190, 0.0033, true)

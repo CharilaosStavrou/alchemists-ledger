@@ -21,6 +21,8 @@ const order = (id, wants, sent = [], more = {}) => ({ id, day: 5, wants, sent, .
 const all = ['mortar', 'rack', 'marks', 'bellows', 'coil', 'cauldron']
 const trade = { seed: 1, day: 5, points: 620, made: 1, coins: 147, owned: ['mortar', 'rack'], open: [order('marta5', 2, [81]), order('tobias4', 1), order('elsa10', 1)], chosen: 'tobias4', past: ['marta1'], gone: [], wrote: {}, unread: false, work: null, book: [{ day: 5, what: 'elsa3', pennies: 8 }, { day: 4, what: 'rack', pennies: -40 }, { day: 4, what: 'marta2', pennies: 9 }, { day: 3, what: 'bram3', pennies: 17 }, { day: 2, what: 'mortar', pennies: -18 }] }
 
+const done = { requests: Object.fromEntries(['feverDraught', 'fieldTonic', 'rustRemover'].map((id) => [id, { read: true, fulfilled: true, sent: 88 }])) }
+
 const scenes = {
   title: { phase: 'title' },
   intro: { phase: 'intro' },
@@ -33,7 +35,7 @@ const scenes = {
   rain: { world: outside(17, 'rain'), at: [[-3.05, 1.8, 1.9], [-3.99, 1.88, 1.95], 42] },
   cat: { world: outside(20.4, 'clear'), at: [[-0.95, 0.8, 0.35], [-1.95, 0.12, -0.55], 32] },
   fireside: { station: 'fireside', world: outside(19.5, 'clear') },
-  shelf: { station: 'shelf' },
+  shelf: { station: 'shelf', trade: { ...trade, chosen: 'marta5' }, progress: done, world: outside(9.6, 'clear') },
   mortar: { station: 'mortar', brewery: { mortar: { ingredient: 'willowBark', measures: 3, fineness: 0.3 } } },
   cauldron: { station: 'cauldron', brewery: pot({}) },
   boiling: { station: 'cauldron', brewery: pot({ water: 3, charge: { ingredient: 'woodAsh', measures: 4, fineness: 0.3 }, fuel: 4.4, fire: 1.05, temp: 101, ironTemp: 170, extracted: 0.7 }) },
@@ -63,6 +65,10 @@ const scenes = {
   things: { trade: { ...trade, owned: all }, brewery: { ...pot({ temp: 88, fire: 0.9 }), ...still() }, stand: { x: 2.4, z: 1.9, yaw: 0 }, world: outside(16.5, 'clear'), at: [[0.75, 1.62, 1.05], [-0.1, 0.72, -1.7], 62] },
   journeyman: { trade, risen: { from: 3, to: 4, rank: 'journeyman' }, stand: { x: 0.83, z: 1.82, yaw: 0.4 }, world: outside(16.5, 'clear') },
   counter: { place: 'square', near: 1.2, world: outside(10.4, 'clear'), trade, talk: { lines: ['clear', 'counter', 'bye'], at: 1, counter: { sold: null } } },
+  // One batch for three bottles, and the hours that a brew takes. Those would go by while the picture is taken, so they have not begun yet.
+  batch: { station: 'bottling', trade, progress: done, hand: { kind: 'brew', brew: { ...brew, measures: 9, water: 12 } }, pour: 0.62 },
+  crate: { trade, hand: { kind: 'bottle', count: 3, brew, report }, stand: { x: 0.2, z: 0.6, yaw: 0 }, world: outside(15.4, 'clear'), at: [[1.05, 1.72, -1.15], [0.2, 1.24, 0.6], 40] },
+  hours: { world: outside(16.4, 'clear'), lapse: { from: 40.4, until: 42.4, spent: -4200, letters: false }, at: [[1.45, 1.9, -0.86], [-2.5, 0.78, 1.95], 58] },
   closing: { closing: 'showing', brewery: pot({ temp: 60, fire: 0.6 }) },
 }
 
@@ -88,7 +94,8 @@ for (const [name, scene] of Object.entries(scenes)) {
   await page.evaluate(
     ([start, scene]) => {
       const { useGame, player, view, closeUp, STATIONS } = window.ledger
-      const { at, stand, near: _near, work: _work, trade, ...shown } = scene
+      const { at, stand, near: _near, work: _work, pour, trade, ...shown } = scene
+      if (pour) window.ledger.pouring.share = pour
       closeUp.at = at ? { eye: at[0], to: at[1], fov: at[2] } : null
       const clean = JSON.parse(start)
       for (const r of Object.values(clean.progress.requests)) r.read = true
