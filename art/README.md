@@ -110,6 +110,15 @@ What made it look like wire before, and must not come back:
 - The small picture format. Hair goes through the sharp one (`pack.mjs`).
 - Black and white strands side by side. The tone of the strands lies between 0.74 and 1, the colour comes from the points.
 
+**Low needs hair of its own.** Bram's first beard on Low was a part of the fine one: the short dark coat next to the skin, without the grey one above it. It looked like dark stubble with holes. What it took:
+
+- Hair cannot be simplified, and leaving out locks leaves gaps. So `smith.py` grows a second beard, `low/body/beard`: less than a third of the locks, each twice as wide (8 to 16 mm) and as long as the fine ones. `pack.mjs` finds a piece named `low/...` and then makes none of its own. It has 9,200 triangles and adds 0.3 MB.
+- Its lower coat is nearly as grey as the upper one, and its roots are brighter (`root` in `strands()`). With so few locks one sees between them, and what is dark there reads as a hole.
+- The second, soft pass is drawn on Low as well. Low has no smooth edges, so this is the only thing that makes the tips soft. For so few triangles it costs next to nothing.
+- `rounded()` only helps when the material does not turn the light round on the back of a card. Low has a simpler material, and there it had been forgotten: every lock seen from behind was black. See `ROUNDED` in `surfaces.ts`.
+- Low has no film curve, so the same grey looks white. There the colour of the hair is multiplied by 0.6 (`ON_LOW` in `Bram.tsx`).
+- `tests/unit/bram.test.ts` fails when the beard on Low is a part of the fine one, or hangs less far down.
+
 ### Hands that hold
 
 A hand is laid on a thing, never the other way round, and the thing must be where the arm can be. Bram's arm is 51 cm from shoulder to wrist. Before moving a tool, reckon the distance from the shoulder in the bent pose.
@@ -123,8 +132,8 @@ A hand is laid on a thing, never the other way round, and the thing must be wher
 ### Before the next one is finished
 
 1. `npx playwright test hands`: every step, both hands.
-2. A close picture of every step, at noon, in the evening and by the fire. `work` in `scripts/screenshots.mjs` holds the person at one moment.
+2. A close picture of every step, at noon, in the evening and by the fire. The face also on Low and on Medium: each has its own hair, its own edges and its own light, and High says nothing about them. `work` in `scripts/screenshots.mjs` holds the person at one moment.
 3. Raise the arm as high as the work needs it, and look below the armpit: there the upper arm comes through first.
 4. Sit down: knees, elbow, the edge of the apron.
 5. Stand under a roof at noon. `shelter` tells how much sky reaches the person. Without it a bald head turns violet.
-6. `node scripts/measure.mjs high '?place=door&time=noon'`. Bram has 149,000 triangles on High and 41,000 on Low, and 2.6 MB. Nobody needs more.
+6. `node scripts/measure.mjs high '?place=door&time=noon'`. Bram has 149,000 triangles on High and 41,000 on Low, and 2.9 MB. Nobody needs more.
