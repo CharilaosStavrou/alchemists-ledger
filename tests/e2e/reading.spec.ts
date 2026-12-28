@@ -46,6 +46,8 @@ const screens: Record<string, Record<string, unknown>> = {
   'order at the shelf': { station: 'shelf', trade, progress: fulfilled },
   'three bottles': { station: 'bottling', trade, progress: fulfilled, hand: { kind: 'brew', brew: { ...brew, measures: 9, water: 12 } } },
   'three bottles, nearly perfect': { trade, progress: fulfilled, hand: { kind: 'bottle', brew, report, count: 3 }, result: { best: false, report: { ...report, quality: 97, strength: 96, purity: 95, notes: [{ about: 'strength', good: true, reason: 'right', nearly: 'short' }, { about: 'purity', good: true, reason: 'right', nearly: 'long' }, { about: 'proportions', good: true, reason: 'right' }] } } },
+  'a lost brew': { trade, progress: fulfilled, hand: { kind: 'bottle', brew, report }, result: { best: false, report: { ...report, quality: 23, strength: 95, purity: 4 } } },
+  'the still drips': { station: 'alembic', trade, progress: fulfilled, brewery: { mortar: null, cauldron: { water: 0, charge: null, fuel: 0, air: 0, fire: 0, ironTemp: 18, temp: 18, extracted: 0, bitter: 0, scorched: 0, cloud: 0, record: brew.record }, alembic: { water: 3, charge: { ingredient: 'vinegar', measures: 12, fineness: 0 }, flame: 0.5, heat: 0.5, temp: 96, vapour: 0.7, collected: 0.3, impurity: 0.003, record: brew.record } } },
   'the hours go by': { lapse: { from: 120, until: 123.5, spent: 0, letters: true } },
   'order at the box': { station: 'delivery', trade: working, progress: fulfilled, hand: { kind: 'bottle', brew, report: { ...report, quality: 88 } } },
   thanks: { answer: { answer: thanks, inPerson: false }, trade },
