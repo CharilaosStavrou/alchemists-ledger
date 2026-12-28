@@ -79,9 +79,16 @@ if (what === 'mesh') {
   }
   // For the Low setting: the same points, fewer triangles. Only the short lists of corners are new.
   let few = 0
+  // Hair is made of single cards, so there is nothing to simplify, and leaving some out leaves gaps. It has to come with a set of its own.
+  const own = new Set(doc.getRoot().listNodes().filter((n) => n.getMesh() && n.getName().startsWith('low/')).map((n) => n.getName()))
   for (const node of doc.getRoot().listNodes()) {
     const mesh = node.getMesh()
-    if (!mesh || node.getName().startsWith('low/')) continue
+    if (!mesh) continue
+    if (own.has(node.getName())) {
+      for (const p of mesh.listPrimitives()) few += p.getIndices().getCount() / 3
+      continue
+    }
+    if (node.getName().startsWith('low/') || own.has(`low/${node.getName()}`)) continue
     const light = doc.createMesh(`low/${node.getName()}`)
     for (const p of mesh.listPrimitives()) {
       const corners = new Uint32Array(p.getIndices().getArray())
@@ -90,8 +97,7 @@ if (what === 'mesh') {
       for (let i = 0, el = []; i < place.getCount(); i++) points.set(place.getElement(i, el), i * 3)
       const want = Math.floor((corners.length * (corners.length < 3000 ? 0.6 : 0.14)) / 3) * 3
       // The shape may move by a few millimetres, no more. A person needs more care than a wall, and a whole street less than a room.
-      // Hair is made of single cards: there is nothing to simplify. The coat nearest to the skin stays, the soft edge, and the brows, which come last.
-      const [kept] = node.getName() === 'body/beard' ? [corners.filter((_, i) => i < Math.floor(corners.length * 0.225 / 3) * 3 || i >= corners.length - 3600)] : MeshoptSimplifier.simplify(corners, points, 3, want, (node.getSkin() ? 0.0035 : isVillage ? 0.02 : 0.01) / node.getScale()[0], ['ErrorAbsolute'])
+      const [kept] = MeshoptSimplifier.simplify(corners, points, 3, want, (node.getSkin() ? 0.0035 : isVillage ? 0.02 : 0.01) / node.getScale()[0], ['ErrorAbsolute'])
       few += kept.length / 3
       const q = p.clone().setIndices(doc.createAccessor().setType('SCALAR').setArray(points.length / 3 > 65535 ? kept : new Uint16Array(kept)).setBuffer(place.getBuffer()))
       light.addPrimitive(q)

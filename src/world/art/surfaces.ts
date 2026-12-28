@@ -327,7 +327,9 @@ export function sunlit(m: THREE.Material, wearer?: THREE.IUniform<THREE.Vector3>
   })
 }
 
+/** Hair that is modelled with the light of the whole head on every strand (rounded() in art/people.py). It has no front and no back. */
 const ROUNDED = new Set(['smithhair'])
+const ONE_SIDED = THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '')
 
 /**
  * A surface that moves: lit by the lamps of the scene, with the same pictures. `worn` is for people, and for the Ledger.
@@ -341,9 +343,10 @@ export function movingMaterial(name: string, level: Level, more: THREE.MeshStand
     if (worn) {
       plain.onBeforeCompile = (s) => {
         s.uniforms.tinge = tinge
+        if (ROUNDED.has(name)) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', ONE_SIDED)
         s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float tinge;\nvoid main() {').replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${constant('material.diffuseColor')}`)
       }
-      plain.customProgramCacheKey = () => 'plain-worn'
+      plain.customProgramCacheKey = () => `plain-worn-${ROUNDED.has(name)}`
     }
     return plain
   }
@@ -371,12 +374,11 @@ export function movingMaterial(name: string, level: Level, more: THREE.MeshStand
     }
     m.customProgramCacheKey = () => `moving-surface-${embers ? name : ''}-${worn}-${mirrored}`
   } else if (shelter) {
-    // Some hair is modelled with the light of the whole head on every strand (rounded() in art/people.py). Then it has no front and no back.
     const round = ROUNDED.has(name)
     // Hair has no picture of its roughness. Without this the edge of every strand would mirror the whole blue sky.
     m.onBeforeCompile = (s) => {
       s.uniforms.tinge = tinge
-      if (round) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
+      if (round) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', ONE_SIDED)
       s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float tinge;\nvoid main() {').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90 *= 0.12;').replace('#include <aomap_fragment>', `reflectedLight.indirectSpecular = vec3(dot(reflectedLight.indirectSpecular, vec3(0.36, 0.50, 0.14))) * ${mirrored.toFixed(2)}; reflectedLight.directSpecular *= ${mirrored.toFixed(2)};${worn ? constant('material.diffuseContribution') : ''}`)
     }
     m.customProgramCacheKey = () => `moving-hair3-${worn}-${mirrored}-${round}`
