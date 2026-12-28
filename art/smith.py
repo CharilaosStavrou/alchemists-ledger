@@ -184,7 +184,7 @@ arms = coarse.copy().only(((coarse.group('(hand|index|middle|ring|pinky|thumb).*
 # There it gets thinner, so that it never comes through the linen, however he lifts the arm.
 for sx in (-1, 1):
     e_ = elbow * [sx, 1, 1]; w_ = arm_way * [sx, 1, 1]; v = arms.p.v; mine = v[:, 0] * sx > 0
-    up_ = (v - e_) @ w_; k = np.clip((-.045 - up_) / .08, 0, 1) * .42 * mine
+    up_ = (v - e_) @ w_; k = np.clip((-.040 - up_) / .06, 0, 1) * .70 * mine
     arms.p.v = v - (v - e_ - np.outer(up_, w_)) * k[:, None]
 arms.shapes = {}
 ALL = {'body/head': (head, 'skin'), 'body/arms': (arms, 'skin'), 'body/eyes': (eyes, 'eye')}

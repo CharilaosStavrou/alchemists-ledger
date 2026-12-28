@@ -549,24 +549,36 @@ def ivy(line, spread, n, seed):
 
 
 def tree(x, z, r, height, seed, cards=300, near=True):
-    """A linden: trunk and limbs, and leaves in bunches that lean outward."""
+    """A linden: a trunk that parts, and at the end of every limb a cloud of leaves of its own. Between the clouds one sees the sky."""
     q = random.Random(seed)
-    crown = V([x, height * .66, z]); trunk = height * .34
-    S.add('bark', tube([(x, -.1, z), (x + q.uniform(-.08, .08), trunk * .5, z), (x + q.uniform(-.15, .15), trunk, z + q.uniform(-.1, .1)), (x, height * .62, z)], lambda t: (.30 * r / 2.6) * (1.35 - .3 * min(1, t * 5) - .75 * t), 10 if near else 6, .7, 14).tint(.85))
-    for i in range(7 if near else 4):
-        a, up = i * 2.4 + q.random(), q.uniform(.1, .8)
-        end = crown + V([math.cos(a) * r * .72, (up - .35) * r, math.sin(a) * r * .72])
-        S.add('bark', tube([(x, trunk * (.9 + .3 * up), z), mix(V([x, trunk * 1.2, z]), end, .5) + V([0, .25, 0]), end], lambda t: .10 * r / 2.6 * (1 - .7 * t), 6 if near else 4, .5, 8).tint(.8))
+    crown = V([x, height * .62, z]); trunk = height * .30
+    lean = V([q.uniform(-.12, .12), 0, q.uniform(-.12, .12)]) * r
+    fork = V([x, trunk, z]) + lean * .5
+    S.add('bark', tube([(x, -.1, z), tuple(V([x, trunk * .5, z]) + lean * .2), tuple(fork), tuple(crown + lean + V([0, r * .25, 0]))], lambda t: (.30 * r / 2.6) * (1.35 - .3 * min(1, t * 5) - .85 * t), 10 if near else 6, .7, 14).tint(.85))
+    n = 15 if near else 9 if cards > 120 else 7
+    clouds = []
+    for i in range(n):                                   # spread evenly round the crown, more above than below
+        up = 1 - 1.45 * (i + .5) / n
+        a = i * 2.39996 + q.uniform(-.35, .35); flat = math.sqrt(max(0, 1 - up * up))
+        far = r * q.uniform(.50, .72)
+        at = crown + lean + V([math.cos(a) * flat * far, up * far * .95 + r * .06, math.sin(a) * flat * far])
+        clouds.append((at, r * q.uniform(.34, .50) * (1.05 - .15 * abs(up)), q.uniform(.84, 1.14), V([q.uniform(.94, 1.08), 1, q.uniform(.86, 1.06)])))
+        if i % (2 if near else 3) == 0 or near:
+            S.add('bark', tube([tuple(fork), tuple(mix(fork, at, .55) + V([0, r * .05, 0])), tuple(at)], lambda t: .10 * r / 2.6 * (1 - .75 * t), 6 if near else 4, .5, 7).tint(.8))
+    cx, cy = CELL['leaf']
     for i in range(cards):
+        at, big_, light, hue = clouds[i % n]
         d = V([q.gauss(0, 1), q.gauss(0, 1), q.gauss(0, 1)]); d /= np.linalg.norm(d)
-        far = q.uniform(.55, 1.0) ** .6
-        lump = 1 + .22 * mnoise.noise(Vector(tuple(d * 1.7 + seed)))
-        p = crown + d * V([1, .80, 1]) * r * far * lump
-        s = q.uniform(.75, 1.15) * r * (.40 if cards > 200 else .60 if cards > 100 else .74)
-        cx, cy = CELL['leaf']
+        away = at - crown - lean; away /= max(np.linalg.norm(away), 1e-6)
+        if d.dot(away) < -.35:                           # what faces the inside of the tree is not seen
+            d = -d
+        far = q.uniform(.45, 1.0) ** .5
+        p = at + d * V([1.12, .86, 1.12]) * big_ * far
+        s = q.uniform(.75, 1.2) * r * (.29 if cards > 300 else .37 if cards > 120 else .50)
         c = sheet(1, 1, lambda a, b: ((a - .5) * s, (b - .5) * s, .12 * s * math.sin(a * math.pi)), lambda a, b: ((cx + .01 + a * .98) / 2, (cy + .01 + b * .98) / 2))
-        yaw, pitch = math.atan2(d[0], d[2]) + q.uniform(-.6, .6), -math.asin(max(-1, min(1, d[1]))) * .7 + q.uniform(-.4, .4)
-        S.add('greens', c.move(tuple(p), (pitch, yaw, q.uniform(-3, 3))).tint((.52 + .5 * (d[1] * .5 + .5)) * (.55 + .45 * far) * q.uniform(.85, 1.12)))
+        yaw, pitch = math.atan2(d[0], d[2]) + q.uniform(-.7, .7), -math.asin(max(-1, min(1, d[1]))) * .7 + q.uniform(-.5, .5)
+        high = (d[1] * .5 + .5) * .7 + ((p[1] - crown[1]) / (2 * r) + .5) * .3          # each cloud is bright above and dark below
+        S.add('greens', c.move(tuple(p), (pitch, yaw, q.uniform(-3, 3))).tint((.36 + .84 * high) * (.62 + .38 * far) * light * q.uniform(.88, 1.12) * hue))
 
 
 # ---------------------------------------------------------------- the smithy
@@ -1324,12 +1336,12 @@ def trees():
     for i, t in enumerate(P['TREES']):
         y = float(fall(np.array([t['x']]), np.array([t['z']]))[0])
         with Placed((0, y, 0)):
-            tree(t['x'], t['z'], t['r'], t['r'] * 2.75, 3 + i, 430 if i == 0 else 190, near=i == 0)
+            tree(t['x'], t['z'], t['r'], t['r'] * 2.75, 3 + i, 660 if i == 0 else 270, near=i == 0)
     q = random.Random(17)
     for x, z in ((-16, -6), (-19, 1), (-17.5, 22), (-20, 28), (-11, 38), (4, 47), (12, 41), (24, 31), (29, 27), (34, 12), (28, -1), (24, -10), (6, -19), (-6, -15), (-12, -14), (16, -12), (-15.5, 16.5), (37, 21), (20, 41)):
         y = float(fall(np.array([x]), np.array([z]))[0]); r_ = q.uniform(2.0, 3.1)
         with Placed((0, y - .1, 0)):
-            tree(x, z, r_, r_ * q.uniform(2.3, 2.9), int(x * 7 + z), 95, near=False)
+            tree(x, z, r_, r_ * q.uniform(2.3, 2.9), int(x * 7 + z), 110, near=False)
     # Grass and weeds along the walls, the gate and the fence.
     spots = [(-9.0, -.6 + i * .42) for i in range(12)] + [(-4.4, -.4 + i * .5) for i in range(8)] + [(-8.7 + i * .6, -.7) for i in range(7)] + [(-9.0, 8.7), (-9.05, 4.8), (-9.0, 8.1), (-3.2, 16.9), (-3.45, 16.35), (4.35, 3.7), (4.3, 3.1), (7.2, 3.7), (7.6, 3.9), (8.4, 3.65), (-10.2, 8.8), (-7.3, 8.75), (-2.35, 3.9), (-4.35, 4.1), (-.1, 17.0), (-10.0, 8.7), (3.7, 23.2), (5.4, 23.2), (.4, 23.2), (-2.4, 20.4), (6.0, 22.0)]
     for x, z in spots:
@@ -1363,11 +1375,11 @@ def loose():
         boards, n = [], round(wide / .24)
         for i in range(n):
             b = wide / n
-            boards.append(block((b - .008, tall, .032), .005, .4, 1.0, '', 400 + i, .003, along='y').move((-wide / 2 + b * (i + .5), -tall / 2, 0)).tint(R.uniform(.55, .85) * V([.9, .92, .84])))
+            boards.append(block((b - .008, tall, .032), .005, .4, 1.0, '', 400 + i, .003, along='y').move((-wide / 2 + b * (i + .5), -tall / 2, 0)).tint(R.uniform(.7, 1.0) * V([.96, .95, .9])))
         for y in (-.35, -tall + .35):
             boards.append(block((wide - .06, .12, .035), .006, .5, .9, '', 420, .003).move((0, y, -.033)).tint(.6))
         iron = [block((.05, .5, .010), .002, .3, .3, '', 1, .001).move((a * (wide / 2 - .25), -.22, .022)).tint(.5) for a in (-1, 1)]
-        part(name, {'table': boards, 'iron': iron})
+        part(name, {'timber': boards, 'iron': iron})
     part('bellows', moving_bellows())
     beam_ = block((.075, .075, 1.9), .014, .3, 1.0, '', 9, .004, along='z').tint(.75)
     part('lever', {'timber': [beam_], 'iron': [tube([(0, -.02, -.88), (0, -.35, -.90), (0, -.62, -.88)], .009, 6, .2, 6), tube([(-.07, -.62, -.88), (.07, -.62, -.88)], .013, 7, .2, 3)]})
@@ -1378,7 +1390,8 @@ def loose():
     bar = block((.030, .016, .30), .004, .02, .3, '', 6, .0008); part('iron', {'hot': [bar]})
     hold = []
     for s in (-1, 1):
-        hold.append(tube([(s * .010, .0, -.40), (s * .024, .0, -.20), (s * .013, 0, -.02), (-s * .012, 0, .05), (-s * .017, 0, .10), (-s * .004, 0, .16)], .0068, 6, .2, 16).tint(.6))
+        # Narrow where the hand closes round both, and wider behind the rivet.
+        hold.append(tube([(s * .011, .0, -.42), (s * .0135, .0, -.30), (s * .018, .0, -.14), (s * .012, 0, -.02), (-s * .012, 0, .05), (-s * .017, 0, .10), (-s * .004, 0, .16)], .0074, 6, .2, 18).tint(.6))
     part('tongs', {'iron': hold})
     mug = [lathe(smooth_profile([(.001, .012), (.038, .0), (.043, .02), (.040, .10), (.043, .112), (.037, .112), (.034, .10), (.034, .02), (.001, .016)], 22), 18, .3).tint(V([.55, .42, .32])), tube([(.040, .09, 0), (.070, .085, 0), (.074, .05, 0), (.042, .025, 0)], .007, 6, .2, 12).tint(V([.55, .42, .32]))]
     part('mug', {'clay': mug})
