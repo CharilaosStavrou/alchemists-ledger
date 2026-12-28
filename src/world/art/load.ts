@@ -8,6 +8,7 @@ import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { useSettings } from '../../state/settings'
 import files from './files.json'
+import { opened } from './opened'
 import { useLoading } from './progress'
 
 export interface Art {
@@ -106,7 +107,7 @@ async function load(gl: THREE.WebGLRenderer): Promise<Art> {
     }),
   )
   ktx.dispose()
-  const [room, person, cat] = await Promise.all(['room.glb', 'person.glb', 'cat.glb'].map((n) => gltf.parseAsync(data.get(n)!, '')))
+  const [room, person, cat] = await Promise.all(['room.glb.gz', 'person.glb.gz', 'cat.glb.gz'].map(async (n) => gltf.parseAsync(await opened(data.get(n)!), '')))
   for (const { scene } of [room!, person!]) widen(scene)
   const image = await createImageBitmap(new Blob([data.get('probe.png')!]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
   const probe = new THREE.Texture(image)
@@ -153,9 +154,9 @@ export function loadVillage(gl: THREE.WebGLRenderer): Promise<void> {
       await frame()
     }
     ktx.dispose()
-    const square = await gltf.parseAsync(data.get('village/village.glb')!, '')
+    const square = await gltf.parseAsync(await opened(data.get('village/village.glb.gz')!), '')
     await frame()
-    const smith = await gltf.parseAsync(data.get('village/smith.glb')!, '')
+    const smith = await gltf.parseAsync(await opened(data.get('village/smith.glb.gz')!), '')
     await frame()
     for (const { scene } of [square, smith]) widen(scene)
     square.scene.updateMatrixWorld(true)

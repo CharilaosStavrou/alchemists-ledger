@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
 import { NodeIO, type Accessor } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder } from 'meshoptimizer'
@@ -164,7 +166,7 @@ describe('its paws', () => {
 
 /** The bones of the cat in the game, without its skin. */
 async function skeleton(): Promise<{ body: THREE.Group; bones: Skeleton }> {
-  const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }).read('public/art/cat.glb')
+  const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }).readBinary(gunzipSync(readFileSync('public/art/cat.glb.gz')))
   const bones: Record<string, THREE.Object3D> = {}
   const body = new THREE.Group()
   const joints = doc.getRoot().listSkins()[0]!.listJoints()
@@ -179,7 +181,7 @@ async function skeleton(): Promise<{ body: THREE.Group; bones: Skeleton }> {
 }
 describe('its sleeping shape', () => {
   it('is a low round loaf that lies on the floor, with every leg inside', async () => {
-    const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }).read('public/art/cat.glb')
+    const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }).readBinary(gunzipSync(readFileSync('public/art/cat.glb.gz')))
     const node = doc.getRoot().listNodes().find((n) => n.getMesh())!
     const { reach } = node.getExtras() as { reach: number }
     const [lies, faces] = ['_LIES', '_FACES'].map((k) => node.getMesh()!.listPrimitives()[0]!.getAttribute(k)!) as [Accessor, Accessor]

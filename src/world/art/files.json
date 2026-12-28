@@ -1,8 +1,8 @@
 {
  "first": {
-  "room.glb": 10259616,
-  "person.glb": 1171164,
-  "cat.glb": 312180,
+  "room.glb.gz": 5914235,
+  "person.glb.gz": 643402,
+  "cat.glb.gz": 261188,
   "probe.png": 163537,
   "tex/apron.colour.ktx2": 213162,
   "tex/apron.normal.ktx2": 259377,
@@ -123,8 +123,8 @@
   "fine/wool.normal.ktx2": 259763
  },
  "village": {
-  "village/village.glb": 6890540,
-  "village/smith.glb": 2943108,
+  "village/village.glb.gz": 3482847,
+  "village/smith.glb.gz": 1796031,
   "village/round.png": 279212,
   "village/cobble.colour.ktx2": 245185,
   "village/cobble.normal.ktx2": 1023004,

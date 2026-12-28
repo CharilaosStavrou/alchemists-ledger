@@ -1,5 +1,6 @@
 // Packs the cat for the game. usage: node art/cat_pack.mjs <folder from cat.py> <toktx, or none to keep the coat>
-// Writes public/art/cat.glb and public/art/tex/fur.colour.ktx2, then run publish.mjs or correct the sizes in files.json.
+// Writes public/art/cat.glb.gz and public/art/tex/fur.colour.ktx2, then run publish.mjs or correct the sizes in files.json.
+import { shut } from './shut.mjs'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { Document, NodeIO } from '@gltf-transform/core'
@@ -64,8 +65,8 @@ scene.addChild(doc.createNode('coat').setMesh(doc.createMesh('coat').addPrimitiv
 await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12 }))
 void EXTMeshoptCompression
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder })
-await io.write('public/art/cat.glb', doc)
+shut(await io.writeBinary(doc), 'cat.glb')
 // The coat is painted only when there is a painter.
 if (toktx !== 'none') execFileSync(toktx, ['--t2', '--encode', 'etc1s', '--clevel', '4', '--qlevel', '220', '--genmipmap', '--assign_oetf', 'srgb', 'public/art/tex/fur.colour.ktx2', `${folder}/fur.colour.png`])
-for (const f of ['cat.glb', 'tex/fur.colour.ktx2']) console.log(f, statSync(`public/art/${f}`).size)
+for (const f of ['cat.glb.gz', 'tex/fur.colour.ktx2']) console.log(f, statSync(`public/art/${f}`).size)
 void writeFileSync
