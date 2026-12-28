@@ -1,11 +1,11 @@
-import { BALANCE, type IngredientId, isTaught, type PotionId } from '../data/balance'
+import { BALANCE, type ExtraId, type IngredientId, isTaught, type PotionId } from '../data/balance'
 import type { Brewery } from '../sim/brewery'
 import { BARE, gearOf } from '../sim/gear'
 import { cleanRate, contents, RUSHED } from '../sim/alembic'
 import { ironLoose, ironShare, mustSettle } from '../sim/craft'
 import { partOf } from '../sim/day'
 import type { World } from '../sim/weather'
-import type { Trade } from '../trade/trade'
+import { stockOf, type Trade } from '../trade/trade'
 import type { StationId } from '../world/layout'
 import type { Hand } from './hand'
 import { nextOpenRequest, requestsRead, type Progress } from './progress'
@@ -92,21 +92,28 @@ type Pot = Brewery['cauldron']
 const coolsFast = (pot: Pot): boolean => pot.temp < BALANCE.balm.sets[0] && pot.fuel < 0.3 && pot.temp - pot.ironTemp > 1
 
 /** The recipes of Elsa, step by step, for whoever makes one for the first time. `null` when only the fire matters now. */
-function craftHint(pot: Pot): HintId | null {
+function craftHint(pot: Pot, trade: Trade | undefined): HintId | null {
   const { craft, charge } = pot
   if (!craft || !charge) return null
   const { potion } = BALANCE.ingredients[charge.ingredient]
   const drawn = pot.extracted >= BALANCE.scoring.potReady
-  const warm = pot.temp >= BALANCE.potions[potion].idealTemp[0]
+  const recipe = BALANCE.potions[potion]
+  const warm = pot.temp >= recipe.idealTemp[0]
+  const bottles = Math.max(1, Math.round(charge.measures / recipe.measures))
+  /** There is less of it in the pot than the recipe says. When the shelf is empty, he hears no more of it than that it was needed. */
+  const short = (id: ExtraId): boolean => {
+    const added = craft.added[id] ?? 0
+    return added < (recipe.extras?.[id] ?? 0) * bottles && (added === 0 || !trade || stockOf(trade, id) > 0)
+  }
   if (potion === 'comfreyBalm') {
-    if (!craft.added.beeswax) return warm ? 'addWax' : null
+    if (short('beeswax')) return warm || craft.added.beeswax ? 'addWax' : null
     if (craft.set > 0.96) return 'balmReady'
     if (pot.temp < BALANCE.balm.sets[0] + 1 && craft.melted > 0.9) return (pot.stir ?? 0) > 0.5 && coolsFast(pot) ? 'tooFast' : 'stirNow'
     if (drawn) return craft.melted < 0.97 ? 'meltWax' : 'letItCool'
     return null
   }
   if (potion === 'sleepCordial') {
-    if (!craft.added.valerian || !craft.added.honey) return 'addHerbs'
+    if (short('valerian') || short('honey')) return 'addHerbs'
     if (!pot.lid) return 'lidOn'
     return drawn ? 'cordialReady' : null
   }
@@ -115,7 +122,7 @@ function craftHint(pot: Pot): HintId | null {
   if (share > BALANCE.ink.harsh + 0.12) return 'tooMuchIron'
   if (ironLoose(craft) > 0.35) return 'waitForIron'
   if (share < BALANCE.ink.black) return 'addIron'
-  return craft.added.gum ? 'inkReady' : 'addGum'
+  return short('gum') ? 'addGum' : 'inkReady'
 }
 
 /** What the brew in the pot or in the still needs now. */
@@ -135,7 +142,7 @@ function vesselHint({ brewery: { cauldron: pot, alembic: still }, trade, progres
     if (learning && pot.water < recipe.water) return hint('addWater', 'cauldron', potion)
     if (tooHot) return hint('potTooHot', 'cauldron', potion)
     if (pot.craft && ironShare(pot) > BALANCE.ink.harsh + 0.12) return hint('tooMuchIron', 'cauldron', potion)
-    const step = learning ? craftHint(pot) : null
+    const step = learning ? craftHint(pot, trade) : null
     if (step) return hint(step, 'cauldron', potion)
     if (pot.fuel < 0.6 && pot.temp < recipe.idealTemp[0]) return hint('lightFire', 'cauldron', potion)
     return hint('tendPot', 'cauldron', potion)
