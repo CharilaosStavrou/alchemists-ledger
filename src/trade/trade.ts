@@ -1,0 +1,247 @@
+/**
+ * The trade of the alchemist: open orders, his purse, what he has bought, and what he has learned.
+ * Plain data and pure functions. What the letters say is in src/i18n, and every number in src/data/trade.ts.
+ */
+import { BALANCE, POTION_IDS, type PotionId } from '../data/balance'
+import { TRADE, type LetterId, type Masterpiece, type PersonId, type RankId, type RewardId, type ThingId } from '../data/trade'
+import type { DayPart } from '../sim/day'
+import { dueOf, levelOf, pointsOf, rankOf } from './levels'
+import { lateDays } from './mornings'
+import { type Bill, billFor } from './pay'
+
+export interface Order {
+  id: LetterId
+  /** The morning it came. */
+  day: number
+  /** How many bottles are asked for, and the qualities of those that are already in the strongbox. */
+  wants: number
+  sent: readonly number[]
+  /** How often the nobleman has changed his mind about the hour. */
+  whims?: number
+}
+
+/** One line in the purse book. */
+export interface Entry {
+  day: number
+  what: LetterId | ThingId | PotionId
+  pennies: number
+}
+
+export interface Work {
+  good: readonly PotionId[]
+  waits: Readonly<Partial<Record<PotionId, number>>>
+  tries: number
+}
+export const newWork = (): Work => ({ good: [], waits: {}, tries: 0 })
+
+export interface Trade {
+  seed: number
+  /** The last morning on which the letters were brought. Null until the first three deliveries are done. */
+  day: number | null
+  points: number
+  /** Masterpieces that were accepted. */
+  made: number
+  coins: number
+  owned: readonly ThingId[]
+  open: readonly Order[]
+  /** The order he has put on his bench. The game helps with this one. */
+  chosen: LetterId | null
+  /** Letters that are done with, oldest first. */
+  past: readonly LetterId[]
+  /** Taken back this morning, because nobody had begun. */
+  gone: readonly LetterId[]
+  /** The day somebody last wrote. */
+  wrote: Readonly<Partial<Record<PersonId, number>>>
+  /** New letters lie on the desk. */
+  unread: boolean
+  /** The masterpiece he was asked for: which bottles the judges have accepted, and which wait for them. Null while nobody has asked. */
+  work: Work | null
+  /** The latest lines of the purse book, newest first. */
+  book: readonly Entry[]
+}
+
+export const newTrade = (seed = 1): Trade => ({
+  seed,
+  day: null,
+  points: 0,
+  made: 0,
+  coins: 0,
+  owned: [],
+  open: [],
+  chosen: null,
+  past: [],
+  gone: [],
+  wrote: {},
+  unread: false,
+  work: null,
+  book: [],
+})
+
+/** Lays a letter on the pile of those that are done with. A short note that came again lies there only once. */
+export const laid = (past: readonly LetterId[], ...ids: LetterId[]): LetterId[] => [...past.filter((id) => !ids.includes(id)), ...ids]
+
+const LINES = 9
+const note = (t: Trade, what: Entry['what'], pennies: number): readonly Entry[] => [{ day: t.day ?? 0, what, pennies }, ...t.book].slice(0, LINES)
+
+export const levelNow = (t: Trade): number => levelOf(t.points, t.made)
+export const rankNow = (t: Trade): RankId => rankOf(levelNow(t))
+/** The masterpiece he has learned enough for, whether or not somebody has asked for it yet. */
+export const dueNow = (t: Trade): Masterpiece | null => dueOf(t.points, t.made)
+/** The masterpiece that he works on. */
+export const workNow = (t: Trade): Masterpiece | null => (t.work ? dueNow(t) : null)
+
+/** What a step from one level to another brings. */
+export const rewardsBetween = (from: number, to: number): RewardId[] =>
+  Object.entries(TRADE.levels.rewards).flatMap(([level, reward]) => (Number(level) > from && Number(level) <= to ? [reward] : []))
+
+/** He has learned something. `rank` is there when it was a masterpiece. */
+export interface Risen {
+  from: number
+  to: number
+  rank?: RankId
+}
+const rise = (before: Trade, after: Trade): Risen | null => {
+  const [from, to] = [levelNow(before), levelNow(after)]
+  return to > from ? { from, to, ...(rankNow(before) !== rankNow(after) ? { rank: rankNow(after) } : {}) } : null
+}
+/** From this moment on he knows enough for the next rank. In the morning the village will ask for the masterpiece. */
+const ready = (before: Trade, after: Trade): boolean => dueNow(after) !== null && dueNow(before)?.rank !== dueNow(after)!.rank
+
+/* The hours they wish for */
+
+/** The nobleman goes through these, one each morning, and always says why. */
+export const WHIMS: readonly DayPart[] = ['dusk', 'dawn', 'day', 'night', 'evening']
+export const whimOf = (o: Pick<Order, 'whims'>): number | null => (o.whims ? (o.whims - 1) % WHIMS.length : null)
+export function wishOf(o: Pick<Order, 'id' | 'whims'>): DayPart | null {
+  const whim = whimOf(o)
+  return whim === null ? (TRADE.letters[o.id].wish ?? null) : WHIMS[whim]!
+}
+
+/* Sending a bottle */
+
+/** Bottles of one brew. They are all equally good. */
+export interface Bottle {
+  potion: PotionId
+  quality: number
+  /** How many. One, when nothing is said. */
+  count?: number
+}
+export interface Now {
+  part: DayPart
+  storm: boolean
+}
+
+export interface Verdict {
+  who: PersonId
+  potion: PotionId
+  quality: number
+  good: boolean
+}
+
+/** What comes back when a bottle is on its way. */
+export type Answer = { points: number } & (
+  | { kind: 'more'; id: LetterId; left: number }
+  | { kind: 'done'; id: LetterId; sent: readonly number[]; bill: Bill; lateDays: number; kept: boolean }
+  | { kind: 'chapel'; bottle: Bottle }
+  | { kind: 'waits'; bottle: Bottle; left: readonly PotionId[] }
+  | { kind: 'judged'; rank: RankId; verdicts: readonly Verdict[]; accepted: boolean }
+)
+export interface Sent {
+  trade: Trade
+  /** How many bottles went. The others stay in his hands. */
+  used: number
+  answer: Answer
+  risen: Risen | null
+  /** He has just learned enough for the next rank. */
+  ready: boolean
+}
+
+export const fits = (o: Order, { potion, quality }: Bottle): boolean => TRADE.letters[o.id].potion === potion && quality >= TRADE.letters[o.id].least
+/** Orders that this bottle is good enough for: the one on his bench first, then the one that is due first. */
+export const ordersFor = (t: Trade, bottle: Bottle, who?: PersonId): Order[] =>
+  t.open
+    .filter((o) => fits(o, bottle) && (!who || TRADE.letters[o.id].who === who))
+    .sort((a, b) => Number(b.id === t.chosen) - Number(a.id === t.chosen) || a.day + TRADE.letters[a.id].days - b.day - TRADE.letters[b.id].days)
+/** Orders for the same potion that ask for better work than this. */
+export const tooGoodFor = (t: Trade, { potion, quality }: Bottle): Order[] => t.open.filter((o) => TRADE.letters[o.id].potion === potion && quality < TRADE.letters[o.id].least)
+
+const learned = (before: Trade, after: Trade, answer: Answer, used = 1): Sent => ({ trade: after, answer, used, risen: rise(before, after), ready: ready(before, after) })
+
+/** Puts bottles into the strongbox for one order, as many as it still needs. The last one sends it off, and the money comes with the thanks. */
+export function sendTo(t: Trade, id: LetterId, bottle: Bottle, now: Now): Sent | null {
+  const order = t.open.find((o) => o.id === id)
+  if (!order || !fits(order, bottle)) return null
+  const used = Math.min(bottle.count ?? 1, order.wants - order.sent.length)
+  const points = used * pointsOf(bottle.quality, now.storm)
+  const sent = [...order.sent, ...Array.from({ length: used }, () => bottle.quality)]
+  const after: Trade = { ...t, points: t.points + points }
+  if (sent.length < order.wants) {
+    const open = t.open.map((o) => (o === order ? { ...o, sent } : o))
+    return learned(t, { ...after, open }, { kind: 'more', id, left: order.wants - sent.length, points }, used)
+  }
+  const late = lateDays(order, t.day ?? 0)
+  const kept = wishOf(order) === now.part
+  const bill = billFor(TRADE.letters[id], sent, kept, late)
+  return learned(
+    t,
+    { ...after, open: t.open.filter((o) => o !== order), past: laid(t.past, id), chosen: t.chosen === id ? null : t.chosen, coins: t.coins + bill.total, book: note(t, id, bill.total) },
+    { kind: 'done', id, sent, bill, lateDays: late, kept, points },
+    used,
+  )
+}
+
+/** The chapel keeps a shelf for those who cannot pay. It takes every bottle that does any good, and pays with a prayer. */
+export const chapelTakes = (t: Trade, { quality }: Bottle, least: number): boolean => t.day !== null && quality >= least
+export function giveAway(t: Trade, bottle: Bottle, now: Now): Sent {
+  const used = bottle.count ?? 1
+  const points = used * pointsOf(bottle.quality, now.storm)
+  return learned(t, { ...t, points: t.points + points }, { kind: 'chapel', bottle, points }, used)
+}
+
+/** The masterpiece still needs this potion. */
+export const workNeeds = (t: Trade, potion: PotionId): boolean => workNow(t) !== null && !t.work!.good.includes(potion) && t.work!.waits[potion] === undefined
+
+/** A bottle for the masterpiece. With the last one the judges sit down. What they accept stays accepted, so failing costs nothing. */
+export function sendWork(t: Trade, bottle: Bottle, now: Now): Sent | null {
+  const due = workNow(t)
+  if (!t.work || !due || !workNeeds(t, bottle.potion)) return null
+  const { good, tries } = t.work
+  const points = pointsOf(bottle.quality, now.storm)
+  const waits = { ...t.work.waits, [bottle.potion]: bottle.quality }
+  const left = POTION_IDS.filter((id) => !good.includes(id) && waits[id] === undefined)
+  const after: Trade = { ...t, points: t.points + points }
+  if (left.length > 0) return learned(t, { ...after, work: { ...t.work, waits } }, { kind: 'waits', bottle, left, points })
+  const verdicts = POTION_IDS.flatMap((potion): Verdict[] => (waits[potion] === undefined ? [] : [{ who: due.judges[potion], potion, quality: waits[potion], good: waits[potion] >= due.least }]))
+  const accepted = verdicts.every((v) => v.good)
+  const work = accepted ? null : { good: [...good, ...verdicts.filter((v) => v.good).map((v) => v.potion)], waits: {}, tries: tries + 1 }
+  return learned(t, { ...after, made: t.made + (accepted ? 1 : 0), work }, { kind: 'judged', rank: due.rank, verdicts, accepted, points })
+}
+
+/** The first three deliveries, from before there were orders. They teach as much as any other, and a little silver comes with the thanks. */
+export function firstDelivery(t: Trade, { potion, quality, count = 1 }: Bottle, now: Now, paid: boolean): { trade: Trade; pennies: number; points: number; risen: Risen | null; ready: boolean } {
+  const points = count * pointsOf(quality, now.storm)
+  const pennies = paid ? thanksFor(quality) : 0
+  const trade: Trade = { ...t, points: t.points + points, coins: t.coins + pennies, book: paid ? note(t, potion, pennies) : t.book }
+  return { trade, pennies, points, risen: rise(t, trade), ready: ready(t, trade) }
+}
+const thanksFor = (quality: number): number => billFor({ price: TRADE.pay.thanks, least: BALANCE.acceptFrom }, [quality], false, 0).total
+
+/** Somebody who had finished the first three before there were orders gets what they would have brought him, by the best bottle that each of them had. */
+export function tradeOf(sent: readonly Bottle[], seed: number): Trade {
+  return sent.reduce((t, bottle) => firstDelivery(t, bottle, { part: 'day', storm: false }, bottle.quality >= BALANCE.acceptFrom).trade, newTrade(seed))
+}
+
+/* Letters, and the counter */
+
+/** He puts one order on his bench, or takes it off again. */
+export const choose = (t: Trade, id: LetterId): Trade => ({ ...t, chosen: t.chosen === id || !t.open.some((o) => o.id === id) ? null : id })
+/** He writes that he cannot. Nobody minds. What is in the strongbox already stays an order. */
+export const mayDecline = (o: Order): boolean => o.sent.length === 0
+export function decline(t: Trade, id: LetterId): Trade {
+  const order = t.open.find((o) => o.id === id)
+  if (!order || !mayDecline(order)) return t
+  return { ...t, open: t.open.filter((o) => o !== order), past: laid(t.past, id), chosen: t.chosen === id ? null : t.chosen }
+}
+
+export const mayBuy = (t: Trade, id: ThingId): boolean => !t.owned.includes(id) && t.coins >= TRADE.things[id].price
+export const buy = (t: Trade, id: ThingId): Trade => (mayBuy(t, id) ? { ...t, coins: t.coins - TRADE.things[id].price, owned: [...t.owned, id], book: note(t, id, -TRADE.things[id].price) } : t)

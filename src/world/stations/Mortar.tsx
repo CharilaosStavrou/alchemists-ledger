@@ -9,6 +9,7 @@ import { chance, Instances } from '../fx/Instances'
 import { MORTAR } from '../layout'
 import { useLevel } from '../quality'
 import { controls, grinding, pestle } from '../runtime'
+import { PestleShoe } from '../Things'
 
 /** Inside of the bowl: how wide it is at a height. Follows mortar_bench() in art/room.py. */
 const wideAt = (y: number) => 0.095 + Math.sqrt(Math.max(0, y - 0.07)) * 0.24
@@ -149,6 +150,7 @@ export function Mortar() {
         {stone.map((p) => (
           <mesh key={p.name} geometry={p.geometry} material={looks.stone} castShadow />
         ))}
+        <PestleShoe />
       </group>
       <mesh ref={heap} geometry={mound} material={looks.heap} visible={false} />
       <Instances count={96} geometry={chip} material={looks.bark} coloured place={place(true)} />

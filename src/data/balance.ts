@@ -34,6 +34,11 @@ export interface CauldronProfile {
   spoilRate: number
   /** Dirt that a pot can never remove (vinegar needs a still). */
   residue: number
+  /**
+   * Nobody can stir a large batch well enough, and what sinks to the bottom is hotter than the glass shows: by this share of what
+   * the iron is hotter for the second bottle, and by nearly twice that for the third.
+   */
+  settles: number
 }
 
 export interface AlembicProfile {
@@ -47,6 +52,10 @@ export interface IngredientProfile {
   /** Fineness gained per second of full work. */
   grindRate: number
   idealGrind: Window
+  /** The share that is clean in the best brew one can make of it. That is a purity of 100. */
+  cleanest: number
+  /** How much the last points of purity are held back, see `strictly` in scoring.ts. Smaller is stricter: what hardly spoils must be cleaner. */
+  strict: number
   /** Finer than this and the dust stays in the brew. */
   cloudAbove: number
   cloudMax: number
@@ -62,6 +71,8 @@ export interface PotionProfile {
   water: number
   /** Temperatures the recipe asks for. */
   idealTemp: Window
+  /** Hours on the clock that one bottle takes, from the first grain to the cork. */
+  hours: number
 }
 
 export const INGREDIENT_IDS: readonly IngredientId[] = ['willowBark', 'woodAsh', 'vinegar']
@@ -91,6 +102,8 @@ export const BALANCE = {
     dayEnd: 18,
     /** Real seconds a rest takes, however long the night is. */
     restSeconds: 9,
+    /** And how long the light takes to move on when a bottle is filled. */
+    lapseSeconds: 4.2,
   },
 
   /** The day of the blacksmith, in hours, and how fast he walks, in metres per second. */
@@ -134,7 +147,37 @@ export const BALANCE = {
     chainSeconds: 45,
   },
 
-  limits: { measures: 6, water: 6 },
+  /** Room for three bottles in one batch. */
+  limits: { measures: 12, water: 12 },
+
+  /**
+   * A larger batch, with the same proportions. It behaves as a real scale-up does: there is more to heat and the same fire under it,
+   * the same pestle has more to break, and the still has little more surface for much more vinegar. Up to `from` nothing changes.
+   */
+  batch: {
+    most: 3,
+    /** So much of the next bottle may be missing, and it still counts. */
+    enough: 0.25,
+    /** Each further bottle takes this share of the hours of the first. */
+    moreHours: 0.35,
+    from: 6,
+    /** For each further bottle in the pot: how much more heat it loses, and how much later the heat of the iron arrives in it. */
+    loss: 0.12,
+    lag: 0.27,
+    /** What sinks to the bottom of a larger batch turns bitter there. Only this share of the difference burns as well. */
+    burns: 0.72,
+    /** More in the mortar is ground more slowly, and more in the still comes over more slowly, both by these powers of the amount. */
+    grind: 0.7,
+    still: 0.25,
+    /** A full still has little room above the liquid, and dirt comes over sooner, by this power of the amount. */
+    froth: 0.4,
+    /** The flame reaches only the lowest part of a full still. So it follows the flame faster than its size would say, by this power of the amount. */
+    mass: 0.4,
+    /** And at the end of a larger charge there are more dregs, by this power of the amount. */
+    dregs: 2.75,
+    /** When it runs too fast, a full still spits, and more dirt comes over with it, by this power of the amount. */
+    spits: 1.55,
+  },
 
   mortar: {
     /** Grinding slows a little as the grains get smaller. */
@@ -193,12 +236,16 @@ export const BALANCE = {
     /** Heat loss that disappears as the still empties, so a fixed flame drifts hotter. */
     lossWithLevel: 0.25,
     /** Share of a five-measure charge that comes over per second at rate 1. */
-    distilRate: 0.018,
-    carryOver: 0.4,
+    distilRate: 0.0225,
+    /** A ladle of cold water over the copper head: so much more of the steam turns into drops, for about so many seconds. It cools the still a little as well. */
+    coldGain: 0.9,
+    coldSeconds: 8,
+    coldChills: 1.1,
+    carryOver: 0.17,
     carryPower: 1.2,
     /** After this share has come over, the dregs follow. */
     tailsAfter: 0.78,
-    tailsStrength: 5,
+    tailsStrength: 3.2,
     /** Where the thermometer changes word: warm, dripping, running, rushing. */
     zones: [40, 87.5, 98.5, 101] as const,
   },
@@ -209,8 +256,10 @@ export const BALANCE = {
       liquid: false,
       grindRate: 0.135,
       idealGrind: [0.68, 0.88],
+      cleanest: 0.959,
+      strict: 0.48,
       cloudAbove: 0.9,
-      cloudMax: 0.5,
+      cloudMax: 0.3,
       cauldron: {
         rate: 0.11,
         refTemp: 82,
@@ -220,8 +269,9 @@ export const BALANCE = {
         bitterRate: 0.007,
         bitterActivation: 80_000,
         spoilAbove: 93,
-        spoilRate: 0.1,
+        spoilRate: 0.078,
         residue: 0,
+        settles: 0.052,
       },
       alembic: { carries: 0.3 },
     },
@@ -230,6 +280,8 @@ export const BALANCE = {
       liquid: false,
       grindRate: 0.16,
       idealGrind: [0.18, 0.45],
+      cleanest: 0.947,
+      strict: 0.072,
       cloudAbove: 0.5,
       cloudMax: 0.62,
       cauldron: {
@@ -243,6 +295,7 @@ export const BALANCE = {
         spoilAbove: 102.8,
         spoilRate: 0.12,
         residue: 0,
+        settles: 0.006,
       },
       alembic: { carries: 0.08 },
     },
@@ -251,6 +304,8 @@ export const BALANCE = {
       liquid: true,
       grindRate: 0,
       idealGrind: [0, 1],
+      cleanest: 0.9902,
+      strict: 0.72,
       cloudAbove: 1,
       cloudMax: 0,
       cauldron: {
@@ -263,33 +318,39 @@ export const BALANCE = {
         bitterActivation: 60_000,
         spoilAbove: 101,
         spoilRate: 0.05,
-        residue: 0.52,
+        residue: 0.66,
+        settles: 0,
       },
       alembic: { carries: 1 },
     },
   } satisfies Record<IngredientId, IngredientProfile> as Record<IngredientId, IngredientProfile>,
 
   potions: {
-    feverDraught: { ingredient: 'willowBark', vessel: 'cauldron', measures: 3, water: 4, idealTemp: [74, 91] },
-    fieldTonic: { ingredient: 'woodAsh', vessel: 'cauldron', measures: 4, water: 3, idealTemp: [97, 102.5] },
-    rustRemover: { ingredient: 'vinegar', vessel: 'alembic', measures: 4, water: 1, idealTemp: [90, 98.5] },
+    feverDraught: { ingredient: 'willowBark', vessel: 'cauldron', measures: 3, water: 4, idealTemp: [74, 91], hours: 2 },
+    fieldTonic: { ingredient: 'woodAsh', vessel: 'cauldron', measures: 4, water: 3, idealTemp: [97, 102.5], hours: 1.5 },
+    rustRemover: { ingredient: 'vinegar', vessel: 'alembic', measures: 4, water: 1, idealTemp: [90, 98.5], hours: 3 },
   } satisfies Record<PotionId, PotionProfile> as Record<PotionId, PotionProfile>,
 
   scoring: {
     weights: { strength: 0.4, purity: 0.4, proportions: 0.2 },
     /** Share extracted that scores 0 and 100. */
-    potStrength: [0.15, 0.8] as Window,
-    stillStrength: [0.08, 0.6] as Window,
-    /** Clean share that scores 0 and 100. */
-    purity: [0.38, 0.95] as Window,
+    potStrength: [0.15, 0.84] as Window,
+    stillStrength: [0.08, 0.8] as Window,
+    /** From here on it is good, and the game says so. The best moment comes a breath or two later, and that one has to be seen. */
+    potReady: 0.82,
+    stillReady: 0.775,
+    /** The same for the last points of strength. */
+    strict: 0.25,
+    /** What is not spoiled stays usable: with half of it still clean, purity is worth this much. What scores 100 is different for each ingredient, see `cleanest`. */
+    usable: 0.2,
     /** Proportions: free error and falloff, both as a natural log of the ratio. */
     ratioFree: 0.12,
     ratioWidth: 0.45,
     ratioFloor: 0.08,
     /** With no water at all, count this much. */
     minWater: 0.25,
-    /** Once this share is dirty or spoiled, the hints suggest starting again. */
-    spoiledFrom: 0.35,
+    /** Once this share is burnt, bitter or dirty, the brew is spoiled. The pot shows it with a cloud of smoke, the hints suggest starting again, and the score falls quickly. */
+    spoiledFrom: 0.5,
     /** A part of the score at or above this is praised instead of corrected. */
     praiseFrom: 88,
   },

@@ -173,7 +173,7 @@ All of them are **CC0**. `art/sound.py` cut, cleaned, levelled and looped them. 
 | Leather cover and pages of the Ledger, pattern of the rug, hammered iron and copper, labels, cracks and stains, sawn wood, cobweb | `art/textures.py` |
 | The cat: its shape, bones, coat and fur, and the way it moves | `art/cat.py`, `src/world/cat` |
 | Sky, sun, moon, stars, clouds, the hills and the village outside, rain on the glass | `src/world/sky` |
-| Bubbling, drops, hiss of damp wood, bellows large and small, steam of the trough, the well, leaves in the wind, water from the eaves, church bell, the sounds of a good and of a failed brew | `art/sound.py` |
+| Bubbling, drops, hiss of damp wood, bellows large and small, steam of the trough, the well, leaves in the wind, water from the eaves, church bell, silver pennies, the sounds of a good and of a failed brew, of a new level and of the peacock's tail | `art/sound.py` |
 | Wind in the chimney | `src/sound/chimney.ts` |
 | Lute: *The Ledger* and *Rain on the Sill*, composed for this game, and *Greensleeves*, a tune of the 16th century in the public domain, arranged for this game. The strings are calculated, nobody was recorded | `art/lute.py` |
 | Brew, steam, flames, sparks, dust, fur | `src/world` |

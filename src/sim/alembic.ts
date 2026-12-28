@@ -1,4 +1,6 @@
 import { BALANCE } from '../data/balance'
+import { TRADE } from '../data/trade'
+import { BARE, type Gear } from './gear'
 import { clamp, relax } from './maths'
 import { addToRecord, emptyRecord } from './record'
 import type { AlembicState, Brew, Portion } from './types'
@@ -17,7 +19,7 @@ export const emptyAlembic = (): AlembicState => ({
   record: emptyRecord(),
 })
 
-const contents = (s: AlembicState): number => s.water + (s.charge?.measures ?? 0)
+export const contents = (s: AlembicState): number => s.water + (s.charge?.measures ?? 0)
 
 export function addWater(s: AlembicState): AlembicState {
   if (s.water >= BALANCE.limits.water || s.collected > 0) return s
@@ -33,11 +35,21 @@ export function setFlame(s: AlembicState, flame: number): AlembicState {
   return stepped === s.flame ? s : { ...s, flame: stepped }
 }
 
+/** A ladle of cold water over the copper head. While it is still cold from the last one, it only cools the still. */
+export function pourCold(s: AlembicState): AlembicState {
+  return { ...s, cold: 1, temp: Math.max(B.ambient, s.temp - B.coldChills * (1 + 2 * (s.cold ?? 0))) }
+}
+
 export function emptyStill(s: AlembicState): AlembicState {
   return { ...emptyAlembic(), temp: s.temp, heat: s.heat }
 }
 
-export function stepAlembic(s: AlembicState, dt: number): AlembicState {
+/** The fastest drip that is still clean. The long coil cools more vapour, and a full still has less room for it. `volume` is what is in it, jugs and ladles together. */
+export const cleanRate = (gear: Gear, volume = 0): number => (gear.coil ? TRADE.things.coil.clean : 1) * Math.max(1, volume / BALANCE.batch.from) ** -BALANCE.batch.froth
+/** From here on it runs too fast. */
+export const RUSHED = 1.35
+
+export function stepAlembic(s: AlembicState, dt: number, gear: Gear = BARE): AlembicState {
   const heat = relax(s.heat, s.flame, B.flameLagSeconds, dt)
   const level = 1 - s.collected
   const volume = contents(s)
@@ -45,17 +57,24 @@ export function stepAlembic(s: AlembicState, dt: number): AlembicState {
   const boiling = s.charge ? Math.min(B.vapourMax, Math.exp((s.temp - B.cleanTemp) / B.vapourScale)) : 0
   // Below a trickle the vapour falls back into the pot and nothing comes over.
   const vapour = boiling < 0.12 || level <= 0 ? 0 : boiling
-  const capacity = B.baseHeat + B.heatPerMeasure * volume * level
+  const over = Math.max(1, volume / BALANCE.batch.from)
+  const capacity = B.baseHeat + (B.heatPerMeasure * volume * level) / over ** (1 - BALANCE.batch.mass)
   const flow = (heat * B.heatPower - (s.temp - B.ambient) * loss - B.latent * vapour) / capacity
   const next: AlembicState = { ...s, heat, vapour, temp: Math.min(130, s.temp + flow * dt) }
   if (!s.charge) return next
 
-  const gained = Math.min(level, ((B.distilRate * 5) / volume) * vapour * dt)
-  const carried = B.carryOver * Math.max(0, vapour - 1) ** B.carryPower
-  const tails = B.tailsStrength * Math.max(0, s.collected - B.tailsAfter)
+  // Three times as much does not take three times as long, but nearly twice.
+  const rate = volume <= BALANCE.batch.from ? 5 / volume : (5 / BALANCE.batch.from) * (BALANCE.batch.from / volume) ** BALANCE.batch.still
+  const cold = s.cold ?? 0
+  const gained = Math.min(level, B.distilRate * rate * vapour * (1 + B.coldGain * cold) * dt)
+  const spits = over ** BALANCE.batch.spits
+  const carried = spits * B.carryOver * (gear.coil ? TRADE.things.coil.dirt * over ** TRADE.things.coil.full : 1) * Math.max(0, vapour - cleanRate(gear, volume)) ** B.carryPower
+  const tails = B.tailsStrength * over ** BALANCE.batch.dregs * Math.max(0, s.collected - B.tailsAfter)
+  if (cold > 0.02) next.cold = relax(cold, 0, B.coldSeconds, dt)
+  else delete next.cold
   next.collected = s.collected + gained
   next.impurity = s.impurity + gained * clamp(0.01 + carried + tails, 0, 0.95)
-  next.record = addToRecord(s.record, next.temp, vapour > 1.35, dt)
+  next.record = addToRecord(s.record, next.temp, vapour > RUSHED * cleanRate(gear, volume), dt)
   return next
 }
 

@@ -20,6 +20,9 @@ import { valley } from './valley'
 
 const CLEAR = BALANCE.weather.air.clear
 
+/** Three clouds in the four seconds that a brew's hours take. */
+const PASSING = (Math.PI * 2) / 1.4
+
 /**
  * Runs the light of the world. Each frame it asks the game for the hour and the weather, and sets the numbers
  * that every surface, window and lamp reads. The title and the intro keep the dusk they were painted in.
@@ -50,7 +53,11 @@ export function Firmament() {
     const game = useGame.getState()
     const { phase, world } = game
     const play = phase === 'play'
-    lightAt(play ? world.time : BALANCE.day.title, play ? airOf(world) : CLEAR, wanted)
+    const { reducedMotion } = useSettings.getState()
+    // When the hours race by after a brew, the clouds race as well, and their shadows with them.
+    const rush = play && game.lapse && !reducedMotion ? Math.sin(Math.min(1, game.lapse.spent / BALANCE.day.lapseSeconds) * Math.PI) : 0
+    const air = play ? airOf(world) : CLEAR
+    lightAt(play ? world.time : BALANCE.day.title, rush > 0 ? { ...air, cloud: Math.min(1, air.cloud + rush * (0.42 - 0.42 * Math.cos(game.lapse!.spent * PASSING))) } : air, wanted)
     easeLight(light, wanted, seen.first ? 1 : 1 - Math.exp(-3.2 * Math.min(frame, 1)))
     seen.first = false
 
@@ -58,15 +65,15 @@ export function Firmament() {
     skyNow.weather.value.set(cloud, rain, mist, stars)
     skyNow.lamps.value = lamps
     skyNow.skyTime.value = clock.elapsedTime
-    skyNow.drift.value.x += dt * (0.0009 + wind * 0.0052)
-    skyNow.drift.value.y += dt * (0.0003 + wind * 0.0011)
-    blow(dt, wind, outsideNow(game).gust, useSettings.getState().reducedMotion)
+    skyNow.drift.value.x += dt * (0.0009 + wind * 0.0052 + rush * 0.09)
+    skyNow.drift.value.y += dt * (0.0003 + wind * 0.0011 + rush * 0.02)
+    blow(dt, wind, outsideNow(game).gust, reducedMotion)
     skyNow.flash.value = strike(dt, thunder, skyNow.flashAt.value)
     if (play && game.place === 'square' && hasVillage()) {
       // Under the open sky: no window lets the light in, so sun, moon and shadows are another matter.
       drawSun(gl, scene, still, light, player, shadows)
       getUsedTo(camera.position.x, camera.position.z, seen.out ? dt : 99)
-      setAir(light, world, skyNow.flash.value, clock.elapsedTime, seen.out ? dt : 99, useSettings.getState().reducedMotion)
+      setAir(light, world, skyNow.flash.value, clock.elapsedTime, seen.out ? dt : 99, reducedMotion)
       mirrorOf(gl).redraw(light, !seen.out)
       scene.environment = mirrorOf(gl).environment()
       gl.toneMappingExposure = airNow.exposure

@@ -16,6 +16,8 @@ import { SoftPuffs } from '../fx/SoftPuffs'
 import { Sparks } from '../fx/Sparks'
 import { HEARTH_FLOOR, POT } from '../layout'
 import { useLevel } from '../quality'
+import { useGreatBellows } from '../Things'
+import { turned } from '../art/glassware'
 import { since } from '../runtime'
 import { wind } from '../sky/wind'
 
@@ -31,11 +33,14 @@ const widthAt = (y: number): number => {
   return INSIDE[INSIDE.length - 1]![1]
 }
 
+/** How full the pot is, 0 to 1. One bottle fills it to two thirds, as it always has, and three nearly to the rim. */
+export const potFill = (water: number): number => (water <= 4 ? water / 6 : 0.667 + ((water - 4) / (BALANCE.limits.water - 4)) * 0.4)
+
 /** Height of the liquid, or null when the pot is empty. */
 const liquidLevel = (): number | null => {
   const { water, charge } = useGame.getState().brewery.cauldron
   if (water === 0 && !charge) return null
-  return FLOOR + 0.06 + (water / BALANCE.limits.water) * 0.25 + (charge ? 0.012 : 0)
+  return FLOOR + 0.06 + potFill(water) * 0.25 + (charge ? 0.012 : 0)
 }
 
 export const firePower = (): number => useGame.getState().brewery.cauldron.fire
@@ -127,6 +132,10 @@ function Bellows() {
   const looks = useMemo(() => Object.fromEntries(['table', 'copper', 'iron', 'leather'].map((n) => [n, movingMaterial(n, level, n === 'leather' ? { side: THREE.DoubleSide } : {})])), [level])
   const top = useRef<THREE.Group>(null!)
   const HINGE = -0.27
+  // The great ones are the same bellows, grown by a third, with brass bands and a longer nose.
+  const great = useGreatBellows()
+  const nose = useMemo(() => turned([[0.034, -0.26], [0.038, -0.3], [0.03, -0.33], [0.022, -0.46], [0.027, -0.475], [0.024, -0.49], [0.016, -0.49]], 24, 20).rotateX(Math.PI / 2).translate(0, 0.022, 0), [])
+  const bands = useMemo(() => [-0.05, 0.13].map((z) => new THREE.BoxGeometry(z < 0 ? 0.306 : 0.262, 0.006, 0.026).translate(0, 0.0185, z)).map((g) => white(g)), [])
   useFrame(() => {
     const pump = Math.max(0, 1 - since('pump') / 0.45)
     const open = 0.36 * (1 - Math.sin(pump * Math.PI))
@@ -136,7 +145,8 @@ function Bellows() {
     p.needsUpdate = true
   })
   return (
-    <group position={[1.02, HEARTH_FLOOR + 0.008, -1.41]} rotation={[0, 1.12, 0]}>
+    <group position={great ? [1.09, HEARTH_FLOOR + 0.008, -1.39] : [1.02, HEARTH_FLOOR + 0.008, -1.41]} rotation={[0, 1.12, 0]} scale={great ? 1.32 : 1}>
+      {great && <mesh geometry={nose} material={looks.copper!} castShadow />}
       {base.map((p) => (
         <mesh key={p.name} geometry={p.geometry} material={looks[p.name]!} castShadow receiveShadow />
       ))}
@@ -146,6 +156,7 @@ function Bellows() {
           {lid.map((p) => (
             <mesh key={p.name} geometry={p.geometry} material={looks[p.name]!} receiveShadow />
           ))}
+          {great && bands.map((g, i) => <mesh key={i} geometry={g} material={looks.copper!} />)}
         </group>
       </group>
     </group>
@@ -169,8 +180,8 @@ export function Cauldron() {
     if (target !== null) {
       height.current = Math.abs(height.current - target) > 0.4 ? target : THREE.MathUtils.damp(height.current, target, 5, dt)
       const look = potLook(s)
-      // A little too much heat only clouds the colour. Past a third the brew is lost, and has to look it.
-      brew.foul = THREE.MathUtils.smoothstep(look.murk, 0.22, 0.72)
+      // A little too much heat only clouds the colour. Past half of it the brew is lost, and has to look it.
+      brew.foul = THREE.MathUtils.smoothstep(look.murk, 0.32, 0.8)
       const [r, g, b] = brewRgb(s.charge?.ingredient ?? null, look)
       brew.colour.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace)
     } else height.current = FLOOR

@@ -15,6 +15,11 @@ export interface Reply {
   accepted: boolean
   /** Sent after the request was already fulfilled. */
   extra: boolean
+  /** The silver that came with it, and what the bottle has taught him. */
+  pennies?: number
+  points?: number
+  /** He gave it to Bram himself. */
+  inPerson?: boolean
 }
 
 const forEachPotion = <T>(make: () => T): Record<PotionId, T> =>

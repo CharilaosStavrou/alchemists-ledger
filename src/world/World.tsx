@@ -27,6 +27,7 @@ import { Delivery } from './stations/Delivery'
 import { Desk } from './stations/Desk'
 import { Fireside } from './stations/Fireside'
 import { Mortar } from './stations/Mortar'
+import { Things } from './Things'
 
 const dark = new THREE.MeshBasicMaterial({ vertexColors: true })
 
@@ -58,10 +59,11 @@ export function World() {
         <Alembic />
         <Bottling />
         <Delivery />
+        <Things />
         {!bare && <Fireside />}
         {!bare && <Cat />}
-        {!bare && <Moments />}
       </group>
+      {!bare && <Moments />}
       {village && <Square shown={!indoors} />}
       <Alchemist />
       {!bare && <Sounds />}

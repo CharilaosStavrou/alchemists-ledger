@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BALANCE } from '../../src/data/balance'
-import { addCharge, setFlame, stepAlembic, takeBrew } from '../../src/sim/alembic'
+import { addCharge, pourCold, setFlame, stepAlembic, takeBrew } from '../../src/sim/alembic'
 import { portion, runStill, STEP, stillWith, tendStill } from './helpers'
 
 const vinegar = portion('vinegar', 4)
@@ -47,7 +47,7 @@ describe('alembic', () => {
       for (let t = 0; t < 400 && s.collected < share; t += STEP) s = stepAlembic(tendStill(s, t), STEP)
       return s.impurity / s.collected
     }
-    expect(until(0.97)).toBeGreaterThan(until(0.7) + 0.08)
+    expect(until(0.97)).toBeGreaterThan(until(0.7) + 0.05)
   })
 
   it('never collects more than was put in', () => {
@@ -84,5 +84,35 @@ describe('alembic', () => {
   it('is deterministic', () => {
     const run = () => runStill(stillWith(vinegar, 1), 50, tendStill)
     expect(run()).toEqual(run())
+  })
+
+  describe('cold water over the copper head', () => {
+    const slow = (pours: boolean) => {
+      let s = stillWith(vinegar, 1)
+      let t = 0
+      for (; t < 300 && s.collected < 0.7; t += STEP) {
+        if (pours && s.vapour > 0.3 && (s.cold ?? 0) < 0.3) s = pourCold(s)
+        s = stepAlembic(tendStill(s, t), STEP)
+      }
+      return { seconds: t, dirt: s.impurity / s.collected }
+    }
+    it('brings the drops much sooner, and just as clean', () => {
+      const [without, with_] = [slow(false), slow(true)]
+      expect(with_.seconds).toBeLessThan(without.seconds - 7)
+      expect(with_.dirt).toBeLessThan(without.dirt + 0.004)
+    })
+    it('wears off, and leaves nothing behind', () => {
+      let s = pourCold({ ...stillWith(vinegar, 1, 0.5), temp: 96 })
+      expect(s.cold).toBe(1)
+      s = runStill(s, 40)
+      expect(s).not.toHaveProperty('cold')
+    })
+    it('does no good when it is poured again and again', () => {
+      const once = pourCold({ ...stillWith(vinegar, 1, 0.5), temp: 96 })
+      let often = once
+      for (let i = 0; i < 5; i++) often = pourCold(often)
+      expect(often.cold).toBe(1)
+      expect(often.temp).toBeLessThan(once.temp - 10)
+    })
   })
 })

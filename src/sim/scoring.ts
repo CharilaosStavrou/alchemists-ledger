@@ -6,13 +6,14 @@ const S = BALANCE.scoring
 
 export type Topic = 'strength' | 'purity' | 'proportions'
 export type StrengthReason = 'right' | 'short' | 'cool' | 'coarse' | 'vessel'
-export type PurityReason = 'right' | 'hot' | 'cloudy' | 'long' | 'rushed' | 'dregs' | 'vessel'
+export type PurityReason = 'right' | 'hot' | 'cloudy' | 'long' | 'slow' | 'rushed' | 'dregs' | 'vessel'
 export type ProportionReason = 'right' | 'thin' | 'thick'
 
+/** `nearly` is there when a part is good, but not yet perfect: it says what the last points are missing. */
 export type BrewNote =
-  | { about: 'strength'; good: boolean; reason: StrengthReason }
-  | { about: 'purity'; good: boolean; reason: PurityReason }
-  | { about: 'proportions'; good: boolean; reason: ProportionReason }
+  | { about: 'strength'; good: boolean; reason: StrengthReason; nearly?: StrengthReason }
+  | { about: 'purity'; good: boolean; reason: PurityReason; nearly?: PurityReason }
+  | { about: 'proportions'; good: boolean; reason: ProportionReason; nearly?: ProportionReason }
 
 export interface BrewReport {
   potion: PotionId
@@ -57,20 +58,29 @@ function purityReason(b: Brew): PurityReason {
   const causes: [PurityReason, number][] = [
     ['hot', b.scorched],
     ['cloudy', b.cloud],
-    ['long', b.bitter],
+    // Whoever took it off in time and finds it bitter all the same was too slow in getting it strong.
+    [b.extracted > S.potStrength[1] + 0.02 ? 'long' : 'slow', b.bitter],
     ['vessel', residue],
   ]
   return causes.reduce((worst, c) => (c[1] > worst[1] ? c : worst))[0]
 }
 
+/**
+ * From what share of the possible was reached to a score. The last points are the hardest: the nearer to perfect, the more every step
+ * of the way counts. How much more is what `strict` says.
+ */
+const strictly = (share: number, strict: number): number => share / (1 + (1 - share) / strict)
+
 export function scoreBrew(b: Brew): BrewReport {
-  const { cauldron, potion } = BALANCE.ingredients[b.ingredient]
+  const { cauldron, potion, cleanest, strict } = BALANCE.ingredients[b.ingredient]
   const window = b.vessel === 'cauldron' ? S.potStrength : S.stillStrength
-  const strength = ramp(b.extracted, window[0], window[1])
+  const strength = strictly(ramp(b.extracted, window[0], window[1]), S.strict)
 
   const residue = b.vessel === 'cauldron' ? cauldron.residue : 0
   const clean = (1 - b.bitter) * (1 - b.scorched) * (1 - b.cloud) * (1 - b.carried) * (1 - residue)
-  const purity = ramp(clean, S.purity[0], S.purity[1])
+  // A small fault costs little and a larger one more, but only what is really spoiled is of no use to anybody.
+  const line = 1 - S.spoiledFrom
+  const purity = clean > line ? S.usable + (1 - S.usable) * strictly(ramp(clean, line, cleanest), strict) : S.usable * (clean / line) ** 3
 
   const error = ratioError(b)
   const beyond = Math.max(0, Math.abs(error) - S.ratioFree)
@@ -80,8 +90,12 @@ export function scoreBrew(b: Brew): BrewReport {
   const { weights: w } = S
   const quality = strength ** w.strength * purity ** w.purity * proportions ** w.proportions
 
-  const whole = (x: number): number => Math.round(clamp(x) * 100)
+  // Not rounded up: a hundred is only for what has nothing missing.
+  const whole = (x: number): number => Math.floor(clamp(x) * 100 + 0.3)
   const praised = (x: number): boolean => whole(x) >= S.praiseFrom
+  /** What is good is praised, and what is wrong is named. What is good but not perfect is praised, and still says what it is missing. */
+  const verdict = <R extends string>(x: number, wrong: () => R): { good: boolean; reason: R | 'right'; nearly?: R } =>
+    praised(x) ? { good: true, reason: 'right', ...(whole(x) < 100 ? { nearly: wrong() } : {}) } : { good: false, reason: wrong() }
   return {
     potion,
     ingredient: b.ingredient,
@@ -90,9 +104,9 @@ export function scoreBrew(b: Brew): BrewReport {
     purity: whole(purity),
     proportions: whole(proportions),
     notes: [
-      { about: 'strength', good: praised(strength), reason: praised(strength) ? 'right' : strengthReason(b) },
-      { about: 'purity', good: praised(purity), reason: praised(purity) ? 'right' : purityReason(b) },
-      { about: 'proportions', good: praised(proportions), reason: praised(proportions) ? 'right' : error > 0 ? 'thick' : 'thin' },
+      { about: 'strength', ...verdict(strength, () => strengthReason(b)) },
+      { about: 'purity', ...verdict(purity, () => purityReason(b)) },
+      { about: 'proportions', ...verdict(proportions, (): ProportionReason => (error > 0 ? 'thick' : 'thin')) },
     ],
   }
 }

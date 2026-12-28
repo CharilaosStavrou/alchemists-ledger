@@ -19,8 +19,8 @@ function heightOf(temp: number, limits: readonly number[]): number {
   return BOTTOM - share * (BOTTOM - TOP)
 }
 
-/** A glass thermometer on a wooden back. The gold bracket marks what the recipe asks for. */
-export function Thermometer({ temp, edges, words, wanted }: { temp: number; edges: readonly number[]; words: Record<HeatZone, string>; wanted: Window | null }) {
+/** A glass thermometer on a wooden back. The gold bracket marks what the recipe asks for. `ahead` is where the second hand of Bram points, for whoever has bought it. */
+export function Thermometer({ temp, edges, words, wanted, ahead = null }: { temp: number; edges: readonly number[]; words: Record<HeatZone, string>; wanted: Window | null; ahead?: number | null }) {
   const now = heatZone(temp, edges)
   const limits = [LOW, ...edges, HIGH]
   const height = (at: number) => heightOf(at, limits)
@@ -36,6 +36,12 @@ export function Thermometer({ temp, edges, words, wanted }: { temp: number; edge
         <circle cx="28" cy="221" r="10.500" fill="#b3261c" />
         <rect x="24.500" y={height(temp)} width="7" height={223 - height(temp)} rx="3.500" fill="#b3261c" />
         <rect x="23.500" y="12" width="2" height="190" rx="1" fill="#fff" opacity="0.7" />
+        {ahead !== null && (
+          <g className="ahead" data-ahead={Math.round(ahead)} transform={`translate(0 ${height(Math.max(LOW, Math.min(HIGH, ahead)))})`}>
+            <path d="M20 0h16" stroke="#4a2d18" strokeWidth="2.200" />
+            <path d="M34 0l14-7.500v15z" fill="#f0bd4e" stroke="#4a2d18" strokeWidth="1.800" strokeLinejoin="round" />
+          </g>
+        )}
       </svg>
       <ol className="zones">
         {HEAT_ZONES.map((zone, i) => (

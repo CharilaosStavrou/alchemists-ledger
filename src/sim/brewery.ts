@@ -1,5 +1,6 @@
 import { BALANCE } from '../data/balance'
 import { emptyAlembic, stepAlembic } from './alembic'
+import { BARE, type Gear } from './gear'
 import { addLog, emptyCauldron, stepCauldron } from './cauldron'
 import { relax } from './maths'
 import { grind } from './mortar'
@@ -25,10 +26,10 @@ const dry = ({ logs, damp }: DryingLogs, fire: number, dt: number): DryingLogs =
 }
 
 /** One fixed step for all stations. `pestle` is how hard the pestle works, 0 to 1. The weather comes in from outside. */
-export const stepBrewery = (b: Brewery, pestle: number, dt: number, outside: Outside = CALM): Brewery => ({
-  mortar: b.mortar && grind(b.mortar, pestle, dt),
-  cauldron: stepCauldron(b.cauldron, dt, outside.gust),
-  alembic: stepAlembic(b.alembic, dt),
+export const stepBrewery = (b: Brewery, pestle: number, dt: number, outside: Outside = CALM, gear: Gear = BARE): Brewery => ({
+  mortar: b.mortar && grind(b.mortar, pestle, dt, gear),
+  cauldron: stepCauldron(b.cauldron, dt, outside.gust, gear),
+  alembic: stepAlembic(b.alembic, dt, gear),
   ...(b.drying ? { drying: dry(b.drying, b.cauldron.fire, dt) } : {}),
 })
 

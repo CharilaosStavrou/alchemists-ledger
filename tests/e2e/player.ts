@@ -129,11 +129,13 @@ export class Player {
     await this.key('Tab')
   }
 
-  async take(jar: 1 | 2 | 3, measures: number) {
+  /** `measures` for one bottle. For several he takes as many times more. */
+  async take(jar: 1 | 2 | 3, measures: number, bottles = 1) {
     await this.goTo('shelf')
     await expect(this.page.locator('.jars')).toBeVisible()
     await this.key(String(jar))
     for (let n = 3; n < measures; n++) await this.key('ArrowRight')
+    for (let n = 1; n < bottles; n++) await this.key('b')
     await this.key('e')
     await expect(this.page.locator('.bench .says')).toContainText('Your hands are full')
     await this.stepBack()
@@ -174,7 +176,7 @@ export class Player {
     await this.stepBack()
   }
 
-  /** Strong flame to warm up, low flame to drip, stop at the red thread. */
+  /** Strong flame to warm up, low flame to drip, cold water over the copper head now and then, stop at the red thread. */
   async distil() {
     await this.goTo('alembic')
     await this.tool('Pour in').waitFor()
@@ -188,6 +190,7 @@ export class Player {
       const wanted = temp < 84 ? 10 : temp > 99 ? 3 : temp > 97 ? 5 : 6
       for (; flame > wanted; flame--) await this.key('ArrowDown')
       for (; flame < wanted; flame++) await this.key('ArrowUp')
+      if (i % 14 === 13 && (await this.tool('Cool the head').count())) await this.key('1')
       await this.page.waitForTimeout(400)
     }
     await expect(ready).toHaveCount(1)
@@ -195,7 +198,7 @@ export class Player {
     await this.stepBack()
   }
 
-  /** Returns the quality written on the label. */
+  /** Returns the quality written on the label. Then the hours go by, and he waits for that as well. */
   async bottle(): Promise<number> {
     await this.goTo('bottling')
     await this.tool('Hold to pour').waitFor()
@@ -204,8 +207,31 @@ export class Player {
     await score.waitFor({ timeout: 60_000 })
     await this.page.keyboard.up('e')
     const quality = Number(await score.getAttribute('data-quality'))
-    await this.page.getByRole('button', { name: 'Keep the bottle' }).click()
+    await this.page.getByRole('button', { name: /^Keep the bottles?$/ }).click()
+    const lapse = this.page.locator('.lapse')
+    await expect(lapse).toContainText('gone by')
+    await expect(lapse).toHaveCount(0, { timeout: 60_000 })
     return quality
+  }
+
+  /** Reads what lies on the desk and puts one of the orders on his bench. */
+  async chooseOrder(id: string) {
+    await this.goTo('desk')
+    const letter = this.page.locator(`[data-order="${id}"]`)
+    await letter.getByRole('button', { name: 'Do this one next' }).click()
+    await expect(letter.getByRole('button', { name: 'On my bench' })).toHaveAttribute('aria-pressed', 'true')
+    await this.key('Tab')
+  }
+
+  /** Puts the bottle into the strongbox for somebody, and returns the silver that came back. */
+  async sendTo(name: string): Promise<number> {
+    await this.goTo('delivery')
+    await this.tool(`For ${name}`).click()
+    const total = this.page.locator('.letter [data-total]')
+    await total.waitFor()
+    const pennies = Number(await total.getAttribute('data-total'))
+    await this.page.getByRole('button', { name: 'Put the letter away' }).click()
+    return pennies
   }
 
   async deliver(signature: string) {

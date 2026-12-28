@@ -1,3 +1,4 @@
+import { gunzipSync } from 'node:zlib'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { BALANCE, type Grade } from '../../src/data/balance'
@@ -198,7 +199,7 @@ describe('the model of Bram', () => {
     accessors: { count: number; min: number[]; max: number[] }[]
   }
   /** Only the list of contents at the start of the file. The points themselves are packed. */
-  const file = readFileSync(new URL('../../public/art/village/smith.glb', import.meta.url))
+  const file = gunzipSync(readFileSync(new URL('../../public/art/village/smith.glb.gz', import.meta.url)))
   const glb = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString()) as Glb
   const piece = (name: string) => {
     const { attributes, indices } = glb.meshes[glb.nodes.find((n) => n.name === name)!.mesh!]!.primitives[0]!

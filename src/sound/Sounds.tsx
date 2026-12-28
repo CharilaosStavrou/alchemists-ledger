@@ -50,7 +50,7 @@ const any = (r: number, ...names: SoundName[]): SoundName => names[Math.min(name
 const around = (v: number, by = 0.07): number => v * (1 + (Math.random() - 0.5) * 2 * by)
 
 /** Loaded first, because they answer to what the player does. The rest is fetched when it is first wanted. */
-const SOON: readonly SoundName[] = ['fire', 'step-wood-1', 'step-wood-2', 'step-wood-3', 'step-wood-4', 'page-1', 'page-2', 'page-3', 'log', 'splash', 'tip', 'scoop', 'unlog', 'bellows', 'door-open', 'door-close', 'simmer', 'boil', 'grind', 'pour', 'cork', 'glass', 'chest', 'paper', 'drip-1', 'drip-2', 'drip-3', 'bloom', 'poof', 'birds', 'bell', 'anvil', 'step-stone-1', 'step-stone-2', 'step-stone-3', 'stack', 'damper', 'creak-1', 'creak-2', 'purr', 'chirrup']
+const SOON: readonly SoundName[] = ['fire', 'step-wood-1', 'step-wood-2', 'step-wood-3', 'step-wood-4', 'page-1', 'page-2', 'page-3', 'log', 'splash', 'tip', 'scoop', 'unlog', 'bellows', 'door-open', 'door-close', 'simmer', 'boil', 'grind', 'pour', 'cork', 'glass', 'chest', 'paper', 'drip-1', 'drip-2', 'drip-3', 'bloom', 'poof', 'coins', 'rise', 'peacock', 'birds', 'bell', 'anvil', 'step-stone-1', 'step-stone-2', 'step-stone-3', 'stack', 'damper', 'creak-1', 'creak-2', 'purr', 'chirrup']
 /** Fetched after those, so that nothing is missing when he opens the door. */
 const OUTDOORS: readonly SoundName[] = ['anvil-near', 'anvil-soft', 'step-mud-1', 'step-mud-2', 'step-mud-3', 'step-wet', 'bellows-big', 'quench', 'leaves', 'well-1', 'well-2', 'rain-stone', 'eaves']
 
@@ -102,6 +102,10 @@ function answer(what: Pulse): void {
       return stepOutside(bram.x, bram.z, 0.55, 0.86)
     case 'pump':
       return void shot('bellows', { at: [0.9, 0.3, -1.4], gain: 0.7, rate: around(1) })
+    case 'cool':
+      // Cold water on hot copper: a small splash, and the hiss of what becomes steam at once.
+      shot('quench', { at: here, gain: 0.28, rate: around(1.5) })
+      return void shot('splash', { at: here, gain: 0.5, rate: around(1.35) })
     case 'splash':
       return void shot('splash', { at: here, gain: 0.7, rate: around(1) })
     case 'ladle':
@@ -129,6 +133,12 @@ function answer(what: Pulse): void {
       return void shot(any(Math.random(), 'drip-1', 'drip-2', 'drip-3'), { at: [STILL[0], STILL[1] + 0.1, STILL[2] - 0.5], gain: 0.7, rate: around(1, 0.05), near: 1.1 })
     case 'bloom':
       return void shot('bloom', { at: here, gain: 0.8, near: 2.5 })
+    case 'peacock':
+      return void shot('peacock', { at: here, gain: 0.85, near: 2.5 })
+    case 'rise':
+      return void shot('rise', { at: here, gain: 0.75, near: 2.5 })
+    case 'coins':
+      return void shot('coins', { gain: 0.7, rate: around(1, 0.05) })
     case 'poof':
       return void shot('poof', { at: here, gain: 0.9, near: 2.5, rate: around(1) })
   }
@@ -209,13 +219,17 @@ export function Sounds() {
     const pages = useGame.subscribe((s, before) => {
       if (s.ledger !== before.ledger) shot(any(Math.random(), 'page-1', 'page-2', 'page-3'), { gain: s.ledger ? 0.6 : 0.4, rate: around(s.ledger ? 1 : 0.85) })
       if (s.phase === 'intro' && before.phase !== 'intro') shot('page-1', { gain: 0.6 })
-      if (s.reply && !before.reply) shot('paper', { gain: 0.7, delay: 0.2 })
+      if ((s.reply && !before.reply) || (s.answer && !before.answer)) shot('paper', { gain: 0.7, delay: 0.2 })
+      // Silver that comes with a letter is heard when it is put away.
+      if (s.trade.coins > before.trade.coins && s.phase === 'play' && before.phase === 'play') shot('coins', { gain: 0.6, delay: 0.75, rate: around(0.96, 0.04) })
+      // New letters are pushed under the door.
+      if (s.trade.unread && !before.trade.unread && s.phase === 'play' && before.phase === 'play') shot('paper', { at: DOOR, gain: 0.6, delay: 0.3 })
       // He comes in at the beginning, and later whoever has carried the bottle away pulls the door shut.
       if (s.phase === 'play' && before.phase === 'intro') {
         shot('door-open', { at: DOOR, gain: 0.6 })
         shot('door-close', { at: DOOR, gain: 0.7, delay: 1.5 })
       }
-      if (!s.reply && before.reply && s.phase === 'play') shot('door-close', { at: DOOR, gain: 0.5, delay: 0.4 })
+      if (((!s.reply && before.reply && !before.reply.inPerson) || (!s.answer && before.answer && !before.answer.inPerson)) && s.phase === 'play') shot('door-close', { at: DOOR, gain: 0.5, delay: 0.4 })
       // Out and in again. The latch falls when he is through.
       if (s.passing && !before.passing) shot('door-open', { at: DOOR, gain: 0.6, rate: around(1, 0.04) })
       if (!s.passing && before.passing && s.phase === 'play') shot('door-close', { at: DOOR, gain: 0.6, rate: around(1, 0.04) })

@@ -12,11 +12,12 @@ import { dot } from '../materials'
 import { useLevel } from '../quality'
 import { player, pouring, pulse, since } from '../runtime'
 import { pestleNow } from '../stations/Mortar'
-import { brewColour, CarriedBottle } from '../stations/Bottling'
+import { brewColour, CarriedBottle, CarriedCrate } from '../stations/Bottling'
 import { turn } from './arms'
-import { CUPPED, FLAT, HAND_BONES, lay, readHand, ROUND, type Grip, type Hand } from './hands'
+import { CORNER, CUPPED, FLAT, HAND_BONES, lay, readHand, ROUND, type Grip, type Hand } from './hands'
 import { BLOCKS } from '../sky/beam'
-import { lap, middle, paint, STARTING_LOOK, wardrobe, wears, type Look } from './wardrobe'
+import { journeymansHat } from './hat'
+import { JOURNEYMAN, lap, middle, paint, STARTING_LOOK, wardrobe, wears } from './wardrobe'
 
 const { damp, lerp, smoothstep, clamp } = THREE.MathUtils
 
@@ -31,7 +32,7 @@ const mound = turned([[0.108, -0.006], [0.085, 0.012], [0.05, 0.036], [0.02, 0.0
 const filling = new THREE.CircleGeometry(0.098, 40).rotateX(-Math.PI / 2)
 
 /** Fades the figure out when the camera has to come very close. */
-export const figure = { shown: true }
+export const figure = { shown: true, off: { l: 9, r: 9 } }
 
 const ARM = /^(clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/
 const boneOf = (track: THREE.KeyframeTrack) => track.name.split('.')[0]!
@@ -43,13 +44,19 @@ function halves(name: string): Record<'arms' | 'body', THREE.AnimationClip> {
   return { arms: pick(true), body: pick(false) }
 }
 
-export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
+/** The hat of the new rank comes with the moment in which he gets it, and not while he still reads the letter. */
+const wearsHat = (s: ReturnType<typeof useGame.getState>): boolean => s.trade.made > 0 && !(s.rising?.risen?.rank === 'journeyman')
+
+export function Alchemist() {
   const level = useLevel()
+  const hatted = useGame(wearsHat)
+  const look = hatted ? JOURNEYMAN : STARTING_LOOK
   const root = useRef<THREE.Group>(null!)
   const carried = useRef<THREE.Group>(null!)
   const dish = useRef<THREE.Group>(null!)
   const bucket = useRef<THREE.Group>(null!)
   const flask = useRef<THREE.Group>(null!)
+  const crate = useRef<THREE.Group>(null!)
   const pile = useRef<THREE.Mesh>(null!)
   const under = useRef<(THREE.Mesh | null)[]>([])
 
@@ -94,14 +101,31 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
     return () => paints.forEach((p) => p.dispose())
   }, [worn, paints, look, level])
 
+  useEffect(() => {
+    if (!hatted) return
+    const hat = journeymansHat(level)
+    const head = body.bones.head!
+    head.add(hat)
+    // Its brim throws a shadow like everything he wears.
+    if (level !== 'low')
+      for (const part of hat.children) {
+        part.castShadow = true
+        part.layers.enable(BLOCKS)
+      }
+    return () => {
+      head.remove(hat)
+      for (const part of hat.children) ((part as THREE.Mesh).material as THREE.Material).dispose()
+    }
+  }, [hatted, level, body])
+
   const looks = useMemo(() => ({ bowl: movingMaterial('table', level, { side: THREE.DoubleSide }), pail: movingMaterial('copper', level, { side: THREE.DoubleSide }), pile: movingMaterial('ash', level) as THREE.MeshStandardMaterial }), [level])
   const liquid = useMemo(liquidMaterial, [])
-  const motion = useMemo(() => ({ walk: 0, step: 0, work: 0, carry: 0, reach: 0, lean: 0, flinch: 0, sit: 0, raised: { l: false, r: false }, rest: { l: 0, r: 0 }, at: null as StationId | null }), [])
+  const motion = useMemo(() => ({ walk: 0, step: 0, work: 0, carry: 0, reach: 0, lean: 0, flinch: 0, sit: 0, greet: 0, raised: { l: false, r: false }, rest: { l: 0, r: 0 }, at: null as StationId | null }), [])
   const target = useMemo(() => ({ hand: new THREE.Vector3(), pole: new THREE.Vector3(), shoulder: new THREE.Vector3(), fingers: new THREE.Vector3(), palm: new THREE.Vector3() }), [])
 
   useFrame(({ clock }, frame) => {
     const dt = Math.min(frame, 0.1)
-    const { hand, station, phase } = useGame.getState()
+    const { hand, station, phase, risen } = useGame.getState()
     const g = root.current
     g.visible = figure.shown && phase !== 'title'
     g.position.set(player.x, 0, player.z)
@@ -143,6 +167,8 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
     // A bang: he jerks back, turns his face away, and has his hands up before he knows it.
     const bang = since('poof')
     motion.flinch = damp(motion.flinch, bang < 0.75 ? 1 : 0, bang < 0.75 ? 22 : 3.4, dt)
+    const honoured = since('rise')
+    motion.greet = damp(motion.greet, risen?.rank && honoured > 1.5 && honoured < 4.6 ? 1 : 0, 4.5, dt)
     const { flinch } = motion
     // Bend over the work, and look at it.
     motion.lean = motion.work * (station === 'mortar' ? 0.46 : 0.13) + motion.reach * 0.14
@@ -182,9 +208,10 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
 
     // What is carried is held in front of the chest, and moves with it.
     const chest = bones.spine_03!.getWorldPosition(target.hand).y
-    const single = hand?.kind === 'bottle'
+    const several = hand?.kind === 'bottle' && (hand.count ?? 1) > 1
+    const single = hand?.kind === 'bottle' && !several
     // No lower than the arms can reach with bent elbows.
-    carried.current.position.set(single ? 0.03 : 0, chest - (single ? 0.115 : 0.17), single ? -0.31 : -0.33)
+    carried.current.position.set(single ? 0.03 : 0, chest - (single ? 0.115 : several ? 0.15 : 0.17), single ? -0.31 : several ? -0.268 : -0.33)
     for (const s of ['l', 'r'] as const) {
       const right = s === 'r' ? 1 : -1
       target.pole.set(right * 0.55, -1, 0.35).applyAxisAngle(UP, player.yaw)
@@ -197,7 +224,8 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
           target.fingers.applyAxisAngle(UP, player.yaw)
           target.palm.applyAxisAngle(UP, player.yaw)
         }
-        lay(hands[s], target.hand, target.fingers, target.palm, target.pole, grip, weight)
+        // How far the palm still is from where it should be. A browser test reads it.
+        figure.off[s] = lay(hands[s], target.hand, target.fingers, target.palm, target.pole, grip, weight)
       }
       const busy = right > 0 ? motion.reach : 0
       if (hand) {
@@ -208,6 +236,8 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
         else if (single) put(x, y - 0.002, z, [0.8, 0, -0.6], [0, 1, 0], CUPPED, w)
         // A bowl or a pail: a hand on either side.
         else if (hand.kind === 'ingredient' && hand.portion.ingredient !== 'vinegar') put(x + right * 0.098, y + 0.036, z, [-right * 0.12, 0, -1], [-right * 0.72, 0.7, 0], CUPPED, w)
+        // A crate: a hand at each end, and the fingers round its front corners, where one can see that they hold it.
+        else if (several) put(x + right * 0.24, y + 0.062, z - 0.05, [right * 0.03, 0.05, -1], [-right, 0.08, 0], CORNER, w)
         else put(x + right * 0.092, y + 0.055, z, [-right * 0.1, 0, -1], [-right, 0.12, 0], CUPPED, w)
       }
       // With empty hands he leans on the shelf, and steadies the mortar while the other hand has the pestle.
@@ -228,6 +258,8 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
         }
       }
       if (flinch > 0.01 && !hand) put(right * 0.15, 1.46 + right * 0.04, -0.34, [-right * 0.35, 1, 0.12], [0, 0.1, -1], CUPPED, flinch)
+      // With the new hat on, he touches the brim.
+      if (right > 0 && motion.greet > 0.01 && !hand) put(0.18, 1.655, -0.17, [-0.3, 0.9, -0.12], [-0.8, 0.1, 0.55], CUPPED, motion.greet)
       if (!station || right < 0 || flinch > 0.3 || (station === 'mortar' && !hand)) continue
       if (motion.reach > 0.01 || pouring.active) {
         const [x, y, z] = STATIONS[station].camera.to
@@ -242,7 +274,16 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
     carried.current.visible = hand !== null && motion.carry > 0.3 && !(station === 'bottling' && hand.kind === 'brew')
     dish.current.visible = hand?.kind === 'ingredient' && hand.portion.ingredient !== 'vinegar'
     bucket.current.visible = hand?.kind === 'brew' || (hand?.kind === 'ingredient' && hand.portion.ingredient === 'vinegar')
-    flask.current.visible = hand?.kind === 'bottle'
+    flask.current.visible = single
+    crate.current.visible = several
+    if (several) {
+      const [, ...bottles] = crate.current.children
+      const { count = 1 } = hand
+      bottles.forEach((bottle, i) => {
+        bottle.visible = i < count
+        bottle.position.x = (i - (count - 1) / 2) * 0.142
+      })
+    }
     if (hand?.kind === 'ingredient') {
       const hue = INGREDIENT_LOOK[hand.portion.ingredient]
       looks.pile.color.set(hue.whole).lerp(scratch.set(hue.dust), 0.2 + hand.portion.fineness * 0.8).multiplyScalar(2.2)
@@ -266,6 +307,9 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
         </group>
         <group ref={flask}>
           <CarriedBottle material={liquid} />
+        </group>
+        <group ref={crate}>
+          <CarriedCrate material={liquid} />
         </group>
       </group>
       {/* The robe shades the floor softly, and each foot darkens it where it stands. */}

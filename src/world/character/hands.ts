@@ -13,6 +13,8 @@ export interface Grip {
 export const ROUND: Grip = { finger: [0.95, 1.25, 0.8], thumb: [0.55, 0.45, 0.5] }
 /** Under or against something broad: a bowl, a pail, the foot of a bottle. */
 export const CUPPED: Grip = { finger: [0.3, 0.34, 0.24], thumb: [0.2, 0.15, 0.15] }
+/** Round the corner of a crate: along its end, and then the fingers lie across its front, with the thumb on the rim. */
+export const CORNER: Grip = { finger: [0.5, 1.2, 0.12], thumb: [-0.1, 0.05, 0.1] }
 /** Flat on a board, the fingertips a little down. */
 export const FLAT: Grip = { finger: [0.1, 0.16, 0.12], thumb: [0.05, 0.1, 0.1] }
 

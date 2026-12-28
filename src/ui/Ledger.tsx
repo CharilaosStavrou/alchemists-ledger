@@ -3,17 +3,27 @@ import { BALANCE, POTION_IDS, type PotionId } from '../data/balance'
 import { BREW_COLOUR } from '../data/look'
 import { t } from '../i18n'
 import { gradeOf } from '../sim/scoring'
-import { closeLedger, turnTo, useGame, type LedgerPage } from '../state/game'
+import { hoursFor } from '../sim/batch'
+import { closeLedger, mostBottles, turnTo, useGame, type LedgerPage } from '../state/game'
 import { nextOpenRequest } from '../state/progress'
+import { TRADE } from '../data/trade'
+import type { Trade } from '../trade/trade'
 import { Key, RecipeDrawing, TurnIcon } from './icons'
+import { OrderPages, PursePages, RankPages } from './Orders'
 
-const PAGES: readonly LedgerPage[] = ['recipes', 'requests', 'notes']
+const PAGES: readonly LedgerPage[] = ['recipes', 'requests', 'notes', 'purse', 'rank']
+
+/** The potion of the order that he has put on his bench. */
+export const benchPotion = ({ chosen }: Trade): PotionId | null => (chosen ? TRADE.letters[chosen].potion : null)
 
 /** The mix as the recipe writes it: "3 handfuls of willow bark to 4 ladles of water". */
 export function recipeMix(potion: PotionId): string {
   const { ingredient, measures, water } = BALANCE.potions[potion]
   return t.ledger.recipeMix(t.ingredients[ingredient].measure(measures), t.ingredients[ingredient].name, t.water(water))
 }
+
+/** Once he may make several bottles at once: how long that takes, and what changes. */
+const Larger = ({ children }: { children: ReactNode }) => (useGame((s) => mostBottles(s) > 1) ? <p className="takes">{children}</p> : null)
 
 function Recipes({ potion }: { potion: PotionId }): [ReactNode, ReactNode] {
   const p = t.potions[potion]
@@ -22,6 +32,8 @@ function Recipes({ potion }: { potion: PotionId }): [ReactNode, ReactNode] {
       <h2>{p.name}</h2>
       <p className="use">{p.use}</p>
       <RecipeDrawing potion={potion} />
+      <p className="takes">{t.time.takes(hoursFor(potion, 1))}</p>
+      <Larger>{t.batch.longer(hoursFor(potion, 2), hoursFor(potion, 3))}</Larger>
     </>,
     <>
       <p className="mix">{recipeMix(potion)}</p>
@@ -34,6 +46,7 @@ function Recipes({ potion }: { potion: PotionId }): [ReactNode, ReactNode] {
         <i style={{ backgroundColor: BREW_COLOUR[BALANCE.potions[potion].ingredient] }} />
         <span>{p.ready}</span>
       </p>
+      <Larger>{t.batch.larger[potion]}</Larger>
     </>,
   ]
 }
@@ -112,7 +125,12 @@ export function Ledger() {
 }
 
 function OpenLedger({ page }: { page: LedgerPage }) {
-  const open = useGame((s) => nextOpenRequest(s.progress))
+  const open = useGame((s) => nextOpenRequest(s.progress) ?? benchPotion(s.trade))
+  /** The first three letters stay until the next ones come. */
+  const daily = useGame((s) => s.trade.day !== null)
+  // The purse and the rank have a page once there is something on it.
+  const started = useGame((s) => s.trade.points > 0)
+  const pages = started ? PAGES : PAGES.slice(0, 3)
   const [recipe, setRecipe] = useState(open ? POTION_IDS.indexOf(open) : 0)
   const [turn, setTurn] = useState<{ id: number; back: boolean } | null>(null)
   const book = useRef<HTMLDivElement>(null)
@@ -138,13 +156,13 @@ function OpenLedger({ page }: { page: LedgerPage }) {
   }
 
   const potion = POTION_IDS[recipe]!
-  const [left, right] = page === 'recipes' ? Recipes({ potion }) : page === 'requests' ? Requests() : Notes()
+  const [left, right] = page === 'recipes' ? Recipes({ potion }) : page === 'requests' ? (daily ? OrderPages() : Requests()) : page === 'purse' ? PursePages() : page === 'rank' ? RankPages() : Notes()
   return (
     <div className="veil tome-veil" onPointerDown={(e) => e.target === e.currentTarget && closeLedger()}>
       <div className="tome" role="dialog" aria-modal="true" aria-label={t.ledger.label} ref={book} tabIndex={-1}>
         <div className="tome-bar">
-          <div className="ribbons" role="tablist">
-            {PAGES.map((p) => (
+          <div className={`ribbons${started ? ' is-many' : ''}`} role="tablist">
+            {pages.map((p) => (
               <button key={p} type="button" role="tab" aria-selected={p === page} className="ribbon" onClick={() => go(p)}>
                 {t.ledger[p]}
               </button>

@@ -67,6 +67,8 @@ export interface AlembicState {
   collected: number
   /** Dirty share, counted within `collected`. */
   impurity: number
+  /** Cold water on the copper head, 1 when it has just been poured. Not there when it is as warm as ever. */
+  cold?: number
   record: BrewRecord
 }
 

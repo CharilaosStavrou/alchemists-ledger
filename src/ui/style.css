@@ -450,6 +450,36 @@ html[data-calm] .board.is-fresh { animation: none; }
 .jar span { display: block; line-height: 1.22; font-size: 1rem; color: #4a311d; }
 .jar.is-picked { opacity: 1; background-color: #f2dfb2; box-shadow: 0 0 0 3px var(--gold), 0 4px 12px rgb(0 0 0 / 0.5); }
 
+/* How many bottles, and how long that takes. */
+.planned { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.4rem 0.7rem; flex-basis: 100%; }
+.plan { padding: 0.3rem 1rem 0.35rem; border-radius: var(--hand-cut); background: rgb(26 14 7 / 0.9); box-shadow: 0 2px 8px rgb(0 0 0 / 0.4); color: #f8e7c0; text-align: center; text-wrap: balance; max-width: min(44rem, 100%); }
+.batches { display: flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.6rem 0.25rem 0.3rem; border-radius: var(--hand-cut); background: rgb(26 14 7 / 0.9); box-shadow: 0 2px 8px rgb(0 0 0 / 0.4); }
+.batches button { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0.2rem 0.45rem; border-radius: 8px; color: #cdb58a; }
+.batches button.is-picked { background: #f0dcae; color: var(--ink); box-shadow: inset 0 0 0 2px var(--gold); }
+.batches .bottles { display: block; }
+
+/* The hours go by after a bottle is filled: two lines over the room, and nothing else. */
+.lapse {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  gap: 0.2rem;
+  padding: 0 1.2rem max(7vh, env(safe-area-inset-bottom));
+  color: var(--gold-pale);
+  font-size: 1.35rem;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow: 0 2px 10px #000, 0 0 26px rgb(20 8 2 / 0.9);
+  background: linear-gradient(transparent 58%, rgb(18 8 3 / 0.55));
+  animation: ink 0.7s ease 0.25s both;
+}
+.lapse .gone { font-size: clamp(1.7rem, 4vw, 2.5rem); color: var(--gold); }
+html[data-calm] .lapse { animation: none; }
+
 /* ---------- Paper that lies over the game ---------- */
 
 .veil {
@@ -464,6 +494,11 @@ html[data-calm] .board.is-fresh { animation: none; }
 }
 .veil.is-late { animation: ink 0.5s ease 1.3s both; }
 html[data-calm] .veil.is-late { animation: none; }
+/* Nothing is laid over the peacock's tail before it has been seen. */
+.veil.is-rare { animation: ink 0.6s ease 4.4s both; }
+html[data-calm] .veil.is-rare { animation-delay: 3s; }
+.plume { width: 2.1rem; height: 2.6rem; margin-left: auto; align-self: center; }
+.plume ~ .best { margin-left: 0; }
 .sheet {
   position: relative;
   width: min(36rem, 100%);
@@ -634,6 +669,8 @@ input[type='range']::-moz-range-thumb { width: 1.35rem; height: 1.35rem; border:
 .steps { counter-reset: step; display: grid; gap: 0.75rem; }
 .steps li { position: relative; padding-left: 2.2rem; line-height: 1.35; }
 .steps li::before { counter-increment: step; content: counter(step); position: absolute; left: 0; top: -0.08em; font: 400 1.4rem / 1 var(--body); color: var(--rubric); }
+.takes { margin-top: 1rem; line-height: 1.35; }
+.page .takes + .takes { margin-top: 0.3rem; }
 .ready { display: flex; align-items: center; gap: 1rem; margin-top: 1.2rem; }
 .ready i { flex: none; width: 3.1rem; height: 3.1rem; border-radius: 46% 54% 51% 49% / 52% 47% 53% 48%; box-shadow: inset 0 0 12px rgb(0 0 0 / 0.28); opacity: 0.94; }
 .turners { display: flex; justify-content: space-between; margin-top: 0.7rem; }
@@ -655,6 +692,102 @@ input[type='range']::-moz-range-thumb { width: 1.35rem; height: 1.35rem; border:
 .jotting + .jotting { border-top: 1px solid rgb(93 65 41 / 0.32); }
 .jotting .flask { flex: none; width: 3.5rem; }
 .jotting b { font: 400 1.7rem / 1 var(--body); color: var(--rubric); }
+
+/* ---------- Orders, silver and ranks ---------- */
+
+.order .state { flex: 0 1 auto; }
+.coin { flex: none; width: 1.35rem; height: 1.35rem; vertical-align: -0.3rem; }
+.order .terms, .is-work .terms { display: flex; flex-wrap: wrap; gap: 0.1rem 0; margin-top: 0.45rem; color: var(--ink-soft); line-height: 1.32; }
+.terms li + li::before { content: ''; display: inline-block; width: 0.34rem; height: 0.34rem; margin: 0 0.6rem 0.16rem; rotate: 45deg; background: var(--rubric); opacity: 0.6; }
+.terms .pays { flex-basis: 100%; }
+.terms .pays::before { display: none !important; }
+.terms .is-late { color: var(--rubric); }
+.terms .coin { width: 1.15rem; height: 1.15rem; margin-right: 0.3rem; vertical-align: -0.24rem; }
+.order .acts { display: flex; flex-wrap: wrap; gap: 0.35rem 0.5rem; margin-top: 0.55rem; }
+.order .option { min-height: 44px; }
+.option.is-quiet { background: none; color: var(--ink-soft); text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1px; padding-inline: 0.4rem; }
+.order.is-chosen .wants::before { content: ''; display: inline-block; width: 0.62rem; height: 0.62rem; margin: 0 0.6rem 0.08rem 0.1rem; rotate: 45deg; background: var(--teal); }
+.gone { margin-top: 0.9rem; color: var(--ink-soft); }
+.request + .gone { border-top: 1px solid rgb(93 65 41 / 0.32); padding-top: 0.9rem; margin-top: 0; }
+.pieces { display: grid; gap: 0.1rem; margin-top: 0.6rem; }
+.pieces li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: 0.16rem 0; border-top: 1px solid rgb(93 65 41 / 0.2); color: var(--ink-soft); }
+.pieces li span:first-child { color: var(--ink); }
+.pieces .is-done span:last-child { color: var(--teal); }
+
+.sum { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.8rem; margin: 0.5rem 0 1.1rem; }
+.sum .coin { width: 2.4rem; height: 2.4rem; }
+.sum b { font: 400 2.6rem / 1 var(--body); color: var(--rubric); }
+.sum span { flex: 1 1 9rem; line-height: 1.3; }
+.book { margin-top: 0.3rem; }
+.book li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.2rem 0; line-height: 1.28; border-top: 1px solid rgb(93 65 41 / 0.2); }
+.book li span:last-child { flex: none; color: var(--teal); }
+.book .is-spent span:last-child { color: var(--rubric); }
+.mine { display: grid; gap: 0.6rem; margin: 0.5rem 0 1rem; line-height: 1.32; }
+.mine b { display: block; color: var(--rubric); }
+.level { font-size: 1.25rem; margin-top: 0.1rem; }
+.sprig { display: block; overflow: visible; width: min(100%, 20rem); margin: 1.1rem 0 0.9rem; }
+.points { color: var(--ink-soft); }
+.page h3.so { margin-top: 1.3rem; }
+.page h3 + p, .page h3 + .remarks { margin-top: 0.35rem; }
+.page p + p:not(.use, .signed, .body) { margin-top: 0.35rem; }
+
+.enclosed { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+.bill { margin: 0.5rem 0 0; }
+.bill div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.08rem 0; }
+.bill dd { margin: 0; white-space: nowrap; }
+.bill .total dt { white-space: nowrap; }
+.bill .total { margin-top: 0.25rem; padding-top: 0.3rem; border-top: 1px solid rgb(93 65 41 / 0.35); font-size: 1.15rem; color: var(--rubric); }
+.bill dt .coin { margin-right: 0.5rem; }
+.judges h2 { padding-right: 4rem; }
+
+/* The counter of Bram: a low strip, so that he stays in view above it. */
+.counter-wrap { position: absolute; inset: auto 0 0; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; padding: 0.6rem 1rem max(1rem, env(safe-area-inset-bottom)); pointer-events: none; filter: drop-shadow(0 8px 18px rgb(0 0 0 / 0.5)); }
+.counter { width: min(56rem, 100%); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem 1.4rem; padding: 0.6rem 1.2rem 0.75rem; border-radius: 4px 6px 5px 7px; background: var(--paper-image) center / 620px, var(--vellum); color: var(--ink); box-shadow: inset 0 0 40px rgb(120 78 32 / 0.34); pointer-events: auto; }
+.wares { display: flex; align-items: center; gap: 0.35rem; }
+.ware { position: relative; display: grid; place-items: center; width: 4.1rem; height: 3.6rem; border-radius: 8px; color: var(--ink); }
+.ware .thing { width: 2.9rem; height: 2.9rem; }
+.ware { width: 4.7rem; justify-items: start; padding-left: 0.3rem; }
+.is-touch .ware { justify-items: center; padding: 0; }
+.ware .key { position: absolute; right: 0.15rem; bottom: 0.15rem; }
+.ware.is-held { background: rgb(255 246 214 / 0.75); box-shadow: inset 0 0 0 2px var(--gold); }
+.ware.is-mine .thing { opacity: 0.42; }
+.ware.is-mine::after { content: ''; position: absolute; left: 0.45rem; top: 0.4rem; width: 0.5rem; height: 0.95rem; border: solid var(--teal); border-width: 0 3px 3px 0; rotate: 42deg; }
+.counter .sum { margin: 0; justify-self: end; flex-wrap: nowrap; }
+.counter .sum .coin { width: 1.8rem; height: 1.8rem; }
+.counter .sum b { font-size: 1.8rem; }
+.ware-text { min-height: 3.9rem; }
+.ware-text h3 { font: 400 1.25rem / 1.2 var(--body); color: var(--rubric); }
+.ware-text p { line-height: 1.26; }
+.counter .choices { display: flex; align-items: center; gap: 0.6rem; }
+.counter .board { white-space: nowrap; }
+.counter .price { padding: 0 0.6rem; color: var(--teal); font-size: 1.15rem; }
+.talk .board { white-space: nowrap; }
+
+/* A step up: words in gold over the room. */
+.rise {
+  position: absolute;
+  left: 50%;
+  top: 12%;
+  translate: -50% 0;
+  z-index: 3;
+  display: grid;
+  justify-items: center;
+  width: min(44rem, calc(100vw - 2rem));
+  text-align: center;
+  color: var(--gold-pale);
+  text-shadow: 0 2px 10px #000, 0 0 26px rgb(20 8 2 / 0.9);
+  pointer-events: none;
+  animation: rise 6.5s ease both;
+}
+.rise .step { font-size: clamp(2.2rem, 5vw, 3.4rem); line-height: 1.1; color: var(--gold); }
+.rise .of { font-size: 1.3rem; }
+.rise .gift { margin-top: 0.4rem; font-size: 1.2rem; text-wrap: balance; }
+.rise.is-rank { top: auto; bottom: max(7vh, env(safe-area-inset-bottom)); animation: ink 1s ease 0.9s both; }
+.rise.is-rank .board { margin-top: 1rem; pointer-events: auto; text-shadow: none; }
+.rise::before { content: ''; position: absolute; inset: -2.5rem -4rem; z-index: -1; background: radial-gradient(closest-side, rgb(20 8 2 / 0.62), transparent); }
+@keyframes rise { 0% { opacity: 0; transform: translateY(14px); } 9%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-10px); } }
+/* Without movement it is simply there, and then it is gone. */
+html[data-calm] .rise { animation: none; }
 
 /* A low window: the glass and the recipe are a little smaller, and leave room for the hint. */
 @media (min-width: 821px) and (min-height: 541px) and (max-height: 680px) {
@@ -711,6 +844,21 @@ input[type='range']::-moz-range-thumb { width: 1.35rem; height: 1.35rem; border:
   .ribbon, .tome-close { font-size: 20px; }
   .ribbon { padding: 0.2rem 0.6rem; }
   .page { padding: 1.1rem 1.1rem 1.3rem; }
+  .counter-wrap { padding: 0.4rem 0.5rem max(0.5rem, env(safe-area-inset-bottom)); }
+  .counter { gap: 0.35rem 0.6rem; padding: 0.45rem 0.7rem 0.6rem; }
+  .wares { grid-column: 1 / -1; gap: 0.1rem; }
+  /* The purse stands beside the name, and the row belongs to the six things. */
+  .ware-text { grid-area: 2 / 1 / 3 / 3; }
+  .ware-text h3 { padding-right: 5rem; }
+  .counter .sum { grid-area: 2 / 2; align-self: start; }
+  .ware { flex: 1 1 0; width: auto; min-width: 0; height: 3rem; justify-items: center; padding: 0; }
+  .ware .key { display: none; }
+  .ware .thing { width: 2.3rem; height: 2.3rem; }
+  .counter .sum .coin { width: 1.3rem; height: 1.3rem; }
+  .counter .sum b { font-size: 1.35rem; }
+  .counter .choices { grid-column: 1 / -1; justify-content: center; flex-wrap: wrap; }
+  .talk { padding-inline: 1.1rem; }
+  .talk .choices { flex-wrap: wrap; }
 }
 
 /* Upright phone: one page under the other. */
@@ -723,6 +871,11 @@ input[type='range']::-moz-range-thumb { width: 1.35rem; height: 1.35rem; border:
   .tome-close { align-self: end; margin: 0; }
   .ribbons { justify-content: space-between; gap: 0.25rem; }
   .ribbon { flex: 1; padding: 0.2rem 0.1rem; }
+  /* Five tabs do not fit side by side. They stand in two rows, as in a book with many ribbons. */
+  .ribbons.is-many { flex-wrap: wrap; }
+  .ribbons.is-many .ribbon { flex: 1 0 30%; }
+  /* The longest word on a page is Journeyman, and it is not to be broken. */
+  .page h2 { font-size: min(1.75rem, 8.4vw); }
   .page .drawing { width: min(14rem, 100%); }
   .hint-wrap { position: absolute; inset: 101px 0.7rem auto; }
   .hint { position: static; max-width: none; }

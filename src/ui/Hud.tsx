@@ -3,7 +3,7 @@ import { t } from '../i18n'
 import { swipe } from '../input/pointer'
 import { useTouch } from '../input/touch'
 import { brewing, canWalk, clearNotice, openLedger, pointsToChain, setSettingsOpen, use, useGame } from '../state/game'
-import { nextHint, type HintId } from '../state/guide'
+import { nextHint, type HintId, WARNINGS } from '../state/guide'
 import { isStation } from '../world/layout'
 import { useEdge } from '../world/square/edge'
 import { controls, onScreen } from '../world/runtime'
@@ -11,7 +11,7 @@ import { describeHand, weatherNote } from './Benches'
 import { Dial } from './Dial'
 import { BookIcon, GearIcon, Key } from './icons'
 
-const ALARMS: readonly HintId[] = ['potTooHot', 'potSpoiled', 'stillTooFast', 'stillSpoiled']
+const ALARMS: readonly HintId[] = WARNINGS.filter((id) => id !== 'wrongVessel')
 
 /** At the cauldron, what the weather does to the fire comes before the usual advice, but not before these. */
 const FIRST: readonly HintId[] = [...ALARMS, 'addWater', 'potReady']
@@ -69,7 +69,8 @@ function HintNote() {
 }
 
 function Prompt() {
-  const near = useGame((s) => (canWalk(s) ? s.near : null))
+  // While the words over a step up stand there, nothing stands behind them.
+  const near = useGame((s) => (canWalk(s) && !s.risen ? s.near : null))
   const tag = useRef<HTMLDivElement>(null)
   useEffect(() => {
     onScreen.prompt = tag.current
@@ -127,14 +128,24 @@ function Stick() {
 export function Hud() {
   const phase = useGame((s) => s.phase)
   const walking = useGame(canWalk)
-  const covered = useGame((s) => s.ledger !== null || s.settingsOpen || s.result !== null || s.reply !== null || s.closing === 'showing' || s.talk !== null)
+  const covered = useGame((s) => s.ledger !== null || s.settingsOpen || s.result !== null || s.reply !== null || s.answer !== null || s.closing === 'showing' || s.talk !== null || s.risen?.rank !== undefined)
   const near = useGame((s) => s.near)
   const hand = useGame((s) => s.hand)
   const saving = useGame((s) => s.saving)
   const { touch } = useTouch()
   // At a station the clock stands still, and so there is nothing to read.
   const passing = useGame((s) => canWalk(s) || s.station === 'fireside')
+  const lapsing = useGame((s) => s.lapse !== null)
   if (phase !== 'play' || covered) return null
+  // While the hours go by there is only the small brass dial, and the sun moves over it.
+  if (lapsing)
+    return (
+      <div className="layer">
+        <div className="corner">
+          <Dial />
+        </div>
+      </div>
+    )
   return (
     <div className="layer">
       <HintNote />

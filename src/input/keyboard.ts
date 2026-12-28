@@ -1,4 +1,4 @@
-import { canWalk, closeLedger, endTalk, leaveStation, nextLine, openLedger, setSettingsOpen, use, useGame } from '../state/game'
+import { canWalk, closeLedger, endTalk, finishRising, handOver, hurryLapse, leaveStation, lookAtCounter, nextLine, openLedger, setSettingsOpen, use, useGame } from '../state/game'
 import { controls, view } from '../world/runtime'
 import { actionFor, type StationAction } from './actions'
 
@@ -14,7 +14,7 @@ const WALK: Record<string, ['forward' | 'side', number]> = {
 }
 
 /** The name printed on a button for each physical key. */
-const LABEL: Record<string, string> = { KeyE: 'E', KeyX: 'X', Space: 'Space', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', KeyW: '↑', KeyS: '↓', KeyA: '←', KeyD: '→' }
+const LABEL: Record<string, string> = { KeyE: 'E', KeyX: 'X', KeyB: 'B', Space: 'Space', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', KeyW: '↑', KeyS: '↓', KeyA: '←', KeyD: '→' }
 const labelOf = (code: string): string | undefined => LABEL[code] ?? /^(?:Digit|Numpad)(\d)$/.exec(code)?.[1]
 
 const down = new Set<string>()
@@ -39,12 +39,23 @@ export function letGo(): void {
 function onKeyDown(e: KeyboardEvent): void {
   const s = useGame.getState()
   if (e.ctrlKey || e.metaKey || e.altKey || s.phase !== 'play') return
-  const covered = s.settingsOpen || s.result !== null || s.reply !== null || s.closing === 'showing'
+  // The hours go by. The usual keys make them hurry, and whoever wants to walk on already holds the key for it.
+  if (s.lapse) {
+    if (WALK[e.code]) {
+      e.preventDefault()
+      down.add(e.code)
+      readWalk()
+    } else if (!e.repeat && ['KeyE', 'Enter', 'Space', 'Escape'].includes(e.code)) hurryLapse()
+    return
+  }
+  const covered = s.settingsOpen || s.result !== null || s.reply !== null || s.answer !== null || s.closing === 'showing'
 
   if (e.code === 'Escape') {
     if (s.settingsOpen) setSettingsOpen(false)
     else if (s.ledger) closeLedger()
-    else if (s.talk) endTalk()
+    else if (s.risen?.rank) finishRising()
+    else if (s.talk?.counter) lookAtCounter(false)
+    else if (s.talk && !covered) endTalk()
     else if (s.station) leaveStation()
     else if (!covered) setSettingsOpen(true)
     return
@@ -59,7 +70,18 @@ function onKeyDown(e: KeyboardEvent): void {
     return
   }
   if (s.ledger || s.passing) return
+  if (s.risen?.rank) return
+  if (s.talk?.counter) {
+    const label = e.code === 'Enter' ? 'E' : labelOf(e.code)
+    if (!label) return
+    e.preventDefault()
+    if (!e.repeat) actionFor(label)?.run?.()
+    return
+  }
   if (s.talk) {
+    if (e.repeat) return
+    if (e.code === 'KeyC') return lookAtCounter(true)
+    if (e.code === 'KeyG') return handOver()
     // A button that has the focus answers to Enter and Space by itself.
     if (e.code === 'KeyE' || (['Enter', 'Space'].includes(e.code) && !(document.activeElement instanceof HTMLButtonElement))) {
       e.preventDefault()
