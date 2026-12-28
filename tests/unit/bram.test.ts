@@ -3,7 +3,7 @@ import { BALANCE, type Grade } from '../../src/data/balance'
 import { en } from '../../src/i18n/en'
 import type { DayPart } from '../../src/sim/day'
 import type { Air, Weather } from '../../src/sim/weather'
-import { BEAT, type Busy, dutyAt, type Event, forgeAt, hammerAt, hardness, live, type Mind, PLACE_OF, placeMind, PUMP, READY, shutAt, type SpotName, SPOTS, wayTo } from '../../src/world/square/bram/mind'
+import { BEAT, type Busy, dutyAt, type Event, forgeAt, hammerAt, hardness, leafAt, live, type Mind, PLACE_OF, placeMind, PUMP, READY, shutAt, type SpotName, SPOTS, wayTo } from '../../src/world/square/bram/mind'
 import { conversation, LINES, type LineId, type Moment, REMEMBERED } from '../../src/world/square/bram/words'
 import { isFree } from '../../src/world/navigation'
 import { SMITHY } from '../../src/world/square/plan'
@@ -43,9 +43,29 @@ describe('the day of Bram', () => {
   })
   it('has the shutters up while he works, and down at night', () => {
     expect([shutAt(3), shutAt(12), shutAt(19), shutAt(22)]).toEqual([1, 0, 0, 1])
-    expect(shutAt(BALANCE.bram.closes + 0.17)).toBeGreaterThan(0.2)
+    expect(shutAt(BALANCE.bram.closes + 0.36)).toBeGreaterThan(0.2)
     expect(forgeAt(12)).toBe(1)
     expect(forgeAt(23)).toBeLessThan(0.2)
+  })
+  it('is there before the shutters move, and walks with them', () => {
+    const hourOf = (seconds: number, from: number) => from + (seconds / BALANCE.day.seconds) * 24
+    for (const [from, start] of [[BALANCE.bram.closes, 0], [BALANCE.bram.up, 1]] as const) {
+      const m = placeMind(from - 0.01, FINE)
+      const [closest, held] = [[] as number[], [] as number[]]
+      for (let s = 0; s < 18; s += 0.05) {
+        const hour = hourOf(s, from)
+        live(m, 0.05, { hour, air: FINE, guest: null, talks: false })
+        const leaf = leafAt(shutAt(hour))
+        if (Math.abs(shutAt(hour) - start) > 0.01) expect(m.going, `${from}, after ${s.toFixed(1)} s`).toBe(false)
+        if (leaf.held > 0.9) {
+          held.push(leaf.held)
+          closest.push(leaf.x - m.x)
+        }
+      }
+      expect(held.length).toBeGreaterThan(40)
+      expect(Math.min(...closest)).toBeGreaterThan(0.2)
+      expect(Math.max(...closest)).toBeLessThan(0.62)
+    }
   })
   it('goes through a whole round of work: heat, bellows, hammer, water', () => {
     const m = placeMind(10, FINE)

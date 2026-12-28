@@ -26,7 +26,8 @@ export const SPOTS: Readonly<Record<SpotName, Spot>> = {
   anvil: { x: S.anvil.x - 0.53, z: S.anvil.z + 0.02, yaw: EAST },
   trough: { x: S.trough.x + 0.1, z: S.trough.z + 0.66, yaw: NORTH },
   open: { x: -4.75, z: 11.35, yaw: EAST },
-  boards: { x: -4.55, z: 11.9, yaw: EAST },
+  /** Where he reaches up for the edge of the shutter. He follows it as it comes down, see `leafAt`. */
+  boards: { x: -6.28, z: 11.0, yaw: EAST },
   stair: { x: S.stair.x + 0.62, z: S.stair.z + 0.05, yaw: WEST },
   seat: { x: S.seat.x + 0.25, z: S.seat.z - 0.02, yaw: NORTH },
   road: { x: -5.35, z: 9.2 },
@@ -71,7 +72,19 @@ export function dutyAt(hour: number, air: Air): Duty {
 }
 
 /** How far the shutters are let down, 0 to 1. */
-export const shutAt = (hour: number): number => (hour > 12 ? smooth(hour, H.closes + 0.08, H.closes + 0.26) : 1 - smooth(hour, H.up + 0.1, H.up + 0.28))
+export const shutAt = (hour: number): number => (hour > 12 ? smooth(hour, H.closes + 0.24, H.closes + 0.43) : 1 - smooth(hour, H.up + 0.28, H.up + 0.47))
+/** How far a shutter turns between hanging and lying under the roof, in radians. */
+export const SWING = 1.49
+/** Up to this height his hands reach, and at this height he pushes once the edge has passed it. */
+const [HIGH, PUSH] = [2.06, 1.5]
+/** Where his hands meet the shutter to the square when it is let down so far: at its lower edge, and farther up once that is too low for him. `held` is 0 while it is out of his reach. */
+export function leafAt(shut: number): { x: number; y: number; held: number } {
+  const { east, y, low } = S.shutters
+  const turn = (1 - shut) * SWING
+  const down = Math.min(y - low, (y - PUSH) / Math.cos(turn))
+  const at = y - Math.cos(turn) * down
+  return { x: east.x - Math.sin(turn) * down, y: Math.min(at, HIGH), held: smooth(at, HIGH + 0.2, HIGH) * smooth(shut, 0, 0.04) * (1 - smooth(shut, 0.97, 1)) }
+}
 /** How bright the forge burns: he wakes it in the morning and covers the coals in the evening. */
 export const forgeAt = (hour: number): number => 0.16 + 0.84 * smooth(hour, H.up + 0.1, H.starts + 0.3) * (1 - smooth(hour, H.ends, H.closes))
 
@@ -130,6 +143,8 @@ export interface Around {
   guest: { x: number; z: number } | null
   /** They are talking: whatever he does waits. */
   talks: boolean
+  /** How far the shutters really are down, when somebody stands in their way. */
+  shut?: number
 }
 
 function begin(m: Mind, busy: Busy): void {
@@ -141,7 +156,7 @@ function begin(m: Mind, busy: Busy): void {
 }
 
 /** One moment of his life. Changes `m` and returns what happened. */
-export function live(m: Mind, dt: number, { hour, air, guest, talks }: Around): Event[] {
+export function live(m: Mind, dt: number, { hour, air, guest, talks, shut }: Around): Event[] {
   const events: Event[] = []
   const jumped = Math.abs(((hour - m.hour + 36) % 24) - 12) > 0.4
   m.hour = hour
@@ -191,10 +206,14 @@ export function live(m: Mind, dt: number, { hour, air, guest, talks }: Around): 
     return events
   }
 
-  m.speed = Math.max(0, m.speed - dt * 6)
-  const { x, z, yaw } = SPOTS[m.at]
-  const settle = 1 - Math.exp(-6 * dt)
-  m.x += (x - m.x) * settle
+  // With the shutter in his hands he walks as it swings, and backward when he pushes it up.
+  const goes = m.busy === 'boards'
+  const { z, yaw } = SPOTS[m.at]
+  const x = goes ? Math.max(SPOTS.boards.x, leafAt(shut ?? shutAt(hour)).x - 0.4) : SPOTS[m.at].x
+  const settle = 1 - Math.exp((goes ? -14 : -6) * dt)
+  const by = (x - m.x) * settle
+  m.x += by
+  m.speed = goes && dt > 0 ? Math.max(-H.walk, Math.min(H.walk, by / dt)) : Math.max(0, m.speed - dt * 6)
   m.z += (z - m.z) * settle
   if (yaw !== undefined) m.yaw = turnTo(m.yaw, yaw, 4 * dt)
   const before = m.since

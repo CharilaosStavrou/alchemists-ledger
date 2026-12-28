@@ -17,7 +17,7 @@ import { dot } from '../materials'
 import { type Level, useLevel } from '../quality'
 import { player, pulse } from '../runtime'
 import { BLOCKS } from '../sky/beam'
-import { hammerAt, PUMP, READY, BEAT } from './bram/mind'
+import { hammerAt, leafAt, PUMP, READY, BEAT } from './bram/mind'
 import { smith } from './bram/smith'
 import { SMITHY, skyAbove } from './plan'
 import speeds from './smith.json'
@@ -188,9 +188,9 @@ export function Bram({ shown }: { shown: boolean }) {
     now.talks = damp(now.talks, talking && !sitting ? (speaks ? 1 : 0.12) : 0, 3.2, dt)
     const { bones, hands, bent, mixer, stand, walk, talk, sit } = body
     for (const b of bent) b.bone.quaternion.copy(b.clip)
-    const w = smooth(now.moving, 0.05, 0.6)
+    const w = smooth(Math.abs(now.moving), 0.05, 0.6)
     const before = now.step
-    now.step = (now.step + (dt * clamp(now.moving / speeds.speed.walk, 0.4, 1.3)) / walk.length) % 1
+    now.step = (now.step + 1 + (dt * Math.sign(now.moving) * clamp(Math.abs(now.moving) / speeds.speed.walk, 0.4, 1.3)) / walk.length) % 1
     if (m.speed > 0.3 && (now.step < before || (before < 0.5 && now.step >= 0.5))) pulse('smithStep')
     const set = (a: typeof stand, weight: number, at: number) => {
       a.action.setEffectiveWeight(weight)
@@ -339,11 +339,12 @@ export function Bram({ shown }: { shown: boolean }) {
       }
     }
     if (busy && m.busy === 'boards') {
-      // Both hands at the edge of the shutter, until it hangs.
-      const up = smooth(m.since, 0.2, 0.8) * (1 - smooth(m.since, 4.5, 5.2))
-      for (const [hand, s] of [[hands.r, 1], [hands.l, -1]] as const) {
-        local(spot, 0.42, s * 0.26, lerp(1.0, 2.05 - smith.shut * 0.7, up))
-        lay(hand, spot, fingers.copy(UP), palm.copy(forward), pole.copy(right).multiplyScalar(s).addScaledVector(UP, -0.6), ON_KNEE, up)
+      // Both hands on the shutter: at its lower edge while that is high, and flat against the boards when it hangs.
+      const leaf = leafAt(smith.shut)
+      for (const [side, s] of [['r', 1], ['l', -1]] as const) {
+        spot.set(leaf.x - 0.02, leaf.y, m.z).addScaledVector(right, s * 0.24)
+        pole.copy(right).multiplyScalar(s).addScaledVector(UP, -0.8)
+        note(side, lay(hands[side], spot, fingers.copy(UP).addScaledVector(forward, 0.25), palm.copy(forward), pole, ON_KNEE, leaf.held), leaf.held)
       }
     }
 

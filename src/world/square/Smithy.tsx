@@ -8,7 +8,7 @@ import { chance } from '../fx/Instances'
 import { Sparks } from '../fx/Sparks'
 import { player, since } from '../runtime'
 import { airNow } from './air'
-import { shutAt } from './bram/mind'
+import { shutAt, SWING } from './bram/mind'
 import { smith } from './bram/smith'
 import { openAir } from './outdoor'
 import { SMITHY } from './plan'
@@ -49,7 +49,7 @@ function StairDoor() {
 function Shutter({ name, at, width, turn }: { name: string; at: [number, number, number]; width: number; turn: number }) {
   const { parts } = useLoose(name, HANGING)
   const hinge = useRef<THREE.Group>(null!)
-  useFrame(() => void (hinge.current.rotation.x = -(1 - smith.shut) * 1.49))
+  useFrame(() => void (hinge.current.rotation.x = -(1 - smith.shut) * SWING))
   return (
     <group position={at} rotation={[0, turn, 0]}>
       <group ref={hinge}>
