@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../i18n'
+import { swipe } from '../input/pointer'
 import { useTouch } from '../input/touch'
 import { brewing, canWalk, clearNotice, openLedger, pointsToChain, setSettingsOpen, use, useGame } from '../state/game'
 import { nextHint, type HintId } from '../state/guide'
@@ -74,9 +75,16 @@ function Prompt() {
     onScreen.prompt = tag.current
     return () => void (onScreen.prompt = null)
   }, [near])
+  // A finger that lands on the sign and slides on turns the camera, as it does anywhere else. Only a tap presses it.
+  const finger = useRef<{ x: number; y: number } | null>(null)
+  const slide = (e: React.PointerEvent) => {
+    if (e.pointerType !== 'touch') return
+    if (e.type === 'pointermove' && finger.current) swipe(e.clientX - finger.current.x, e.clientY - finger.current.y)
+    finger.current = e.type === 'pointerdown' || (e.type === 'pointermove' && finger.current) ? { x: e.clientX, y: e.clientY } : null
+  }
   if (!near) return null
   return (
-    <div className="prompt" ref={tag}>
+    <div className="prompt" ref={tag} onPointerDown={slide} onPointerMove={slide} onPointerUp={slide} onPointerCancel={slide}>
       <button type="button" className="board main" onMouseDown={(e) => e.preventDefault()} onClick={() => use(near)}>
         <Key name="E" />
         {isStation(near) ? t.stations[near].prompt : t.spots[near]}

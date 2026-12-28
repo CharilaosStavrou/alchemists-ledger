@@ -278,6 +278,7 @@ html[data-calm] .board.is-fresh { animation: none; }
 
 .prompt {
   position: absolute;
+  touch-action: none;
   left: 0;
   top: 0;
   will-change: transform;

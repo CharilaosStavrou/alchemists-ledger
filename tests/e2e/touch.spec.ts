@@ -40,3 +40,32 @@ test('on a phone, the stick walks, a drag turns the camera and the button uses a
   await page.getByRole('button', { name: 'Use', exact: true }).tap()
   await expect(page.locator('.bench')).toContainText('The mortar is empty')
 })
+
+test('a finger that slides over the sign of a station turns the camera, and a tap on it still uses the station', async ({ page, context }) => {
+  const player = new Player(page)
+  await player.open()
+  await page.getByRole('button', { name: 'New game' }).tap()
+  await page.getByRole('button', { name: 'Skip' }).tap()
+  await page.evaluate(() => {
+    const { player, view, STATIONS } = (window as unknown as { ledger: { player: object; view: object; STATIONS: Record<string, { stand: object & { yaw: number } }> } }).ledger
+    Object.assign(player, STATIONS.mortar!.stand)
+    Object.assign(view, { yaw: STATIONS.mortar!.stand.yaw })
+  })
+  const sign = page.locator('.prompt .board')
+  await expect(sign).toBeVisible()
+  await page.waitForTimeout(800)
+  const yaw = () => page.evaluate(() => (window as unknown as { ledger: { view: { yaw: number } } }).ledger.view.yaw)
+  const before = await yaw()
+  const box = (await sign.boundingBox())!
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+  const cdp = await context.newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', dx = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: x + dx, y }] })
+  await touch('touchStart')
+  for (const dx of [20, 45, 70]) await touch('touchMove', dx)
+  await touch('touchEnd')
+  await expect.poll(async () => Math.abs((await yaw()) - before)).toBeGreaterThan(0.25)
+  // Sliding is not pressing.
+  await expect(page.locator('.bench')).toHaveCount(0)
+  await sign.tap()
+  await expect(page.locator('.bench')).toContainText('The mortar is empty')
+})
