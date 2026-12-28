@@ -250,6 +250,10 @@ void main() {
     facing = normalize(facing * (gl_FrontFacing ? 1.0 : -1.0) + vec3(0.0, 0.8, 0.0));
   #endif
   vec3 albedo = texel.rgb * vTint.rgb, n = facing;
+  #ifdef LEAVES
+    // Petals let light through, but none is whiter than a limewashed wall. Otherwise a bed of chamomile shines like a lamp.
+    albedo = min(albedo, vec3(0.56, 0.55, 0.52));
+  #endif
   #ifdef SURFACE
     vec3 s = texture2D(surfaceMap, vAt).rgb; shade = s.r; gloss = clamp(s.g * rough, 0.05, 1.0);
     #ifdef METAL
