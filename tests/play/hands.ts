@@ -21,7 +21,7 @@ export interface Skill {
   foresees: number
   /** How far off his idea is of how much wood holds the heat, in logs, and of the flame, in steps. */
   misjudges: number
-  /** Seconds that he lets pass after it is ready, on purpose or not, and how much that varies. The best moment is about four seconds later. */
+  /** Seconds that he lets pass after it is ready, on purpose or not, and how much that varies. The best moment is about two seconds later. */
   dawdles: number
   wavers: number
   /** How often in ten seconds his eyes are somewhere else, for five of them. */
@@ -39,9 +39,9 @@ export interface Skill {
 }
 
 export const SKILLS = {
-  weak: { name: 'weak', looks: 2.4, foresees: -3, misjudges: 1.3, dawdles: 8, wavers: 4, drifts: 0.3, grain: 0.18, miscounts: 0.2, pumps: false, dares: 0.5, stays: 21, strolls: 1.8 },
-  average: { name: 'average', looks: 1.9, foresees: -1, misjudges: 1.05, dawdles: 6, wavers: 3, drifts: 0.22, grain: 0.14, miscounts: 0.08, pumps: false, dares: 0.9, stays: 22, strolls: 1.4 },
-  good: { name: 'very good', looks: 0.7, foresees: 9, misjudges: 0.3, dawdles: 3.6, wavers: 1.4, drifts: 0.02, grain: 0.04, miscounts: 0, pumps: true, dares: 1, stays: 23.5, strolls: 1 },
+  weak: { name: 'weak', looks: 2.4, foresees: -3, misjudges: 1.3, dawdles: 7, wavers: 4, drifts: 0.3, grain: 0.18, miscounts: 0.2, pumps: false, dares: 0.5, stays: 21, strolls: 1.8 },
+  average: { name: 'average', looks: 1.9, foresees: -1, misjudges: 1.05, dawdles: 5, wavers: 3, drifts: 0.22, grain: 0.14, miscounts: 0.08, pumps: false, dares: 0.9, stays: 22, strolls: 1.4 },
+  good: { name: 'very good', looks: 0.7, foresees: 9, misjudges: 0.3, dawdles: 1.9, wavers: 1.2, drifts: 0.02, grain: 0.04, miscounts: 0, pumps: true, dares: 1, stays: 23.5, strolls: 1 },
 } as const satisfies Record<string, Skill>
 
 /** Random numbers that are the same every time. */

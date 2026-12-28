@@ -209,8 +209,8 @@ export const TRADE = {
   things: {
     /** Quick up to the right grain, and slow to go past it. */
     mortar: { price: 18, before: 1.9, within: 0.5 },
-    /** The wood is always dry. It catches and dies down this much faster, so the fire does at once what he wants of it. */
-    rack: { price: 40, answers: 0.2 },
+    /** The wood is always dry. It catches and dies down this much faster, so the fire does at once what he wants of it, and gusts take only this share of their usual hold on it. */
+    rack: { price: 40, answers: 0.2, gusts: 0.35 },
     /** A second hand on the thermometer shows where the heat will be in this many seconds. */
     marks: { price: 85, ahead: 5 },
     /** One push fills it with so much air, 1 being all it holds. While it blows, heat goes through the iron so much faster, and less of it is left to come late. */

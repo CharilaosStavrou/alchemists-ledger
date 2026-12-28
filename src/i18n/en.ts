@@ -353,6 +353,7 @@ export const en = {
     gone: (n: number) => `${upper(hours(n))} ${n === 1 ? 'has' : 'have'} gone by.`,
     now: (hour: number) => `It is about ${oclock(hour)}.`,
     letters: 'A new morning has brought new letters.',
+    waits: 'Your other brew has waited for you, just as it was.',
   },
 
   batch: {
@@ -505,16 +506,17 @@ export const en = {
   notes: {
     strength: {
       right: () => 'It is strong. You gave it the time and heat it needed.',
-      short: (i: IngredientId) => (i === 'vinegar' ? 'It is weak. You stopped early. Let more of it drip over.' : 'It is weak. Leave it on the fire a little longer, until the colour is full.'),
+      short: (i: IngredientId, weak: boolean) => `${weak ? 'It is weak.' : 'It could be stronger.'} ${i === 'vinegar' ? 'You stopped early. Let more of it drip over.' : 'Leave it on the fire a little longer, until the colour is full.'}`,
       cool: (i: IngredientId) => (i === 'woodAsh' ? 'It is weak. The pot never truly boiled, and ash needs a strong boil. Use more wood.' : 'It is weak. The pot stayed too cool. Use more wood, and hold it hotter.'),
       coarse: (i: IngredientId) => (i === 'woodAsh' ? 'It is weak. The lumps were whole. Crush them a little first.' : 'It is weak. The pieces were too big. Grind the bark finer, like flour.'),
       vessel: (i: IngredientId) => (i === 'woodAsh' ? 'It is almost plain water. Ash does not rise with the steam. Boil it in the cauldron.' : 'It is weak. Little of the bark rises with the steam. Simmer it in the cauldron.'),
-    } as Record<StrengthReason, (i: IngredientId) => string>,
+    } as Record<StrengthReason, (i: IngredientId, weak: boolean) => string>,
     purity: {
       right: () => 'It is clean and clear.',
       hot: (i: IngredientId) => (i === 'woodAsh' ? 'It scorched. The boil was too fierce. Go easy on the bellows.' : 'It got too hot and spoiled. Take wood away earlier, because the pot keeps warming for a while.'),
       cloudy: (i: IngredientId) => (i === 'woodAsh' ? 'It is cloudy. The ash was too fine. Crush it less, and leave it coarse.' : 'It is cloudy with dust. Stop grinding a little sooner.'),
       long: () => 'It turned bitter. It sat on the fire too long. Take it off once the colour is right.',
+      slow: (i: IngredientId) => `It is a little bitter, because it took so long to get strong. ${i === 'woodAsh' ? 'Bring it to the boil faster, with more wood.' : 'Grind the bark finer, and heat it faster.'}`,
       rushed: () => 'It is dirty. The still ran too fast. Turn the flame down until it falls drop by drop.',
       dregs: () => 'The dregs came over at the end. Collect the flask a little sooner.',
       vessel: () => 'All the sediment is still in it. A pot cannot clean vinegar. Use the alembic.',
@@ -537,7 +539,8 @@ export const en = {
         right: () => '',
         hot: () => 'For a moment it was a little too hot.',
         cloudy: () => 'There is a breath of dust in it. A turn or two less with the pestle.',
-        long: (i: IngredientId) => `A trace of bitterness. ${i === 'woodAsh' ? 'Bring it to the boil faster' : 'Heat it faster'}, and stop the moment it is strong.`,
+        long: () => 'A trace of bitterness. Take it off the moment it is strong.',
+        slow: (i: IngredientId) => `A trace of bitterness. ${i === 'woodAsh' ? 'Bring it to the boil faster.' : 'Heat it faster, and then simmer it gently.'}`,
         rushed: () => 'For a moment it ran a little too fast.',
         dregs: () => 'The last few drops were too many.',
         vessel: () => 'It belongs in another vessel.',
@@ -695,7 +698,7 @@ export const en = {
     /** What each thing is, and in plain words what changes. `sold` is what he says when it is bought, and `mine` stands in the purse book. */
     things: {
       mortar: { name: 'Heavy mortar', short: 'a heavy mortar', about: 'Grinds in half the time, and slows down once the grain is right.', sold: 'It falls by its own weight. You only have to be there. Mind your toes.' },
-      rack: { name: 'Drying rack', short: 'a drying rack', about: 'Dry logs in any weather. The fire does at once what you ask of it.', sold: 'The boy will nail it up beside your hearth. If it hangs crooked, it was the boy.' },
+      rack: { name: 'Drying rack', short: 'a drying rack', about: 'Dry logs in any weather. The fire does at once what you ask of it, and gusts pull at it less.', sold: 'The boy will nail it up beside your hearth. If it hangs crooked, it was the boy.' },
       marks: { name: 'Second hand', short: 'a second hand', about: 'A pointer for both thermometers. It shows the heat of five seconds from now.', sold: 'It tells you what will happen soon. I wish I had one for my sister.' },
       bellows: { name: 'Great bellows', short: 'great bellows', about: 'One push does the work of three, and the pot is hot sooner.', sold: 'They breathe deeper than I do. Do not point them at the cat.' },
       coil: { name: 'Long coil', short: 'a long coil', about: 'The still may run nearly twice as fast, and stays clean.', sold: 'Eleven turns, and I counted every one of them aloud. My neighbours can confirm it.' },

@@ -53,7 +53,7 @@ describe('guide', () => {
     expect(pot({ scorched: 0.45 })).toBe('potSpoiled')
     expect(pot({ bitter: 0.45 })).toBe('potSpoiled')
     expect(pot({ scorched: 0.05, bitter: 0.05 })).toBe('potReady')
-    const alembic = { ...stillWith(portion('vinegar', 4), 1, 0.5), collected: 0.76 }
+    const alembic = { ...stillWith(portion('vinegar', 4), 1, 0.5), collected: 0.785 }
     const still = (impurity: number) => nextHint({ ...read, brewery: { ...read.brewery, alembic: { ...alembic, impurity } } })?.id
     expect(still(0.4)).toBe('stillSpoiled')
     expect(still(0.01)).toBe('stillReady')
@@ -70,7 +70,7 @@ describe('guide', () => {
     expect(at(stillWith(v, 1))).toBe('lightFlame')
     expect(at(stillWith(v, 1, 0.5))).toBe('tendStill')
     expect(at({ ...stillWith(v, 1, 1), vapour: 2.5, collected: 0.2 })).toBe('stillTooFast')
-    expect(at({ ...stillWith(v, 1, 0.5), vapour: 0.8, collected: 0.77 })).toBe('stillReady')
+    expect(at({ ...stillWith(v, 1, 0.5), vapour: 0.8, collected: 0.785 })).toBe('stillReady')
   })
 
   it('moves on to the next open request', () => {

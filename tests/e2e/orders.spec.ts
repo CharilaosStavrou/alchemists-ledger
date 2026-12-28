@@ -109,7 +109,7 @@ test('a full day: letters in the morning, an order chosen, brewed and sent, silv
 })
 
 test('one batch fills two bottles, and the hours go by', async ({ page }) => {
-  const player = await resume(page, saved({ day: 1, points: 260, chosen: 'marta8', open: [order('marta8')] }, 9, { player: { x: -1.6, z: 0.6, yaw: 0.6 } }))
+  const player = await resume(page, saved({ day: 1, points: 260, chosen: 'marta8', open: [order('marta8')] }, 10, { player: { x: -1.6, z: 0.6, yaw: 0.6 } }))
   const { time } = (await game(page)).world
 
   await test.step('is told how long it takes before he begins', async () => {

@@ -326,9 +326,9 @@ export const BALANCE = {
     /** Share extracted that scores 0 and 100. */
     potStrength: [0.15, 0.84] as Window,
     stillStrength: [0.08, 0.8] as Window,
-    /** From here on it is good, and the game says so. The best moment comes a few breaths later, and that one has to be seen. */
-    potReady: 0.8,
-    stillReady: 0.75,
+    /** From here on it is good, and the game says so. The best moment comes a breath or two later, and that one has to be seen. */
+    potReady: 0.82,
+    stillReady: 0.775,
     /** The same for the last points of strength. */
     strict: 0.25,
     /** Clean share that scores 0. What scores 100 is different for each ingredient, see `cleanest`. */

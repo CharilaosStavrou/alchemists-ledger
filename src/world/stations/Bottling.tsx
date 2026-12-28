@@ -17,7 +17,7 @@ import { pouring, since } from '../runtime'
 export function brewColour(brew: Brew, into: THREE.Color): THREE.Color {
   const look =
     brew.vessel === 'cauldron'
-      ? { tint: Math.min(1, brew.extracted / 0.8), murk: Math.min(1, (1 - (1 - brew.scorched) * (1 - brew.bitter)) * 1.6), cloud: Math.min(1, brew.cloud * 1.8) }
+      ? { tint: Math.min(1, brew.extracted / BALANCE.scoring.potStrength[1]), murk: Math.min(1, (1 - (1 - brew.scorched) * (1 - brew.bitter)) * 1.6), cloud: Math.min(1, brew.cloud * 1.8) }
       : { tint: 1, murk: Math.min(1, Math.max(0, brew.carried - 0.02) * 2.2), cloud: 0 }
   const [r, g, b] = brewRgb(brew.ingredient, look)
   return into.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace)

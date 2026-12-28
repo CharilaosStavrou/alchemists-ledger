@@ -6,7 +6,7 @@ const S = BALANCE.scoring
 
 export type Topic = 'strength' | 'purity' | 'proportions'
 export type StrengthReason = 'right' | 'short' | 'cool' | 'coarse' | 'vessel'
-export type PurityReason = 'right' | 'hot' | 'cloudy' | 'long' | 'rushed' | 'dregs' | 'vessel'
+export type PurityReason = 'right' | 'hot' | 'cloudy' | 'long' | 'slow' | 'rushed' | 'dregs' | 'vessel'
 export type ProportionReason = 'right' | 'thin' | 'thick'
 
 /** `nearly` is there when a part is good, but not yet perfect: it says what the last points are missing. */
@@ -58,7 +58,8 @@ function purityReason(b: Brew): PurityReason {
   const causes: [PurityReason, number][] = [
     ['hot', b.scorched],
     ['cloudy', b.cloud],
-    ['long', b.bitter],
+    // Whoever took it off in time and finds it bitter all the same was too slow in getting it strong.
+    [b.extracted > S.potStrength[1] + 0.02 ? 'long' : 'slow', b.bitter],
     ['vessel', residue],
   ]
   return causes.reduce((worst, c) => (c[1] > worst[1] ? c : worst))[0]

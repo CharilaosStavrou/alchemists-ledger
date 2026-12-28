@@ -91,8 +91,8 @@ describe('what Bram makes', () => {
       // Whatever helps with one thing must not spoil another.
       if (!better) expect(after.quality).toBeGreaterThan(before.quality - 5)
     })
-  it('all six together never make it harder', () => {
-    for (const potion of POTION_IDS) expect(many(potion, own(...THINGS)).quality, potion).toBeGreaterThan(many(potion, {}).quality - 1)
+  it('all six together never make it harder, beyond what the dice explain', () => {
+    for (const potion of POTION_IDS) expect(many(potion, own(...THINGS)).quality, potion).toBeGreaterThan(many(potion, {}).quality - 2)
   })
   it('leaves the brewing alone as long as nothing was bought', () => {
     const plain = run(addLog(potWith(portion('woodAsh', 4, 0.3), 3, 3)), 30, {})

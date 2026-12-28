@@ -98,6 +98,14 @@ describe('the last points', () => {
     expect(at(0.84) - at(0.8)).toBeGreaterThan(15)
     expect(at(0.5) - at(0.46)).toBeLessThan(5)
   })
+  it('never come with two pieces of advice that contradict each other', () => {
+    for (const potion of ['willowBark', 'woodAsh'] as const) for (const grain of [0.1, 0.3, 0.6, 0.85]) for (const [low, high] of [[68, 74], [78, 88], [99, 102]] as const) for (const seconds of [30, 60, 100, 160]) {
+      const { notes } = scoreBrew(takeBrew(runPot(potWith(portion(potion, 3, grain), 4), seconds, tendPot(low, high))).brew!)
+      const said = notes.flatMap((n) => [n.reason, n.nearly])
+      // Longer on the fire, and not so long.
+      expect(said.includes('short') && said.includes('long')).toBe(false)
+    }
+  })
   it('are always explained: whatever is not perfect says what it is missing', () => {
     for (const grain of [0.3, 0.6, 0.78, 0.86, 0.97]) for (const seconds of [30, 45, 60, 90]) {
       const r = scoreBrew(takeBrew(runPot(potWith(portion('willowBark', 3, grain), 4), seconds, tendPot(76, 86))).brew!)
