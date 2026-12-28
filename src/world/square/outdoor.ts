@@ -146,6 +146,18 @@ vec3 seenFrom(vec3 at, vec3 d, float blur) {
   vec3 o = at - vec3(0.4, 0.9, 9.6); float b = dot(o, d), c = dot(o, o) - 121.0;
   return seen(normalize(o + d * (sqrt(max(b * b - c, 0.0)) - b)), blur);
 }
+/**
+ * The same on wet ground. A light there is no sharp picture of its window: every stone leans a little another way, so it is drawn
+ * out toward the eye, into a long soft streak. The last number is how deep and calm the water stands: only a real puddle is a mirror,
+ * and even there no window is much brighter than its streak, or its pieces between the stones would seem to float.
+ */
+vec3 onWetGround(vec3 at, vec3 d, float blur, float still) {
+  vec3 o = at - vec3(0.4, 0.9, 9.6); float b = dot(o, d), c = dot(o, o) - 121.0; vec3 q = normalize(o + d * (sqrt(max(b * b - c, 0.0)) - b));
+  vec2 uv = vec2(atan(q.z, q.x) * 0.1591549 + 0.5, asin(clamp(q.y, -1.0, 1.0)) * 0.3183099 + 0.5); vec3 streak = vec3(0.0);
+  for (int i = -3; i <= 3; i++) streak += textureLod(mirror, vec2(uv.x, max(uv.y + float(i) * 0.030, 0.505)), max(blur, 3.2)).rgb * (1.0 - abs(float(i)) * 0.22);
+  streak /= 4.36;
+  return mix(streak, min(textureLod(mirror, uv, max(blur, 1.4 + 1.8 * min(raining * 1.6, 1.0))).rgb, streak * 2.4 + 0.01), still);
+}
 vec3 inAir(vec3 c, float far) {
   float k = airBefore(far, vPlace);
   // Where the ground ends, the painted land begins: the air between hides the seam.
@@ -204,7 +216,12 @@ vec3 c = albedo * light;
     float a = gloss * gloss, inside = clamp(open * 1.3 + 0.06, 0.0, 1.0);
     c *= 1.0 - metal * 0.75;
     // Deep under a roof there is no blue sky to mirror, only its light on brown walls.
-    vec3 seen = seenFrom(vPlace, r, gloss * 7.0); seen = mix(dot(seen, vec3(0.3, 0.5, 0.2)) * vec3(1.10, 1.0, 0.84), seen, smoothstep(0.12, 0.55, open));
+    #ifdef WET_GROUND
+      vec3 seen = damp_ + water > 0.02 ? onWetGround(vPlace, r, gloss * 7.0, still) : seenFrom(vPlace, r, gloss * 7.0);
+    #else
+      vec3 seen = seenFrom(vPlace, r, gloss * 7.0);
+    #endif
+    seen = mix(dot(seen, vec3(0.3, 0.5, 0.2)) * vec3(1.10, 1.0, 0.84), seen, smoothstep(0.12, 0.55, open));
     c += seen * f * mix(1.0, 0.35, a) * inside;
     // Under the roof it is the fire and the lamp that iron and wet stone give back.
     c += (k.r * forgeLight * (0.35 + 0.65 * smoothstep(-0.2, 0.9, dot(r, normalize(vec3(-8.72, 1.0, 12.4) - vPlace)))) + k.b * lampLight * 0.6) * f * mix(1.0, 0.35, a);
@@ -260,6 +277,7 @@ void main() {
 
 /** Cobbles, and what lies between and over them: mud, grass, and sand for new ones. The higher a stone, the later it disappears. */
 const GROUND = /* glsl */ `
+#define WET_GROUND
 ${PARS}
 uniform sampler2D mudMap, mudBump, mudSurface, turfMap, turfBump, sandMap, sandBump;
 void main() {
@@ -290,12 +308,13 @@ void main() {
   float soaks = 1.0 - 0.35 * g; ${SOAK}
   gloss = mix(gloss, 0.26 + 0.20 * high + 0.40 * g, damp_ * (1.0 - 0.5 * d));
   // Standing water fills the gaps first, then covers the lower stones, and the highest stay dry.
-  float deep = (vTint.a * 1.55 + (slow - 0.42) * 0.55) * pools * outside - high * 0.40 - g * 0.3 - d * 0.2, pool = smoothstep(0.0, 0.06, deep);
+  // Over trodden mud the water closes to one smooth face. Its grain would tear every reflection into specks.
+  float deep = (vTint.a * 1.55 + (slow - 0.42) * 0.55) * pools * outside - mix(high, 0.24, min(m * 1.4, 0.94)) * 0.40 - g * 0.3 - d * 0.2, pool = smoothstep(0.0, 0.06, deep), still = pool * smoothstep(0.10, 0.26, deep);
   if (pool > 0.0) {
     vec3 still_ = vec3(0.0, 1.0, 0.0);
     #ifndef PLAIN
       vec2 w = vPlace.xz, blow = (texture2D(cloudy, w * 0.9 + airTime * vec2(0.03, 0.05)).rg - 0.5) * (0.03 + 0.10 * windNow.x);
-      if (raining > 0.02) blow += rings(w) * 0.34 * min(raining * 1.6, 1.0);
+      if (raining > 0.02) blow += rings(w) * 0.34 * min(raining * 1.6, 1.0) * smoothstep(6.5, 3.0, distance(cameraPosition, vPlace));
       still_ = normalize(vec3(blow.x, 1.0, blow.y));
     #endif
     n = normalize(mix(n, still_, pool)); albedo *= mix(vec3(1.0), vec3(0.46, 0.44, 0.40), pool * smoothstep(0.0, 0.3, deep)); gloss = mix(gloss, 0.05, pool); shade = mix(shade, 1.0, pool); water = pool;
