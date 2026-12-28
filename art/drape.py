@@ -8,6 +8,7 @@ Used inside Blender by smith.py, and meant for every villager after him.
     fall(shirt, body, pose, cut, pinned)             lets it fall
 """
 import math
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Vector
@@ -97,6 +98,27 @@ def finer(skin):
     return skin
 
 
+def cut(skin, at, way, off=True):
+    """Shears: takes off everything on the side of a plane that `way` points to. The edge is clean, wherever it runs across the faces. off=False only marks the line."""
+    p = skin.p
+    mesh = bpy.data.meshes.new('t'); mesh.from_pydata(p.v.tolist(), [], p.f)
+    mesh.uv_layers.new(name='u').data.foreach_set('uv', p.uv.ravel())
+    used = [b for b in range(skin.w.shape[1]) if skin.w[:, b].max() > 1e-4]
+    for b in used:
+        mesh.attributes.new(f'w{b}', 'FLOAT', 'POINT').data.foreach_set('value', skin.w[:, b].astype(np.float32))
+    b_ = bmesh.new(); b_.from_mesh(mesh)
+    bmesh.ops.bisect_plane(b_, geom=[*b_.verts, *b_.edges, *b_.faces], dist=1e-5, plane_co=Vector(at), plane_no=Vector(way), clear_outer=off)
+    b_.to_mesh(mesh); b_.free()
+    n = len(mesh.vertices); co = np.empty(n * 3); mesh.vertices.foreach_get('co', co)
+    uv = np.empty(len(mesh.loops) * 2); mesh.uv_layers[0].data.foreach_get('uv', uv)
+    skin.w = np.zeros((n, skin.w.shape[1]))
+    for b in used:
+        a = np.empty(n, np.float32); mesh.attributes[f'w{b}'].data.foreach_get('value', a); skin.w[:, b] = a
+    p.v, p.f, p.uv, p.c = co.reshape(-1, 3), [tuple(q.vertices) for q in mesh.polygons], uv.reshape(-1, 2), np.ones((n, 3))
+    bpy.data.meshes.remove(mesh)
+    return skin
+
+
 def sewn(skin, near=.0012):
     """Closes seams: pieces that only lie edge to edge would come apart when they fall."""
     p = skin.p; key = {}; new = np.empty(len(p.v), int); keep = []
@@ -105,11 +127,13 @@ def sewn(skin, near=.0012):
         if k is None:
             k = len(keep); key[tuple(q)] = k; keep.append(i)
         new[i] = k
-    faces, uv, at = [], [], 0
+    faces, uv, at, had = [], [], 0, set()
     for f in p.f:
         g = [int(new[i]) for i in f]; c = p.uv[at:at + len(f)]; at += len(f)
         ok = [n for n in range(len(g)) if g[n] != g[n - 1]]
-        if len(ok) > 2:
+        same = frozenset(g[n] for n in ok)
+        if len(ok) > 2 and len(same) == len(ok) and same not in had:
+            had.add(same)
             faces.append(tuple(g[n] for n in ok)); uv.append(c[ok])
     p.v, p.c, p.f, p.uv, skin.w = p.v[keep], p.c[keep], faces, np.concatenate(uv), skin.w[keep]
     return skin
@@ -242,8 +266,9 @@ def one_skirt(s, top, tall, share=.74, shins=1.0):
     s.w = s.w / np.maximum(s.w.sum(1, keepdims=True), 1e-9) * (1 - low_[:, None]) + swing * low_[:, None]
 
 
-def linen(shirt, trunk, pose, bone_at, waist, say=print, wide=1.3, long=1.0, bend=1.8, cap=.03, apart=True):
-    """A shirt of heavy linen, with sleeves pushed up. waist: how high the belt sits. wide: how generously it is cut, long: the same for the sleeves, cap: for the shoulders."""
+def linen(shirt, trunk, pose, bone_at, waist, say=print, wide=1.3, long=1.0, bend=1.8, cap=.03, apart=True, tall=1.0, roll=True):
+    """A shirt of heavy linen, with sleeves pushed up. waist: how high the belt sits. wide: how generously it is cut, long: the same for the sleeves, cap: for the shoulders.
+    tall: how tall the person is next to Bram, for whom the heights below were measured. roll: whether the sleeves are turned over, or only hemmed."""
     q = shirt.p.v.copy()
     along = np.full(len(q), -1.0)                        # how far down the arm: 0 at the shoulder, 1 at the elbow, below 0 is the trunk
     for side, sx in (('l', 1), ('r', -1)):
@@ -252,7 +277,7 @@ def linen(shirt, trunk, pose, bone_at, waist, say=print, wide=1.3, long=1.0, ben
         along = np.where(mine, ((q - a) @ w) / w.dot(w), along)
     sleeve = np.clip(along / .25, 0, 1)
     # It lies on the shoulders and stands off below the chest. The belt holds it at the waist.
-    gap = .007 + .012 * np.clip((1.36 - q[:, 1]) / .22, 0, 1) + .010 * sleeve
+    gap = .007 + .012 * np.clip((1.36 * tall - q[:, 1]) / .22, 0, 1) + .010 * sleeve
     gap = np.where((np.abs(q[:, 1] - waist) < .05) & (sleeve < .1), .008, gap)
     gap = np.where((q[:, 1] < waist - .05) & (sleeve < .1), .020 + .05 * np.clip((waist - .05 - q[:, 1]) / .3, 0, 1), gap)
     even_weights(shirt, 14)
@@ -261,9 +286,9 @@ def linen(shirt, trunk, pose, bone_at, waist, say=print, wide=1.3, long=1.0, ben
     free_arm = trunk.w[:, [i for i, b in enumerate(M.bones) if b.startswith(('upperarm', 'lowerarm', 'hand', 'clavicle'))]].sum(1) < .2
     shirt.p.v = round_both_legs(shirt.p.v, pose.put(trunk.p.v, trunk.w)[free_arm], waist - .06, .022)
     # Sewn from more linen than the body needs, most of it in the sleeves and above the belt: that is what makes folds.
-    more = wide * (cap + (.12 - cap) * np.clip((1.42 - q[:, 1]) / .25, 0, 1)) * (1 - sleeve) * np.where(q[:, 1] < waist, .45, 1) + long * .12 * sleeve
+    more = wide * (cap + (.12 - cap) * np.clip((1.42 * tall - q[:, 1]) / .25, 0, 1)) * (1 - sleeve) * np.where(q[:, 1] < waist, .45, 1) + long * .12 * sleeve
     # The neck, the ends of the sleeves and the belt hold it. The rest is free.
-    held = np.zeros(len(q)); held[[i for i in border_of(shirt.p) if q[i, 1] > 1.30 or sleeve[i] > .5]] = 1
+    held = np.zeros(len(q)); held[[i for i in border_of(shirt.p) if q[i, 1] > 1.30 * tall or sleeve[i] > .5]] = 1
     held = np.maximum(held, np.clip(1 - np.abs(q[:, 1] - waist) / .022, 0, 1) * (sleeve < .1))
     fall(shirt, trunk, pose, more, held, bend=bend, apart=apart, say=say)
     shirt.p.v = calm(shirt.p.v, shirt.p.f, 1, .35, held)
@@ -272,7 +297,7 @@ def linen(shirt, trunk, pose, bone_at, waist, say=print, wide=1.3, long=1.0, ben
     for ring in loops(shirt.p):
         v = shirt.p.v[ring]
         arm = sleeve[ring].mean() > .5
-        extra.append(rolled(v, trunk, pose) if arm else hem(v, .0042 if q[ring, 1].mean() > waist else .003))
+        extra.append(rolled(v, trunk, pose) if arm and roll else hem(v, .0042 if q[ring, 1].mean() > waist else .003))
     more_ = follow(join(extra), Posed(shirt), 5)
     for s in (shirt, more_):
         s.p.v = pose.back(s.p.v, s.w)
@@ -288,8 +313,8 @@ class Posed:
         self.p, self.w = s.p, s.w
 
 
-def loops(p):
-    """The open edges of a piece, each as a list of points in order."""
+def loops(p, least=12):
+    """The open edges of a piece, each as a list of points in order. Those of `least` points or fewer are left out."""
     seen = {}
     for f in p.f:
         for i in range(len(f)):
@@ -306,7 +331,7 @@ def loops(p):
             if not on:
                 break
             ring.append(on[0]); left.discard(on[0])
-        if len(ring) > 12:
+        if len(ring) > least:
             out.append(ring)
     return out
 

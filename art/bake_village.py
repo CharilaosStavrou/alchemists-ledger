@@ -75,7 +75,7 @@ for name in MAPPED:
         p = uv[idx] * [su, sv]; p -= p.min(0)
         mid = co[vi[idx]].mean(0)
         # Finer where he walks, coarser far off and up on the roofs.
-        far = math.hypot(max(0, abs(mid[0] - (-1.0)) - 7), max(0, abs(-mid[1] - 9) - 7))
+        far = math.hypot(max(0, abs(mid[0] - 1.2) - 12), max(0, abs(-mid[1] - 11) - 11))
         weight = float(np.clip(1.0 - far / 16, .16, 1)) * (.62 if mid[2] > 4.5 else 1) * (1.15 if name == 'ground' else .55 if name in ('thatch', 'shingle', 'tile') else 1)
         items.append((name, idx, p, weight))
     layer = mesh.uv_layers.new(name='Light'); mesh.uv_layers.active = layer
@@ -132,6 +132,8 @@ for dx, dz, w in ((0, 0, 60), (.2, .28, 32), (.2, -.28, 32), (-.22, .2, 26), (-.
     lamp('forge', (c['x'] + dx, c['y'] + .20, c['z'] + dz), w, .12)
 for x, y, z in village.P['LANTERNS']:
     lamp('lamps', (x, y, z), 26, .05)
+for kind, at, watts, radius in village.INSIDE:            # a hearth or a lamp in a room that one looks into
+    lamp(kind, at, watts, radius)
 for at, way, w, h, lit in village.LIT:
     far = math.hypot(at[0], at[2] - 9)
     if lit > .04:
@@ -250,6 +252,25 @@ def look_round():
     return peak
 
 
+def lit_inside():
+    """A corner that lies inside another thing sees no sky at all. Whatever runs from there into the open would begin in black, so it takes the light of its neighbours."""
+    for n in small:
+        edges = np.empty(len(fixed[n].data.edges) * 2, int); fixed[n].data.edges.foreach_get('vertices', edges); a, b = edges.reshape(-1, 2).T
+        a, b = np.concatenate([a, b]), np.concatenate([b, a]); size = len(points[n]['sky'])
+        dark = points[n]['sky'] < 2e-4; todo = dark.copy(); had = int(todo.sum())
+        for _ in range(12):
+            ok = ~todo[b] & todo[a]
+            count = np.bincount(a[ok], minlength=size); now = count > 0
+            if not now.any():
+                break
+            for g in KINDS:
+                points[n][g] = np.where(now, np.bincount(a[ok], points[n][g][b[ok]], size) / np.maximum(count, 1), points[n][g])
+            todo &= ~now
+        if had:
+            say(n, had, 'points lie inside something,', int(todo.sum()), 'stay dark')
+
+
+lit_inside()
 code = lambda a, g: np.cbrt(np.clip(a / top[g], 0, 1))
 top = {}
 for g in KINDS:

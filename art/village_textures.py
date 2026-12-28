@@ -130,9 +130,62 @@ def weeds():
     return im
 
 
-sheet = Image.new('RGBA', (N * 2, N * 2))
+def spray(kind, seed):
+    """What grows in Elsa's garden, on thin stems: lavender, chamomile, and comfrey with its heavy leaves."""
+    q = np.random.default_rng(seed); K = 3
+    im = Image.new('RGBA', (N * K, N * K), (0, 0, 0, 0)); d = ImageDraw.Draw(im); n = N * K
+    green = lambda k=1.0: tuple(int(v * k) for v in np.array({'lavender': (122, 134, 104), 'chamomile': (98, 118, 54), 'comfrey': (84, 106, 48)}[kind]) * q.uniform(.75, 1.15)) + (255,)
+    if kind == 'comfrey':
+        for i in range(15):                              # broad leaves, laid out like a fan
+            a = (i / 14 * 2 - 1) * 1.30 + q.normal(0, .08); far = n * q.uniform(.40, .72) * (1.05 - .3 * abs(a)); w = far * q.uniform(.17, .23); tone = q.uniform(.7, 1.15)
+            t = np.linspace(0, 1, 18); mid = np.stack([n / 2 + np.sin(a) * far * t, n * .985 - np.cos(a) * far * t + np.abs(a) * far * .28 * t ** 2], 1)
+            side = np.stack([np.cos(a) * np.ones(18), np.sin(a) * np.ones(18)], 1) * (w * np.sin(np.clip(t * 1.08, 0, 1) * math.pi) ** .8)[:, None]
+            d.polygon([tuple(p) for p in np.vstack([mid + side, (mid - side)[::-1]])], fill=green(tone)); d.line([tuple(p) for p in mid], fill=green(tone * 1.35), width=10)
+            for k in range(3, 16, 2):
+                d.line([tuple(mid[k]), tuple(mid[min(17, k + 2)] + side[k] * .86)], fill=green(tone * .80), width=4); d.line([tuple(mid[k]), tuple(mid[min(17, k + 2)] - side[k] * .86)], fill=green(tone * .80), width=4)
+        for i in range(5):
+            x0, top = n * q.uniform(.25, .75), n * q.uniform(.10, .26); d.line([(n * .5, n * .9), ((n * .5 + x0) / 2, n * .5), (x0, top)], fill=green(.9), width=11)
+            for k in range(9):
+                x, y = x0 + q.normal(0, n * .028), top + k * n * .012 + q.uniform(0, n * .02); c = [(148, 92, 142), (176, 118, 158), (122, 80, 140)][k % 3]
+                d.ellipse((x - 13, y - 9, x + 13, y + 24), fill=c + (255,))
+    else:
+        for i in range(46 if kind == 'lavender' else 34):
+            x0 = n * (.5 + q.normal(0, .035)); a = q.normal(0, .34); far = n * q.uniform(.55, .93); x1, y1 = x0 + math.sin(a) * far, n - math.cos(a) * far
+            d.line([(x0, n), ((x0 + x1) / 2 + q.normal(0, 14), (n + y1) / 2), (x1, y1)], fill=green(q.uniform(.7, 1.1)), width=6)
+            if kind == 'lavender':
+                for k in range(15):
+                    t = k / 14 * .24; x, y = x1 + (x0 - x1) * t + q.normal(0, 7), y1 + (n - y1) * t; r0 = 8 + 8 * math.sin(min(1, k / 6) * 1.57)
+                    d.ellipse((x - r0, y - r0 * .8, x + r0, y + r0 * .8), fill=tuple(int(v) for v in np.array([(118, 96, 158), (138, 112, 172), (98, 80, 138)][k % 3]) * q.uniform(.8, 1.1)) + (255,))
+            else:
+                for k in range(16):                      # feathery leaves
+                    t = q.uniform(.15, .95); x, y = x0 + (x1 - x0) * t, n + (y1 - n) * t; b = q.uniform(0, 6.28); l = n * q.uniform(.02, .05); d.line([(x, y), (x + math.cos(b) * l, y + math.sin(b) * l)], fill=green(q.uniform(.7, 1.2)), width=4)
+                r0 = n * q.uniform(.020, .030)
+                for k in range(11):
+                    b = k / 11 * 6.283; d.ellipse((x1 + math.cos(b) * r0 - r0 * .42, y1 + math.sin(b) * r0 * .8 - r0 * .36, x1 + math.cos(b) * r0 + r0 * .42, y1 + math.sin(b) * r0 * .8 + r0 * .36), fill=(226, 222, 206, 255))
+                d.ellipse((x1 - r0 * .55, y1 - r0 * .55, x1 + r0 * .55, y1 + r0 * .5), fill=(212, 160, 44, 255))
+    return im.resize((N, N), Image.LANCZOS)
+
+
+def bundle(seed):
+    """Stems tied at the top, hanging head down, and drier than they look."""
+    q = np.random.default_rng(seed); K = 2; n = N * K
+    im = Image.new('RGBA', (n, n), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    for i in range(40):
+        a = q.normal(0, .24); far = n * q.uniform(.55, .95); x1, y1 = n / 2 + math.sin(a) * far, n * .02 + math.cos(a) * far
+        d.line([(n / 2 + q.normal(0, 9), 0), ((n / 2 + x1) / 2, y1 * .5), (x1, y1)], fill=tuple(int(v * q.uniform(.7, 1.1)) for v in (132, 114, 70)) + (255,), width=6)
+    dry = [(132, 122, 74), (150, 132, 82), (112, 110, 66), (140, 108, 76)]
+    for i in range(150):
+        t = q.uniform(.22, 1) ** .8; a = q.normal(0, .25) * (.6 + .5 * t); leaf = leaves[q.integers(len(leaves))]; k = .20 * q.uniform(.6, 1.1) * n / leaf.height
+        leaf = leaf.resize((max(4, int(leaf.width * k)), max(4, int(leaf.height * k))), Image.LANCZOS).rotate(180 + q.normal(0, 34), expand=True, resample=Image.BICUBIC)
+        z = np.asarray(leaf, float); lum = (z[..., :3] @ LUMA)[..., None] / 92; z = np.dstack([np.clip(lum * np.array(dry[q.integers(4)]) * q.uniform(.6, 1.0), 0, 255), z[..., 3]])
+        x, y = n / 2 + math.sin(a) * n * .92 * t, n * .03 + math.cos(a) * n * .88 * t; im.alpha_composite(Image.fromarray(z.astype(np.uint8), 'RGBA'), (int(max(0, min(n - leaf.width, x - leaf.width / 2))), int(max(0, min(n - leaf.height, y - leaf.height / 2)))))
+    return im.resize((N, N), Image.LANCZOS)
+
+
+sheet = Image.new('RGBA', (N * 4, N * 2))
 GREEN = [(92, 104, 44), (104, 112, 50), (78, 94, 40), (120, 118, 54)]
-cells = [twig(190, .20, .84, 3, GREEN), twig(120, .17, .86, 5, [(70, 88, 42), (84, 98, 48), (60, 76, 38), (108, 84, 44)], down=True), tuft(), weeds()]
+cells = [twig(190, .20, .84, 3, GREEN), twig(120, .17, .86, 5, [(70, 88, 42), (84, 98, 48), (60, 76, 38), (108, 84, 44)], down=True), tuft(), weeds(), bundle(21), spray('lavender', 22), spray('chamomile', 23), spray('comfrey', 24)]
+PLACE = [(0, 0), (1, 0), (0, 1), (1, 1), (2, 0), (3, 0), (2, 1), (3, 1)]      # column and row of each on the sheet
 for i, im in enumerate(cells):
     # The colour of the leaves goes on beyond their edge, so that no dark line shows there.
     under = Image.new('RGBA', im.size, (78, 86, 40, 255))
@@ -142,12 +195,12 @@ for i, im in enumerate(cells):
         under = Image.fromarray(np.dstack([b[..., :3] * q + np.asarray(under, float)[..., :3] * (1 - q), np.full(im.size, 255)]).astype(np.uint8), 'RGBA')
     a = np.asarray(im, float); q = a[..., 3:] / 255
     a = np.dstack([a[..., :3] * q + np.asarray(under, float)[..., :3] * (1 - q), a[..., 3]])
-    sheet.paste(Image.fromarray(a.astype(np.uint8), 'RGBA'), ((i % 2) * N, (i // 2) * N))
+    sheet.paste(Image.fromarray(a.astype(np.uint8), 'RGBA'), (PLACE[i][0] * N, PLACE[i][1] * N))
 sheet.save(f'{OUT}/greens.colour.png')
 
-# ---------------------------------------------------------------- two signs, painted long ago
-W, H = 1024, 512
-wood = np.asarray(Image.open(f'{OUT}/table.colour.png').convert('RGB').resize((W, H)), float) / 255
+# ---------------------------------------------------------------- four signs, painted long ago
+W, H = 2048, 512
+wood = np.asarray(Image.open(f'{OUT}/table.colour.png').convert('RGB').resize((1024, H)), float) / 255; wood = np.hstack([wood, wood[::-1]])
 ground = Image.new('L', (W, H), 0); g = ImageDraw.Draw(ground)
 paint = Image.new('RGBA', (W * 2, H * 2), (0, 0, 0, 0)); d = ImageDraw.Draw(paint)
 GOLD, RED, IVORY, INK = (196, 146, 62, 255), (132, 42, 30, 255), (214, 198, 160, 255), (34, 28, 24, 255)
@@ -185,13 +238,35 @@ hammer = Image.new('RGBA', paint.size, (0, 0, 0, 0)); h = ImageDraw.Draw(hammer)
 h.rounded_rectangle(((512 + 244) * 2, 190 * 2, (512 + 268) * 2, 440 * 2), 10, fill=(146, 98, 54, 255), outline=INK, width=8)
 h.polygon(at(512, [(186, 150), (300, 150), (338, 172), (338, 184), (300, 206), (186, 206)]), fill=(150, 146, 142, 255)); h.line(at(512, [(186, 150), (300, 150), (338, 172), (338, 184), (300, 206), (186, 206), (186, 150)]), fill=INK, width=9)
 paint.alpha_composite(hammer.rotate(-24, center=((512 + 256) * 2, 290 * 2), resample=Image.BICUBIC))
+# Elsa: a sprig of comfrey, tied with a red thread.
+g.rounded_rectangle((1024 + 26, 26, 1024 + 486, 486), 40, fill=255)
+d.rounded_rectangle(((1024 + 44) * 2, 88, (1024 + 468) * 2, 936), 56, outline=IVORY, width=16)
+d.line(at(1024, [(256, 440), (250, 330), (258, 200), (256, 96)]), fill=(92, 122, 60, 255), width=18, joint='curve')
+for y, l, k in ((372, 150, 1), (372, 150, -1), (300, 138, 1), (300, 138, -1), (232, 112, 1), (232, 112, -1), (172, 78, 1), (172, 78, -1), (120, 46, 0)):
+    t = np.linspace(0, 1, 14); way = np.array([k * .82, -.57]) if k else np.array([0, -1.0]); mid = np.array([254, y]) + np.outer(t * l, way) + np.outer(t ** 2 * l * .16, [0, 1.0 if k else 0]); side = np.array([-way[1], way[0]]) * (l * .24 * np.sin(np.clip(t * 1.05, 0, 1) * math.pi))[:, None]
+    leaf = [tuple(p) for p in np.vstack([mid + side, (mid - side)[::-1]])]; d.polygon(at(1024, leaf), fill=(112, 148, 74, 255)); d.line(at(1024, leaf + leaf[:1]), fill=INK, width=8, joint='curve'); d.line(at(1024, [tuple(p) for p in mid]), fill=(168, 190, 120, 255), width=6)
+for x, y in ((206, 116), (306, 112), (222, 92), (292, 88), (256, 74)):
+    d.ellipse(((1024 + x - 13) * 2, (y - 11) * 2, (1024 + x + 13) * 2, (y + 17) * 2), fill=(170, 112, 160, 255), outline=INK, width=6)
+d.line(at(1024, [(228, 404), (280, 396), (230, 388), (282, 380)]), fill=RED, width=16, joint='curve'); d.line(at(1024, [(280, 396), (322, 420), (330, 452)]), fill=RED, width=12, joint='curve')
+# Marta: a duck, for reasons that the singer knows, and a tankard before it.
+g.rounded_rectangle((1536 + 26, 26, 1536 + 486, 486), 40, fill=255)
+d.rounded_rectangle(((1536 + 44) * 2, 88, (1536 + 468) * 2, 936), 56, outline=GOLD, width=16)
+duck = [(96, 268), (120, 244), (152, 238), (158, 206), (150, 168), (166, 132), (204, 118), (240, 132), (252, 166), (240, 204), (246, 232), (300, 236), (356, 224), (420, 196), (424, 240), (396, 300), (344, 340), (270, 356), (196, 344), (150, 312), (128, 280)]
+d.polygon(at(1536, duck), fill=(224, 208, 168, 255)); d.line(at(1536, duck + duck[:1]), fill=INK, width=14, joint='curve')
+d.polygon(at(1536, [(156, 156), (104, 162), (92, 178), (112, 190), (152, 186)]), fill=GOLD); d.line(at(1536, [(156, 156), (104, 162), (92, 178), (112, 190), (152, 186)]), fill=INK, width=9, joint='curve')
+d.ellipse(((1536 + 184) * 2, 148 * 2, (1536 + 200) * 2, 164 * 2), fill=INK); d.arc(((1536 + 236) * 2, 230 * 2, (1536 + 392) * 2, 330 * 2), 200, 350, fill=INK, width=10); d.arc(((1536 + 252) * 2, 256 * 2, (1536 + 372) * 2, 326 * 2), 200, 340, fill=(150, 126, 84, 255), width=8)
+for x in (232, 292):
+    d.line(at(1536, [(x, 354), (x + 4, 392), (x - 20, 398)]), fill=GOLD, width=13, joint='curve')
+d.rounded_rectangle(((1536 + 338) * 2, 330 * 2, (1536 + 410) * 2, 430 * 2), 12, fill=(168, 160, 150, 255), outline=INK, width=11); d.arc(((1536 + 396) * 2, 346 * 2, (1536 + 446) * 2, 412 * 2), -90, 90, fill=INK, width=14)
+for x in (344, 366, 388, 404):
+    d.ellipse(((1536 + x - 16) * 2, 306 * 2, (1536 + x + 16) * 2, 340 * 2), fill=(238, 230, 208, 255), outline=INK, width=5)
 paint = np.asarray(paint.resize((W, H), Image.LANCZOS), float) / 255
 ground = np.asarray(ground.filter(ImageFilter.GaussianBlur(1)), float)[..., None] / 255
 noise = np.asarray(Image.fromarray((r.random((H // 8, W // 8)) * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC).filter(ImageFilter.GaussianBlur(3)), float) / 255
 fine = np.asarray(Image.fromarray((r.random((H // 2, W // 2)) * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC), float) / 255
 grain = wood @ LUMA; grain = grain / grain.mean()
 worn = np.clip((noise * .75 + fine * .35 + (grain - 1) * .7 - .66) * 6, 0, 1)[..., None]          # weather has taken the paint from the raised grain
-back = np.where(np.arange(W)[None, :, None] < W // 2, np.array([44, 62, 66]) / 255, np.array([92, 34, 26]) / 255) * (.75 + .3 * grain[..., None])
+back = np.array([[44, 62, 66], [92, 34, 26], [58, 40, 62], [40, 66, 48]])[np.arange(W) // 512][None] / 255 * (.75 + .3 * grain[..., None])
 c = wood * .9 * (1 - ground) + back * ground
 c = c * (1 - paint[..., 3:]) + paint[..., :3] * (.72 + .3 * grain[..., None]) * paint[..., 3:]
 c = c * (1 - worn * .75) + wood * .85 * worn * .75

@@ -3,22 +3,29 @@ The square: the front of the alchemist's house, the smithy, the well, and what s
 Every position that the game needs too comes from src/world/square/plan.ts, through PLAN, a JSON file made of it:
   node -e "import('./src/world/square/plan.ts').then(m => console.log(JSON.stringify(m)))" > plan.json
 
-What stands near is built stone by stone and beam by beam. The houses round it have fewer pieces, the same materials, and nothing to walk up to yet.
+What stands near is built stone by stone and beam by beam: this file, and herbalist.py and inn.py for the two houses that one can walk up to.
+The others have fewer pieces and the same materials.
 """
 import json, math, os, random
 import numpy as np
 from mathutils import Vector
 import corner
+import room
+import sys
+sys.modules.setdefault('village', sys.modules[__name__])
 from corner import S, SMOKE, V, candle, cylinder_log, join, lathe, lay_log, mix, mnoise, noise3, put, ramp, rope, rows, sheet, smooth_profile, stone, take, tube
 from kit import Piece, Scene, rot
 from kit import block as kit_block
 from room import Placed, bench, big, lying, sack, small
 
 SMOKE[0] = False
+_fine = room.block
+room.block = lambda size, radius=.02, step=.06, *a, **k: _fine(size, radius, step * (2.6 if max(size) > .5 else 1.4), *a, **k)      # tables outdoors are seen from farther off than those in the workshop
 P = json.load(open(os.environ['PLAN']))
 R = random.Random(29)
 HOUSE = {h['id']: h for h in P['HOUSES']}
 SM, WELL = P['SMITHY'], P['WELL']
+INSIDE = []                                               # what burns behind an open door: which light, where, how strong, how large
 LIT = []                                                  # lit windows: middle, way out, size. They light the street.
 SOUTH_, EAST_, NORTH_, WEST_ = 0.0, math.pi / 2, math.pi, -math.pi / 2
 FACES = {'s': SOUTH_, 'e': EAST_, 'n': NORTH_, 'w': WEST_}
@@ -487,10 +494,10 @@ def front_things():
 
 
 def sign(cell, at, turn, hook, axis):
-    """A painted board on chains, hung from a forged arm. cell 0: the flask, 1: horseshoe and hammer."""
+    """A painted board on chains, hung from a forged arm. cell 0: the flask, 1: horseshoe and hammer, 2: comfrey, 3: the duck."""
     w = .62
     for s in (-1, 1):
-        q = sheet(3, 3, lambda a, b: ((a - .5) * w, (b - .5) * w, .021 * s), lambda a, b: ((cell + (a if s > 0 else 1 - a)) / 2, b))
+        q = sheet(3, 3, lambda a, b: ((a - .5) * w, (b - .5) * w, .021 * s), lambda a, b: ((cell + (a if s > 0 else 1 - a)) / 4, b))
         q.flip() if q.normals()[5][2] * s < 0 else None
         S.add('sign', q.move(at, (0, turn, 0)))
     r_ = rot(0, turn, 0)
@@ -519,13 +526,18 @@ def chain(a, b, link=.036, wire=.0036):
 
 
 # ---------------------------------------------------------------- green things
-CELL = {'leaf': (0, 1), 'ivy': (1, 1), 'grass': (0, 0), 'weed': (1, 0)}
+CELL = {'leaf': (0, 1), 'ivy': (1, 1), 'grass': (0, 0), 'weed': (1, 0), 'bundle': (2, 1), 'lavender': (3, 1), 'daisy': (2, 0), 'broad': (3, 0)}      # column and row on the sheet, four by two
 
 
-def card(at, w, h, turn, lean, kind, tint=1.0, foot=True):
-    cx, cy = CELL[kind]
-    q = sheet(1, 2, lambda s, t: ((s - .5) * w, (t if foot else t - .5) * h, .10 * w * (1 - (2 * s - 1) ** 2) * t), lambda s, t: ((cx + .01 + s * .98) / 2, (cy + .01 + t * .98) / 2))
-    return S.add('greens', q.move(at, (lean, turn, 0)).tint(tint))
+def picture_of(at, w, h, turn, lean, kind, tint=1.0, foot=True, turned=False):
+    """One picture of a plant. With a negative height it hangs from `at`. turned: the picture stands on its head as well."""
+    cx, cy = CELL[kind]; hangs = h < 0 and not turned
+    q = sheet(1, 2, lambda s, t: ((s - .5) * w, (t if foot else t - .5) * h, .10 * w * (1 - (2 * s - 1) ** 2) * t), lambda s, t: ((cx + .01 + s * .98) / 4, (cy + .01 + (1 - t if hangs else t) * .98) / 2))
+    return q.move(at, (lean, turn, 0)).tint(tint)
+
+
+def card(*what, **how):
+    return S.add('greens', picture_of(*what, **how))
 
 
 def tuft(at, w, h, kind, n=3, shade=1.0):
@@ -544,7 +556,7 @@ def ivy(line, spread, n, seed):
         s = q.uniform(.30, .52)
         cx, cy = CELL['ivy']
         d = q.uniform(-1, 1) * spread * (1 - .4 * t)
-        c = sheet(1, 1, lambda a, b: ((a - .5) * s, (b - .72) * s, .05 * math.sin(b * 2)), lambda a, b: ((cx + .01 + a * .98) / 2, (cy + .01 + b * .98) / 2))
+        c = sheet(1, 1, lambda a, b: ((a - .5) * s, (b - .72) * s, .05 * math.sin(b * 2)), lambda a, b: ((cx + .01 + a * .98) / 4, (cy + .01 + b * .98) / 2))
         S.add('greens', c.move((p[0] + d, p[1] + q.uniform(-.1, .1), p[2] + q.uniform(.0, .07)), (q.uniform(-.35, .1), q.uniform(-.5, .5), q.uniform(-.7, .7))).tint(q.uniform(.6, 1.1)))
 
 
@@ -579,7 +591,7 @@ def tree(x, z, r, height, seed, cards=300, near=True):
         far = q.uniform(.45, 1.0) ** .5
         p = at + d * V([1.12, .86, 1.12]) * big_ * far
         s = q.uniform(.75, 1.2) * r * (.29 if cards > 300 else .37 if cards > 120 else .50)
-        c = sheet(1, 1, lambda a, b: ((a - .5) * s, (b - .5) * s, .12 * s * math.sin(a * math.pi)), lambda a, b: ((cx + .01 + a * .98) / 2, (cy + .01 + b * .98) / 2))
+        c = sheet(1, 1, lambda a, b: ((a - .5) * s, (b - .5) * s, .12 * s * math.sin(a * math.pi)), lambda a, b: ((cx + .01 + a * .98) / 4, (cy + .01 + b * .98) / 2))
         yaw, pitch = math.atan2(d[0], d[2]) + q.uniform(-.7, .7), -math.asin(max(-1, min(1, d[1]))) * .7 + q.uniform(-.5, .5)
         high = (d[1] * .5 + .5) * .7 + ((p[1] - crown[1]) / (2 * r) + .5) * .3          # each cloud is bright above and dark below
         S.add('greens', c.move(tuple(p), (pitch, yaw, q.uniform(-3, 3))).tint((.36 + .84 * high) * (.62 + .38 * far) * light * q.uniform(.88, 1.12) * hue))
@@ -961,7 +973,7 @@ def well():
 
 
 # ---------------------------------------------------------------- the ground
-WET = [(-1.9, 6.3, 1.1, .5), (1.7, 9.4, .9, .6), (-3.0, 11.2, .55, .85), (3.0, 14.6, .8, .55), (-6.6, 7.3, 1.4, .42), (-1.0, 14.4, .8, .5), (5.9, 10.4, .55, .5), (.8, 5.6, .5, .35), (-2.4, 8.6, .8, .5), (6.0, 6.2, .9, .5), (5.8, 14.9, .5, .45)]
+WET = [(-1.9, 6.3, 1.1, .5), (1.7, 9.4, .9, .6), (-3.0, 11.2, .55, .85), (3.0, 14.6, .8, .55), (-6.6, 7.3, 1.4, .42), (-1.0, 14.4, .8, .5), (5.9, 10.4, .55, .5), (.8, 5.6, .5, .35), (-2.4, 8.6, .8, .5), (6.0, 6.2, .9, .5), (5.8, 14.9, .5, .45), (9.7, 9.0, 1.0, .5), (10.9, 12.6, .8, .5), (9.4, 14.6, .6, .55), (4.4, 18.0, .9, .5), (9.9, 17.6, .5, .4), (8.9, 21.0, .5, .35)]
 
 
 def soft(d, a, b):
@@ -992,8 +1004,8 @@ def ground():
     One surface for everything underfoot. Its colour says what lies there: red mud, green turf, blue sand. What is left is cobbles.
     The fourth value is how deep a puddle can stand.
     """
-    xs = np.concatenate([np.linspace(-34, -11, 20)[:-1], np.linspace(-11, 9.5, 74)[:-1], np.linspace(9.5, 22, 16)[:-1], np.linspace(22, 46, 12)])
-    zs = np.concatenate([np.linspace(-26, -3, 16)[:-1], np.linspace(-3, 3, 14)[:-1], np.linspace(3, 18, 55)[:-1], np.linspace(18, 31, 16)[:-1], np.linspace(31, 58, 12)])
+    xs = np.concatenate([np.linspace(-34, -11, 20)[:-1], np.linspace(-11, 13.8, 90)[:-1], np.linspace(13.8, 22, 11)[:-1], np.linspace(22, 46, 12)])
+    zs = np.concatenate([np.linspace(-26, -3, 16)[:-1], np.linspace(-3, 3, 14)[:-1], np.linspace(3, 22.4, 71)[:-1], np.linspace(22.4, 31, 11)[:-1], np.linspace(31, 58, 12)])
     X, Z = np.meshgrid(xs, zs)
     n = noise3(np.stack([X.ravel(), 0 * X.ravel(), Z.ravel()], 1), .55, 4, 3).reshape(X.shape); fine = noise3(np.stack([X.ravel(), 0 * X.ravel(), Z.ravel()], 1), 1.7, 3, 9).reshape(X.shape)
     puddle = np.zeros(X.shape)
@@ -1015,16 +1027,19 @@ def ground():
     mud = np.maximum(mud, np.clip(paved * (X < -9.2) * .8, 0, 1))
     mud = np.maximum(mud, soft(on_line(X, Z, GUTTER) + n * .12, .42, .22) * .8)   # what the water leaves behind on both sides of the gutter
     turf = np.where(mud > .5, turf * .35, turf)
-    # Beyond the rope the old stones are out, and sand is spread for the new ones.
-    side = np.full(X.shape, 9.0)
-    line = [tuple(p) for p in P['ROPE']]
-    beyond = np.zeros(X.shape)
-    for (ax, az), (bx, bz) in zip(line, line[1:]):
-        t = np.clip(((X - ax) * (bx - ax) + (Z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2), 0, 1)
-        d = np.hypot(X - ax - t * (bx - ax), Z - az - t * (bz - az)); s_ = (bx - ax) * (Z - az) - (bz - az) * (X - ax)
-        beyond = np.where(d < np.abs(side), np.where(s_ < 0, d, -d), beyond); side = np.where(d < np.abs(side), np.where(s_ < 0, d, -d), side)
-    in_square = (X > -3.6) & (X < 13.5) & (Z > 3.6) & (Z < 22.0)
-    sand = soft(beyond + n * .5, .05, .55) * soft(beyond + n * .9, 5.8, 4.9) * in_square
+    # Beyond the ropes the old stones are out, and sand is spread for the new ones.
+    in_square = (X > -3.6) & (X < 13.55) & (Z > 3.6) & (Z < 23.2)
+    sand = np.zeros(X.shape)
+    for r_ in P['ROPES']:
+        side = np.full(X.shape, 9.0); beyond = np.zeros(X.shape); line = r_['line']
+        for (ax, az), (bx, bz) in zip(line, line[1:]):
+            t = np.clip(((X - ax) * (bx - ax) + (Z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2), 0, 1)
+            d = np.hypot(X - ax - t * (bx - ax), Z - az - t * (bz - az)); s_ = (bx - ax) * (Z - az) - (bz - az) * (X - ax)
+            beyond = np.where(d < np.abs(side), np.where(s_ < 0, d, -d), beyond); side = np.where(d < np.abs(side), np.where(s_ < 0, d, -d), side)
+        sand = np.maximum(sand, soft(beyond + n * .4, .05, .5) * soft(beyond + n * .9, 5.4, 4.4) * in_square)
+    # And in the beds of Elsa lies earth.
+    for b_ in P['HERBS']['beds']:
+        inside_ = np.minimum(np.minimum(X - b_['x0'] + .25, b_['x1'] + .25 - X), np.minimum(Z - b_['z0'] + .25, b_['z1'] + .25 - Z)); mud = np.maximum(mud, soft(-inside_ + n * .15, .12, -.10) * .95)
     mud, turf = mud * (1 - sand), turf * (1 - sand)
     nx, nz = len(xs), len(zs)
     index = lambda i, j: j * nx + i
@@ -1083,38 +1098,40 @@ def trestle(x, z, turn, wide=1.5):
 
 
 def paving():
-    line = [V([a, 0, b]) for a, b in P['ROPE']]
-    spots = []
-    for a, b in zip(line, line[1:]):
-        spots.append((a, math.atan2(-(b - a)[2], (b - a)[0])))
-    spots.append((line[-1], spots[-1][1]))
-    for i, (p, turn) in enumerate(spots):
-        trestle(p[0], p[2], turn, 1.45)
-    for (a, ta), (b, tb) in zip(spots, spots[1:]):        # rope from one to the next, with a rag of red
-        e0, e1 = a + V([math.cos(ta), 0, -math.sin(ta)]) * .66 + V([0, .83, 0]), b - V([math.cos(tb), 0, -math.sin(tb)]) * .66 + V([0, .83, 0])
-        at = lambda t: mix(e0, e1, t) - V([0, .24 * math.sin(t * math.pi), 0])
-        rope([at(t) for t in np.linspace(0, 1, 9)], .011, turns=30, steps=26)
-        for t in (.35, .68):
-            q = at(t); s_ = sheet(2, 3, lambda s, u: (q[0] + (s - .5) * .07, q[1] - u * .2, q[2] + .012 * math.sin(u * 6)), lambda s, u: (s * .3, u)); S.add('linen', s_.tint(V([.62, .10, .06]))); S.add('linen', s_.copy().flip().tint(V([.5, .08, .05])))
+    for r_ in P['ROPES']:
+        line = [V([a, 0, b]) for a, b in r_['line']]
+        spots = [(a, math.atan2(-(b - a)[2], (b - a)[0])) for a, b in zip(line, line[1:])]
+        spots.append((line[-1], spots[-1][1]))
+        for p, turn in spots:
+            trestle(p[0], p[2], turn, 1.45)
+        for (a, ta), (b, tb) in zip(spots, spots[1:]):    # rope from one to the next, with a rag of red
+            e0, e1 = a + V([math.cos(ta), 0, -math.sin(ta)]) * .66 + V([0, .83, 0]), b - V([math.cos(tb), 0, -math.sin(tb)]) * .66 + V([0, .83, 0])
+            at = lambda t: mix(e0, e1, t) - V([0, .20 * math.sin(t * math.pi), 0])
+            rope([at(t) for t in np.linspace(0, 1, 9)], .011, turns=26, steps=18)
+            for t in (.35, .68):
+                q = at(t); s_ = sheet(2, 3, lambda s, u: (q[0] + (s - .5) * .07, q[1] - u * .2, q[2] + .012 * math.sin(u * 6)), lambda s, u: (s * .3, u)); S.add('linen', s_.tint(V([.62, .10, .06]))); S.add('linen', s_.copy().flip().tint(V([.5, .08, .05])))
     q = random.Random(9)
 
     def heap(x, z, r_, h, n):
         for i in range(n):
             a, t = q.uniform(0, 6.283), math.sqrt(q.random()); k = q.uniform(.13, .21)
             pebble(k * 1.12, (x + math.cos(a) * r_ * t, h * (1 - t ** 1.5) + .05, z + math.sin(a) * r_ * t), q.randrange(9999), 'stone', q.uniform(.55, .85) * V([1, .97, .92]), 2)
-    heap(9.6, 11.6, .95, .62, 95); heap(3.4, 19.2, .85, .5, 70)
-    dome('sandheap', (9.7, 0, 7.4), 1.35, 1.1, .85, 3); dome('sandheap', (.2, 0, 19.4), 1.15, 1.0, .7, 5)
-    # Rows that are laid already, held by a string.
-    for (x, z, turn, rows_, cols) in ((8.7, 9.3, .1, 3, 9), (6.0, 18.4, -.5, 3, 10)):
+    # In the mouth of the East street, and before the library: heaps of stone and sand, rows that are laid already, a barrow, planks.
+    heap(15.2, 12.9, .95, .62, 80); heap(3.0, 22.2, .85, .5, 60)
+    dome('sandheap', (17.2, 0, 12.2), 1.35, 1.1, .85, 3); dome('sandheap', (-1.2, 0, 20.4), 1.15, 1.0, .7, 5)
+    for (x, z, turn, rows_, cols) in ((13.0, 9.0, 1.50, 3, 9), (13.0, 16.9, 1.56, 3, 9), (.6, 21.2, -.55, 4, 11)):
         for i in range(rows_):
             for j in range(cols):
                 k = V([(j + .5 * (i % 2)) * .19, 0, i * .19]) @ rot(0, turn, 0).T
                 p = kit_block((.175, .14, .172), .05, .3, .7, 'd', q.randrange(9999), .008).move((x + k[0], .015 + q.uniform(-.012, .012), z + k[2]), (q.uniform(-.05, .05), turn + q.uniform(-.06, .06), q.uniform(-.05, .05))); S.add('stone', p.tint(q.uniform(.62, .88) * V([1, .96, .9])))
-    barrow(8.5, 13.0, 2.3)
-    for x, z, t, l in ((9.4, 14.6, .7, 2.6), (9.5, 14.8, .55, 2.4), (1.9, 18.5, .15, 2.4)):
-        beam((l, .045, .24), (x, .04 + .046 * (t == .55), z), (0, t, 0), jag=.006, step=.4, radius=.01, shade=1.1, material='table')
-    S.add('table', tube([(8.75, 0, 11.0), (8.62, 1.35, 10.8)], .02, 7, .4, 6)); S.add('table', lathe([(.085, -.16), (.09, -.15), (.09, .15), (.085, .16)], 14, .4).move((8.76, .13, 11.0)).tint(.7))
-    hammer_head((3.0, .36, 18.7), 1.0, .16, .07, .34)
+    barrow(.2, 22.6, 2.3)
+    for x, z, t, l in ((13.05, 11.6, 1.45, 2.3), (13.15, 11.8, 1.60, 2.2), (4.6, 22.6, .35, 2.2)):
+        beam((l, .045, .24), (x, .04 + .046 * (t == 1.60), z), (0, t, 0), jag=.006, step=.4, radius=.01, shade=1.1, material='table')
+    # Before both doors on the east side a plank over the sand, for whoever lives there and has a light foot.
+    for h in ('glassblower', 'tailor'):
+        beam((1.5, .05, .30), (HOUSE[h]['x0'] - .62, .05, HOUSE[h]['door']['z']), (0, .04, .015), jag=.006, step=.4, radius=.01, shade=1.0, material='table')
+    S.add('table', tube([(13.35, 0, 14.0), (13.52, 1.35, 13.9)], .02, 7, .4, 6)); S.add('table', lathe([(.085, -.16), (.09, -.15), (.09, .15), (.085, .16)], 14, .4).move((13.36, .13, 14.0)).tint(.7))
+    hammer_head((2.2, .40, 22.0), 1.0, .16, .07, .34)
 
 
 def barrow(x, z, turn):
@@ -1219,6 +1236,8 @@ def neighbour(id_, seen, stone_floor=False, jetty=0.0, bays=4, seed=1, lit=.6, g
                 stone((1.3, .13, .5), (du, .0, .22), skip='d', step=.25)
             if top > F1:
                 j = jetty if front else 0
+                if j:                                    # the boards below the floor that stands out, or the sky would shine through
+                    q_ = sheet(8, 1, lambda s, t: (mix(-W, W, s), F1 - .01, mix(-.06, j, t)), lambda s, t: (s * W, t * .4)); q_.flip() if q_.normals()[3][1] > 0 else None; S.add('table', q_.tint(.42))
                 with Placed((0, 0, j)):
                     holes = [(u - .38, u + .38, F1 + .62, F1 + 1.5) for u in np.linspace(-W, W, bays + 1)[:-1] + W / bays]
                     # The sides reach as far out as the front does.
@@ -1309,13 +1328,12 @@ def arched(wall, u, y, w, h, lit, dark=False):
 
 
 def round_about():
-    neighbour('herbalist', 'sw', bays=3, seed=11, lit=.8); neighbour('glassblower', 'wns', stone_floor=True, bays=3, seed=12, lit=.5, gables='ns')
-    neighbour('tailor', 'wn', jetty=.4, bays=3, seed=13, lit=.7); neighbour('inn', 'nw', stone_floor=True, jetty=.42, bays=5, seed=14, lit=1.0)
+    neighbour('glassblower', 'wns', stone_floor=True, bays=3, seed=12, lit=.5, gables='ns')
+    neighbour('tailor', 'wn', jetty=.4, bays=3, seed=13, lit=.7)
     neighbour('library', 'ne', stone_floor=True, bays=3, seed=15, lit=.6)
     church()
     for c in P['CHIMNEYS'][2:]:
-        stack(c['x'], c['z'], c['y'] - 3.4, c['y'] - .3, .8, .7, near=False, seed=c['x'])
-    lamp(P['LANTERNS'][3], (8.2, 2.86, 22.15))
+        stack(c['x'], c['z'], c['y'] - 3.4, c['y'] - .3, .8, .7, near=c['of'] in ('herbalist', 'inn'), seed=c['x'])
     # Farther out: roofs and trees that close every street.
     for x, z, w, d, e, r_, along, kind, seed in ((26, 22, 7, 6, 3.4, 7.4, 'x', 'thatch', 21), (31, 7.5, 6, 7, 3.4, 7.8, 'z', 'shingle', 22), (12, -17, 7, 6, 3.2, 7.2, 'x', 'thatch', 23), (-14, 33, 7, 6, 3.2, 7.4, 'x', 'thatch', 24), (-3.5, 45, 6, 6, 3.4, 7.6, 'z', 'shingle', 25), (18.5, 35.5, 7, 6, 3.4, 7.8, 'x', 'tile', 26), (20.5, -4.5, 7, 6, 3.6, 7.8, 'x', 'tile', 27), (-13.6, 23.2, 5, 5.4, 2.6, 5.8, 'z', 'thatch', 28)):
         y = float(fall(np.array([x + w / 2]), np.array([z + d / 2]))[0]) - .2
@@ -1347,7 +1365,7 @@ def trees():
         with Placed((0, y - .1, 0)):
             tree(x, z, r_, r_ * q.uniform(2.3, 2.9), int(x * 7 + z), 110, near=False)
     # Grass and weeds along the walls, the gate and the fence.
-    spots = [(-9.0, -.6 + i * .42) for i in range(12)] + [(-4.4, -.4 + i * .5) for i in range(8)] + [(-8.7 + i * .6, -.7) for i in range(7)] + [(-9.0, 8.7), (-9.05, 4.8), (-9.0, 8.1), (-3.2, 16.9), (-3.45, 16.35), (4.35, 3.7), (4.3, 3.1), (7.2, 3.7), (7.6, 3.9), (8.4, 3.65), (-10.2, 8.8), (-7.3, 8.75), (-2.35, 3.9), (-4.35, 4.1), (-.1, 17.0), (-10.0, 8.7), (3.7, 23.2), (5.4, 23.2), (.4, 23.2), (-2.4, 20.4), (6.0, 22.0)]
+    spots = [(-9.0, -.6 + i * .42) for i in range(12)] + [(-4.4, -.4 + i * .5) for i in range(8)] + [(-8.7 + i * .6, -.7) for i in range(7)] + [(-9.0, 8.7), (-9.05, 4.8), (-9.0, 8.1), (-3.2, 16.9), (-3.45, 16.35), (4.35, 3.7), (4.3, 3.1), (-10.2, 8.8), (-7.3, 8.75), (-2.35, 3.9), (-4.35, 4.1), (-.1, 17.0), (-10.0, 8.7), (3.7, 23.2), (5.4, 23.2), (.4, 23.2), (-2.4, 20.4), (6.02, 22.6), (13.5, 7.6), (13.5, 10.2), (13.5, 14.6), (13.5, 19.6), (13.45, 3.7), (15.0, 22.0), (8.2, 17.2), (9.0, 17.7), (8.5, 17.8), (8.9, 17.0)]
     for x, z in spots:
         k = q.random(); y = float(fall(np.array([x]), np.array([z]))[0])
         tuft((x + q.uniform(-.12, .12), y, z + q.uniform(-.12, .12)), q.uniform(.3, .5), q.uniform(.2, .42), 'grass' if k < .72 else 'weed', 3, q.uniform(.75, 1.0))
@@ -1360,6 +1378,7 @@ def trees():
 
 def loose():
     """What moves: the leaf of the door, the shutters, the upper half of the bellows, his hammer and the iron he works."""
+    import herbalist, inn
     parts = {}
 
     def part(name, pieces):
@@ -1374,6 +1393,7 @@ def loose():
     planks = [block((.03, 1.98, .195), .005, .5, 1.0, '', 440 + i, .003, along='y').move((0, .99, -.10 - i * .20)).tint(R.uniform(.5, .75)) for i in range(3)]
     planks += [block((.035, .11, .56), .006, .4, .9, '', 450, .003, along='z').move((.03, y, -.30)).tint(.55) for y in (.35, 1.6)]
     part('stair_door', {'table': planks, 'iron': [tube([(.03, 1.0, -.52), (.09, 1.0, -.53), (.09, .88, -.53), (.03, .88, -.52)], .008, 6, .2, 10).tint(.6)]})
+    part('door_elsa', herbalist.leaf()); part('door_inn', inn.leaf())
     H = SM['shutters']; tall = H['y'] - H['low']
     for name, wide in (('shutter_east', (H['east']['z1'] - H['east']['z0']) / 2), ('shutter_north', (H['north']['x1'] - H['north']['x0']) / 2)):
         boards, n = [], round(wide / .24)
@@ -1399,18 +1419,27 @@ def loose():
     part('tongs', {'iron': hold})
     mug = [lathe(smooth_profile([(.001, .012), (.038, .0), (.043, .02), (.040, .10), (.043, .112), (.037, .112), (.034, .10), (.034, .02), (.001, .016)], 22), 18, .3).tint(V([.55, .42, .32])), tube([(.040, .09, 0), (.070, .085, 0), (.074, .05, 0), (.042, .025, 0)], .007, 6, .2, 12).tint(V([.55, .42, .32]))]
     part('mug', {'clay': mug})
+    # What the women hold. Each lies in the hand at 0, with its handle along z.
+    twigs = [tube([(math.cos(a) * .016, math.sin(a) * .016, .80), (math.cos(a) * r_ * .55, math.sin(a) * r_ * .45, 1.02), (math.cos(a + .2) * r_, math.sin(a + .2) * r_ * .7, 1.02 + l_)], lambda t: .0042 * (1 - .6 * t), 4, .2, 5, cap=False).tint(R.uniform(.5, .95) * V([.95, .80, .58])) for a, r_, l_ in ((R.uniform(0, 6.28), R.uniform(.02, .10), R.uniform(.20, .30)) for _ in range(74))]
+    part('broom', {'table': [tube([(0, .002, -.16), (.003, 0, .3), (0, 0, .9)], lambda t: .0125 + .001 * math.sin(t * 19), 8, .3, 16).tint(V([1.0, .86, .68]))] + twigs, 'sackcloth': [tube([(math.cos(i * 1.05) * .023, math.sin(i * 1.05) * .023, .84 + i * .0045) for i in range(26)], .0032, 4, .05, 40).tint(.8)]})
+    jug_ = [lathe(smooth_profile([(.001, .0), (.052, .0), (.074, .04), (.082, .10), (.066, .165), (.046, .20), (.050, .235), (.045, .236), (.040, .20), (.058, .165), (.070, .10), (.001, .012)], 30), 24, .3).tint(V([.78, .62, .46])), tube([(.046, .215, 0), (.098, .205, 0), (.112, .14, 0), (.078, .075, 0)], .0095, 8, .2, 16).tint(V([.72, .56, .42]))]
+    part('jug', {'clay': [p.move((-.105, -.15, 0)) for p in jug_]})        # the handle lies in the hand, and runs upward
+    rag = sheet(14, 14, lambda s, t: ((s - .5) * .26 * (1 - .22 * t), .010 + .012 * math.sin(s * 9 + t * 4) * math.sin(t * 7 + 1), (t - .5) * .22), lambda s, t: (s * .5, t * .4)); rag.flip() if rag.normals()[100][1] < 0 else None
+    under = rag.copy().flip().move((0, -.004, 0)); part('rag', {'cloak': [rag.tint(V([.95, .90, .80])), under.tint(V([.7, .66, .58]))]})
+    part('bundle', {'greens': [picture_of((0, .06, 0), .17, -.30, j * 1.05, R.uniform(-.05, .05), 'lavender', V([.9, .9, .86]), turned=True) for j in range(3)], 'sackcloth': [lathe([(.010, -.016), (.0145, -.008), (.0145, .008), (.010, .016)], 8, .05).tint(.9)]})
     return parts
 
 
 def build():
     home(); front_things(); lamp(P['LANTERNS'][0], (.62, 2.62, 3.5))
-    smithy(); well(); ground(); paving(); cart(); gate(); round_about(); trees()
+    import herbalist, inn                                 # they use what stands above, so they come in only here
+    smithy(); herbalist.build(); inn.build(); well(); ground(); paving(); cart(); gate(); round_about(); trees()
     straw(-3.4, 11.2, 1.4, 120, 1); straw(-6.4, 9.3, 1.3, 70, 2); straw(-3.2, 4.3, .8, 60, 3); straw(-7.8, 11.3, 1.0, 50, 4)
     sack((-3.05, 0, 9.75), .19, .52, 21); sack((-2.85, 0, 10.1), .17, .44, 22, turn=1.0)
     parts = loose()
     fixed = S.build(40)
     # What one walks on is lit finely, the land around it more simply.
-    near = lambda q: -11.4 < q[0] < 10.8 and -1.4 < q[2] < 19.6
+    near = lambda q: -11.4 < q[0] < 13.9 and -1.4 < q[2] < 22.7
     p = GROUND[0]; ok = [near(p.v[list(f)].mean(0)) for f in p.f]
     for name, which in (('ground', ok), ('groundfar', [not k for k in ok])):
         q = p.copy(); q.four = p.four; used = sorted({i for f, k in zip(q.f, which) if k for i in f}); q.keep(which); q.four = p.four[used]

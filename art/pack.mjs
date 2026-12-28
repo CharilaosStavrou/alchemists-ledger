@@ -15,7 +15,7 @@ import { dedup, meshopt, prune, reorder, weld } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 
 const [what, from, to, ...rest] = process.argv.slice(2)
-const isPerson = /person|smith/.test(from)
+const isPerson = /person|smith|elsa|marta/.test(from.split('/').at(-1))
 const isVillage = /village/.test(from)
 const kB = (file) => `${Math.round(statSync(file).size / 1000)} kB`
 
@@ -162,7 +162,7 @@ if (what === 'mesh') {
     ...['furniture.colour', 'props.colour', 'props2.colour', 'room.light'],
   ]
   // The square is fetched while one is still indoors, so there everything comes once, in full. Some of it is seen from afar only.
-  const HALF = isVillage || /village/.test(to) ? ['sand.normal', 'turf.normal', 'tile.normal', 'mud.surface', 'sand.surface', 'turf.surface', 'tile.surface', 'thatch.surface', 'shingle.surface', 'smithskin.normal', 'smithhide.surface'] : []
+  const HALF = isVillage || /village/.test(to) ? ['sand.normal', 'turf.normal', 'tile.normal', 'mud.surface', 'sand.surface', 'turf.surface', 'tile.surface', 'thatch.surface', 'shingle.surface', 'smithskin.normal', 'smithhide.surface', 'elsaskin.normal', 'martaskin.normal'] : []
   const outside = /village/.test(to)
   const fine = to.replace(/tex$/, 'fine')
   mkdirSync(fine, { recursive: true })
