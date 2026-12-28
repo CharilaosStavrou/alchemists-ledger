@@ -16,7 +16,14 @@ const trade = {
   book: [{ day: 5, what: 'elsa3', pennies: 8 }, { day: 4, what: 'mortar', pennies: -18 }, { day: 0, what: 'feverDraught', pennies: 7 }],
 }
 const working = { ...trade, points: 900, made: 1 }
-const fulfilled = { requests: Object.fromEntries(['feverDraught', 'fieldTonic', 'rustRemover'].map((id) => [id, { read: true, fulfilled: true, sent: 88 }])), notes: Object.fromEntries(['feverDraught', 'fieldTonic', 'rustRemover'].map((id) => [id, { best: 88, brewed: 2 }])) }
+/** And somebody who knows all three recipes of Elsa, with something of everything in the house. */
+const learned = { ...working, knows: ['comfreyBalm', 'sleepCordial', 'ironGallInk'], stock: { comfreyRoot: 9, beeswax: 6, chamomile: 6, valerian: 2, honey: 4, oakGalls: 6, ironVitriol: 12, gum: 2 }, book: [{ day: 5, what: 'comfreyRoot', pennies: -6 }, { day: 5, what: 'comfreyBalm', pennies: -8 }, ...working.book] }
+const nothing = { cauldron: { water: 0, charge: null, fuel: 0, air: 0, fire: 0, ironTemp: 18, temp: 18, extracted: 0, bitter: 0, scorched: 0, cloud: 0, record: brew.record }, alembic: { water: 0, charge: null, flame: 0, heat: 0, temp: 18, vapour: 0, collected: 0, impurity: 0, record: brew.record }, mortar: null }
+const craft = { added: {}, melted: 0, set: 0, lumps: 0, lost: 0, bitten: 0, froth: 0, clots: 0 }
+const ink = { ...nothing, cauldron: { ...nothing.cauldron, water: 3, charge: { ingredient: 'oakGalls', measures: 3, fineness: 0.6 }, fuel: 2, fire: 0.5, temp: 88, ironTemp: 100, extracted: 0.93, craft: { ...craft, added: { ironVitriol: 3 }, bitten: 2.9 } } }
+const herbs = { ...nothing, cauldron: { ...nothing.cauldron, water: 4, charge: { ingredient: 'chamomile', measures: 3, fineness: 0 }, fuel: 2, fire: 0.5, temp: 62, ironTemp: 80, extracted: 0.3 } }
+const settling = { ...nothing, jar: { brew: { ...brew, ingredient: 'chamomile', craft: { ...craft, added: { valerian: 1, honey: 2 } } }, settled: 0.97, tilt: 0.3, poured: 0.4, drawn: 0 } }
+const fulfilled = { requests: Object.fromEntries(['feverDraught', 'fieldTonic', 'rustRemover'].map((id) => [id, { read: true, fulfilled: true, sent: 88 }])), notes: Object.fromEntries(['feverDraught', 'fieldTonic', 'rustRemover', 'comfreyBalm', 'sleepCordial', 'ironGallInk'].map((id) => [id, { best: 88, brewed: 0 }])) }
 const thanks = { kind: 'done', id: 'marta5', sent: [81, 93], points: 93, lateDays: 1, kept: true, bill: { bottles: 12, better: 4, wish: 4, late: -3, total: 17 } }
 const judged = { kind: 'judged', rank: 'journeyman', points: 90, accepted: false, verdicts: [{ who: 'marta', potion: 'feverDraught', quality: 88, good: true }, { who: 'elsa', potion: 'fieldTonic', quality: 71, good: false }, { who: 'bram', potion: 'rustRemover', quality: 90, good: true }] }
 const screens: Record<string, Record<string, unknown>> = {
@@ -24,7 +31,7 @@ const screens: Record<string, Record<string, unknown>> = {
   intro: { phase: 'intro' },
   walking: { near: 'desk', hand: { kind: 'brew', brew } },
   door: { near: 'door', notice: 'brewLeft' },
-  talk: { talk: { lines: ['first', 'rustHidden', 'bye'], at: 1 } },
+  talk: { talk: { who: 'bram', lines: ['first', 'rustHidden', 'bye'], at: 1 } },
   fireside: { station: 'fireside' },
   shelf: { station: 'shelf' },
   mortar: { station: 'mortar', hand: { kind: 'ingredient', portion: { ingredient: 'willowBark', measures: 3, fineness: 0 } } },
@@ -52,7 +59,17 @@ const screens: Record<string, Record<string, unknown>> = {
   'order at the box': { station: 'delivery', trade: working, progress: fulfilled, hand: { kind: 'bottle', brew, report: { ...report, quality: 88 } } },
   thanks: { answer: { answer: thanks, inPerson: false }, trade },
   judges: { answer: { answer: judged, inPerson: false }, trade },
-  counter: { talk: { lines: ['day', 'counter', 'bye'], at: 1, counter: { sold: 'mortar' } }, trade },
+  counter: { talk: { who: 'bram', lines: ['day', 'counter', 'bye'], at: 1, counter: { sold: 'mortar' } }, trade },
+  'what Elsa teaches': { talk: { who: 'elsa', lines: ['day', 'lesson', 'bye'], at: 1, counter: { sold: null } }, trade: { ...trade, knows: [] } },
+  'the table of Elsa': { talk: { who: 'elsa', lines: ['day', 'lesson', 'bye'], at: 1, counter: { sold: 'comfreyRoot' } }, trade: learned },
+  'news from Marta': { talk: { who: 'marta', lines: ['day', 'pie', 'gossip', 'bye'], at: 2, gossip: { weather: 'storm', early: false, late: true, next: 'aldous21' } }, trade: learned },
+  'honey and wax': { talk: { who: 'marta', lines: ['day', 'pie', 'gossip', 'bye'], at: 1, counter: { sold: 'honey' } }, trade: learned },
+  'at the table of the inn': { station: 'table', place: 'square' },
+  'six jars': { station: 'shelf', trade: learned, progress: fulfilled, place: 'workshop' },
+  iron: { station: 'cauldron', trade: learned, progress: fulfilled, brewery: ink },
+  'the settling jar': { station: 'bottling', trade: learned, progress: fulfilled, brewery: settling },
+  'six recipes': { ledger: 'notes', trade: learned, progress: fulfilled },
+  'silver and herbs': { ledger: 'purse', trade: learned, progress: fulfilled },
   'a new level': { risen: { from: 1, to: 2 }, trade },
   'a new rank': { risen: { from: 3, to: 5, rank: 'journeyman' }, trade },
 }
@@ -107,7 +124,7 @@ for (const [name, viewport] of sizes) {
       const close = page.getByRole('button', { name: 'Close the Ledger' })
       // First the book of a new game, and then the same one with everything that came with the orders.
       for (const [tab, tabs] of [...['Recipes', 'Requests', 'Notes'].map((t) => [t, 3] as const), ...['Recipes', 'Requests', 'Notes', 'Purse', 'Rank'].map((t) => [t, 5] as const)]) {
-        if (tabs === 5) await setGame(page, { trade: working })
+        if (tabs === 5) await setGame(page, { trade: learned })
         await setGame(page, { ledger: tab.toLowerCase() })
         await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true')
         await expect(page.getByRole('tab')).toHaveCount(tabs)
@@ -170,7 +187,9 @@ for (const [name, viewport, textSize] of [
       // Wind alone brings one more tool, and the chain of the damper is pointed out.
       const wind = { ...world, begun: true, weather: 'wind', before: 'wind', since: 0, until: 1e6, damp: 0 }
       const drying = { ...brewing, drying: { logs: 2, damp: 0.5 } }
-      for (const [station, more] of [['shelf', {}], ['mortar', {}], ['cauldron', {}], ['cauldron', { world: wind }], ['cauldron', { world: storm }], ['cauldron', { world: storm, brewery: drying }], ['alembic', {}], ['fireside', { world, brewery: { ...brewing, cauldron: { ...brewing.cauldron, charge: null }, alembic: { ...brewing.alembic, charge: null } } }]] as const) {
+      // With the recipes of Elsa there are more jars, more to tip in, and one more vessel.
+      const of = { progress: fulfilled, trade: { ...learned, owned: [] } }
+      for (const [station, more] of [['shelf', {}], ['mortar', {}], ['cauldron', {}], ['cauldron', { world: wind }], ['cauldron', { world: storm }], ['cauldron', { world: storm, brewery: drying }], ['alembic', {}], ['fireside', { world, brewery: { ...brewing, cauldron: { ...brewing.cauldron, charge: null }, alembic: { ...brewing.alembic, charge: null } } }], ['shelf', of], ['cauldron', { ...of, brewery: herbs }], ['cauldron', { ...of, brewery: ink }], ['cauldron', { ...of, brewery: ink, world: storm }], ['bottling', { ...of, brewery: settling }]] as const) {
         await setGame(page, { ...quiet, progress, world, brewery: brewing, station, ...more })
         await page.waitForTimeout(400)
         const clashes = await page.evaluate(() => {
