@@ -6,7 +6,8 @@ import { en } from '../../src/i18n/en'
 import type { DayPart } from '../../src/sim/day'
 import type { Air, Weather } from '../../src/sim/weather'
 import { BEAT, type Busy, dutyAt, type Event, forgeAt, hammerAt, hardness, leafAt, live, type Mind, PLACE_OF, placeMind, PUMP, READY, shutAt, type SpotName, SPOTS, wayTo } from '../../src/world/square/bram/mind'
-import { conversation, LINES, type LineId, type Moment, REMEMBERED } from '../../src/world/square/bram/words'
+import { bramSays as conversation, LINES, type LineId } from '../../src/world/square/bram/words'
+import { type Moment, REMEMBERED } from '../../src/world/square/words'
 import { isFree } from '../../src/world/navigation'
 import { SMITHY } from '../../src/world/square/plan'
 import { OUTSIDE } from '../../src/world/square/walk'
@@ -139,7 +140,7 @@ describe('the day of Bram', () => {
 const PARTS: DayPart[] = ['dawn', 'day', 'evening', 'dusk', 'night']
 const WEATHERS: Weather[] = ['clear', 'cloudy', 'mist', 'wind', 'rain', 'storm']
 const GRADES: (Grade | null)[] = [null, 'poor', 'fair', 'good', 'fine', 'masterful']
-const moment = (more: Partial<Moment> = {}): Moment => ({ part: 'day', weather: 'clear', wet: false, rust: null, carried: false, fever: false, tonic: false, talks: 5, ...more })
+const moment = (more: Partial<Moment> = {}): Moment => ({ who: 'bram', part: 'day', weather: 'clear', wet: false, got: null, carried: false, fever: false, tonic: false, rust: false, talks: 5, ...more })
 
 describe('what Bram says', () => {
   it('has words for every line, short enough for the paper', () => {
@@ -160,14 +161,14 @@ describe('what Bram says', () => {
     for (const talks of [1, 2, 3, 4]) {
       for (const part of PARTS) for (const id of conversation(moment({ part, talks }), [])) depend.add(id)
       for (const weather of WEATHERS) for (const id of conversation(moment({ weather, talks }), [])) depend.add(id)
-      for (const rust of GRADES) for (const id of conversation(moment({ rust, talks }), [])) depend.add(id)
+      for (const got of GRADES) for (const id of conversation(moment({ got, talks }), [])) depend.add(id)
       for (const id of conversation(moment({ carried: true, talks }), [])) depend.add(id)
       for (const id of conversation(moment({ wet: true, talks }), [])) depend.add(id)
     }
     expect([...depend].filter((id) => !usual.has(id)).length).toBeGreaterThanOrEqual(15)
   })
   it('notices how good the bottle was', () => {
-    const said = GRADES.map((rust) => conversation(moment({ rust }), []).find((id) => id.startsWith('rust')))
+    const said = GRADES.map((got) => conversation(moment({ got }), []).find((id) => id.startsWith('rust')))
     expect(said).toEqual(['rustWaits', 'rustPoor', 'rustFair', 'rustGood', 'rustFine', 'rustMasterful'])
     expect(conversation(moment({ carried: true }), [])).toContain('rustCarried')
   })
@@ -179,7 +180,7 @@ describe('what Bram says', () => {
     let heard: LineId[] = []
     const topics: LineId[] = []
     for (let talks = 1; talks <= 8; talks++) {
-      const lines = conversation(moment({ talks, rust: 'good' }), heard)
+      const lines = conversation(moment({ talks, got: 'good' }), heard)
       expect(new Set(lines).size).toBe(3)
       topics.push(lines[1]!)
       heard = [...heard, ...lines].slice(-REMEMBERED)
@@ -187,8 +188,8 @@ describe('what Bram says', () => {
     expect(new Set(topics).size).toBeGreaterThanOrEqual(7)
   })
   it('always finds three lines, whatever has happened', () => {
-    for (const part of PARTS) for (const weather of WEATHERS) for (const rust of GRADES) for (const carried of [false, true]) for (const talks of [0, 1, 2, 3, 7])
-      for (const id of conversation({ part, weather, wet: false, rust, carried, fever: true, tonic: true, talks }, [...LINES])) expect(LINES).toContain(id)
+    for (const part of PARTS) for (const weather of WEATHERS) for (const got of GRADES) for (const carried of [false, true]) for (const talks of [0, 1, 2, 3, 7])
+      for (const id of conversation(moment({ part, weather, got, carried, fever: true, tonic: true, talks }), [...LINES])) expect(LINES).toContain(id)
   })
 })
 
