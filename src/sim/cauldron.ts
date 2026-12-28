@@ -1,4 +1,6 @@
 import { BALANCE } from '../data/balance'
+import { TRADE } from '../data/trade'
+import { BARE, type Gear } from './gear'
 import { arrhenius, clamp, lerp, ramp, relax } from './maths'
 import { addToRecord, emptyRecord } from './record'
 import type { Brew, CauldronState, Portion } from './types'
@@ -59,8 +61,8 @@ export const turnDamper = (s: CauldronState): CauldronState => {
 /** Share of the wood on the fire that is still wet. It smokes. */
 export const dampShare = (s: CauldronState): number => (s.fuel > 0 ? clamp((s.damp ?? 0) / s.fuel) : 0)
 
-export function pumpBellows(s: CauldronState): CauldronState {
-  return { ...s, air: clamp(s.air + B.airPerPump) }
+export function pumpBellows(s: CauldronState, gear: Gear = BARE): CauldronState {
+  return { ...s, air: clamp(s.air + (gear.bellows ? TRADE.things.bellows.push : B.airPerPump)) }
 }
 
 const contentsGone = (s: CauldronState): CauldronState => ({
@@ -77,19 +79,24 @@ const contentsGone = (s: CauldronState): CauldronState => ({
 export const emptyPot = contentsGone
 
 /** `gust` is what the wind does to the fire at this moment, -1 to 1. */
-export function stepCauldron(s: CauldronState, dt: number, gust = 0): CauldronState {
+export function stepCauldron(s: CauldronState, dt: number, gust = 0, gear: Gear = BARE): CauldronState {
+  const { rack, bellows, cauldron } = TRADE.things
   const fuel = Math.max(0, s.fuel - (s.fuel / B.burnSeconds) * (1 + B.airBurnsFaster * s.air) * dt)
   const air = relax(s.air, 0, B.airFadeSeconds, dt)
   const damp = Math.min(fuel, s.damp ?? 0)
   const draught = 1 + B.gustPower * gust * (s.damper ? B.damperLeaves : 1)
   const wanted = (fuel - B.dampLoss * damp) * B.firePerLog * (1 + B.airBoost * air) * draught
   const catches = B.fireRiseSeconds * (1 + B.dampSlows * dampShare(s))
-  const fire = relax(s.fire, wanted, wanted > s.fire ? catches : B.fireFallSeconds, dt)
+  const fire = relax(s.fire, wanted, (wanted > s.fire ? catches : B.fireFallSeconds) * (gear.rack ? rack.answers : 1), dt)
 
-  const toLiquid = B.ironContact * (s.ironTemp - s.temp)
+  const toLiquid = B.ironContact * (gear.bellows ? 1 + bellows.through * air : 1) * (s.ironTemp - s.temp)
   const ironTemp = s.ironTemp + ((fire * B.heatPower - toLiquid) / B.ironHeat) * dt
   const boilLoss = s.temp > B.boilFrom ? B.boilLoss * (s.temp - B.boilFrom) ** B.boilPower : 0
-  const temp = s.temp + ((toLiquid - (s.temp - B.ambient) - boilLoss) / heatCapacity(s.water)) * dt
+  const gains = toLiquid - (s.temp - B.ambient) - boilLoss
+  // The thick one keeps good heat as it is. Heat that would spoil the brew it lets go as before.
+  const good = s.charge ? BALANCE.ingredients[s.charge.ingredient].cauldron.spoilAbove : B.boilFrom
+  const keeps = gear.cauldron && s.temp < good && (gains < 0 || s.temp > good - cauldron.near) ? cauldron.changes : 1
+  const temp = s.temp + ((gains * keeps) / heatCapacity(s.water)) * dt
 
   let next: CauldronState = { ...s, fuel, air, fire, ironTemp, temp }
   // The fire dries its own wood, and the bellows help.

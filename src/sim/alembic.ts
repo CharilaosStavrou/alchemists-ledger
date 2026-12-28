@@ -1,4 +1,6 @@
 import { BALANCE } from '../data/balance'
+import { TRADE } from '../data/trade'
+import { BARE, type Gear } from './gear'
 import { clamp, relax } from './maths'
 import { addToRecord, emptyRecord } from './record'
 import type { AlembicState, Brew, Portion } from './types'
@@ -37,7 +39,12 @@ export function emptyStill(s: AlembicState): AlembicState {
   return { ...emptyAlembic(), temp: s.temp, heat: s.heat }
 }
 
-export function stepAlembic(s: AlembicState, dt: number): AlembicState {
+/** The fastest drip that is still clean. The long coil cools more vapour. */
+export const cleanRate = (gear: Gear): number => (gear.coil ? TRADE.things.coil.clean : 1)
+/** From here on it runs too fast. */
+export const RUSHED = 1.35
+
+export function stepAlembic(s: AlembicState, dt: number, gear: Gear = BARE): AlembicState {
   const heat = relax(s.heat, s.flame, B.flameLagSeconds, dt)
   const level = 1 - s.collected
   const volume = contents(s)
@@ -51,11 +58,11 @@ export function stepAlembic(s: AlembicState, dt: number): AlembicState {
   if (!s.charge) return next
 
   const gained = Math.min(level, ((B.distilRate * 5) / volume) * vapour * dt)
-  const carried = B.carryOver * Math.max(0, vapour - 1) ** B.carryPower
+  const carried = B.carryOver * (gear.coil ? TRADE.things.coil.dirt : 1) * Math.max(0, vapour - cleanRate(gear)) ** B.carryPower
   const tails = B.tailsStrength * Math.max(0, s.collected - B.tailsAfter)
   next.collected = s.collected + gained
   next.impurity = s.impurity + gained * clamp(0.01 + carried + tails, 0, 0.95)
-  next.record = addToRecord(s.record, next.temp, vapour > 1.35, dt)
+  next.record = addToRecord(s.record, next.temp, vapour > RUSHED * cleanRate(gear), dt)
   return next
 }
 
