@@ -2,15 +2,16 @@
  * Somebody who plays: he looks at the thermometer now and then, reacts a little late, and is not always right.
  * He uses the real brewing simulation, step by step, so whatever helps him would help a person as well.
  */
-import { BALANCE, type PotionId } from '../../src/data/balance'
+import { BALANCE, type ExtraId, isTaught, type PotionId, type TaughtId } from '../../src/data/balance'
 import * as alembic from '../../src/sim/alembic'
 import * as cauldron from '../../src/sim/cauldron'
+import { fillJar, ironLoose, ironShare, stepJar, takePoured, turnLid } from '../../src/sim/craft'
 import { BARE, type Gear } from '../../src/sim/gear'
 import { clamp } from '../../src/sim/maths'
 import { grind } from '../../src/sim/mortar'
 import { headedPot } from '../../src/sim/readings'
 import { scoreBrew } from '../../src/sim/scoring'
-import type { Brew, Portion } from '../../src/sim/types'
+import type { Brew, CauldronState, Portion } from '../../src/sim/types'
 import { gustAt } from '../../src/sim/weather'
 
 export interface Skill {
@@ -157,9 +158,111 @@ function distilled(portion: Portion, skill: Skill, gear: Gear, d: Dice, bottles:
   return { brew: alembic.takeBrew(s).brew!, seconds: seconds + 6 }
 }
 
+/** What makes the recipes of Elsa hard for whom: how soon he stirs, how long he waits, how gently he pours, and how well he sees black. */
+const TOUCH: Record<Skill['name'], { stirs: number; late: number; settles: number; pours: number; between: number; sees: number; forgets: number }> = {
+  weak: { stirs: 0.72, late: 3.5, settles: 11, pours: 1.22, between: 2.6, sees: 0.12, forgets: 0.12 },
+  average: { stirs: 0.86, late: 1.6, settles: 17, pours: 1.06, between: 4, sees: 0.07, forgets: 0.04 },
+  'very good': { stirs: 0.97, late: 0.4, settles: 25, pours: 0.92, between: 6, sees: 0.02, forgets: 0 },
+}
+
+/** The recipes of Elsa: the same fire, and after it something that only this one asks for. */
+function crafted(potion: TaughtId, portion: Portion, skill: Skill, gear: Gear, weather: Weather, d: Dice, bottles: number) {
+  const { idealTemp: [low, high], water } = BALANCE.potions[potion]
+  const { ambient, heatPower, firePerLog, maxLogs } = BALANCE.cauldron
+  const touch = TOUCH[skill.name]!
+  const middle = (low + high) / 2
+  const damp = gear.rack ? 0 : weather.damp
+  const count = (id: ExtraId) => Math.max(1, BALANCE.potions[potion].extras![id]! + (d.roll() < skill.miscounts ? (d.roll() < 0.5 ? -1 : 1) : 0)) * bottles
+  let s: CauldronState = cauldron.addCharge(cauldron.emptyCauldron(), potion === 'ironGallInk' ? { ...portion, rich: 1 + BALANCE.ink.strongest * (2 * d.roll() - 1) } : portion)
+  for (let i = 0; i < water * bottles; i++) s = cauldron.addWater(s)
+  if (weather.wind > BALANCE.weather.windy && skill.name !== 'weak') s = cauldron.turnDamper(s)
+  if (potion === 'sleepCordial') {
+    s = cauldron.addExtra(cauldron.addExtra(s, 'valerian', count('valerian')), 'honey', count('honey'))
+    if (d.roll() >= touch.forgets) s = turnLid(s)
+  }
+  const holding = clamp(((middle - ambient) * (1 + BALANCE.batch.loss * (bottles - 1)) * (s.lid ? BALANCE.cordial.lidKeeps : 1)) / heatPower / firePerLog + d.about() * skill.misjudges * 0.7, 0.4, maxLogs)
+  const waits = Math.max(0.3, skill.dawdles + d.about() * skill.wavers)
+  let [seconds, look, warm, ready] = [0, 0, false, -1]
+  const step = (stir = 0) => {
+    s = cauldron.stepCauldron(s, DT, gustAt(seconds, weather.wind), gear, stir)
+    seconds += DT
+  }
+  while (seconds < 300) {
+    if (ready < 0 && s.extracted >= BALANCE.scoring.potReady && (potion !== 'comfreyBalm' || (s.craft?.melted ?? 0) > 0.97)) ready = seconds
+    if (ready >= 0 && seconds >= ready + waits) break
+    if ((look -= DT) <= 0) {
+      look = nextLook(skill, d)
+      if (potion === 'comfreyBalm' && s.temp > 58 && !s.craft?.added.beeswax) s = cauldron.addExtra(s, 'beeswax', count('beeswax'))
+      const at = gear.marks ? headedPot(s, gear) : s.temp + (s.ironTemp - s.temp) * (skill.foresees > 5 ? 0.2 : 0)
+      if (at > low - (gear.marks ? 0 : Math.max(0, skill.foresees)) + Math.max(0, -skill.foresees)) warm = true
+      // The recipe asks for a small fire, and the smaller the pot, the smaller.
+      const wanted = !warm ? Math.min(maxLogs, potion === 'ironGallInk' ? 5 : holding + 0.6 + 0.6 * bottles) : at > high ? holding - 1.4 : at < low ? holding + 1 : holding
+      if (s.fuel < wanted - 0.6) s = cauldron.addLog(s, damp)
+      else if (s.fuel > wanted + 0.6) s = cauldron.removeLog(s)
+      if (Math.abs(s.fuel - wanted) > 0.6) look = Math.min(look, 0.35)
+    }
+    step()
+  }
+  const burnDown = (logs: number) => {
+    while (s.fuel > logs + 0.5) s = cauldron.removeLog(s)
+  }
+  if (potion === 'comfreyBalm') {
+    // All the wood out, and a last small log under it when it is about to set. Whoever is less sure leaves one in from the beginning.
+    burnDown(d.roll() < skill.misjudges * 0.6 ? 1 : 0)
+    let [before, looked] = [s.temp, 0]
+    const from = BALANCE.balm.sets[0] + 1
+    let [late, off] = [Math.max(0, touch.late + d.about() * touch.late * 0.7), 0]
+    for (let k = 0; k < 160 / DT && (s.craft?.set ?? 0) < 0.985; k++) {
+      if (s.temp < from) late -= DT
+      // His arm gets tired, or the cat wants something.
+      if (off <= 0 && d.roll() < (skill.drifts * DT) / 4) off = 2
+      off -= DT
+      if ((looked -= DT) <= 0) {
+        looked = nextLook(skill, d)
+        const falls = (before - s.temp) / looked
+        if (s.temp < from + 4 && k > 0) {
+          if (falls > BALANCE.balm.gently * (1 + d.about() * skill.misjudges * 0.3) && s.fuel < 0.5) s = cauldron.addLog(s, damp)
+          // It hardly cools at all: too much wood.
+          else if (falls < 0.22 && s.fuel > 0.05) s = cauldron.removeLog(s)
+        }
+        before = s.temp
+      }
+      step(late <= 0 && off <= 0 ? clamp(touch.stirs + d.about() * (1 - touch.stirs)) : 0)
+    }
+  }
+  if (potion === 'ironGallInk') {
+    s = cauldron.addExtra(s, 'gum', count('gum'))
+    burnDown(0)
+    const stopsAt = 0.95 + d.about() * touch.sees
+    let last = -99
+    const from = seconds
+    while (seconds < from + 120) {
+      const share = ironShare(s)
+      if (share >= stopsAt && ironLoose(s.craft) < 0.15 * bottles) break
+      if (share < stopsAt && seconds - last > touch.between * (0.8 + d.roll() * 0.4)) {
+        s = cauldron.addExtra(s, 'ironVitriol', bottles)
+        last = seconds
+      }
+      step()
+    }
+  }
+  const brew = cauldron.takeBrew(s).brew!
+  if (potion !== 'sleepCordial') return { brew, seconds: seconds + 8 }
+  let j = fillJar(brew)
+  const settles = Math.max(3, touch.settles + d.about() * touch.settles * 0.25)
+  for (let k = 0; k < settles / DT; k++, seconds += DT) j = stepJar(j, false, DT, bottles)
+  const { clear, nearly, runs } = BALANCE.jar
+  const [steady, until] = [touch.pours + d.about() * (touch.pours > 1 ? 0.1 : 0.03), 0.87 + d.about() * (skill.misjudges * 0.035)]
+  for (let k = 0; k < 90 / DT && j.poured < Math.min(0.97, until); k++, seconds += DT) {
+    const near = clamp((j.poured - nearly[0]) / (nearly[1] - nearly[0]))
+    j = stepJar(j, runs * j.tilt ** 1.6 < (clear[0] + (clear[1] - clear[0]) * near) * steady, DT, bottles)
+  }
+  return { brew: takePoured(j) ?? brew, seconds: seconds + 14 }
+}
+
 /** One brew from the shelf to the cork, for one bottle or for several: how good it is, and how many seconds he stood at mortar and fire. */
 export function brewOne(potion: PotionId, skill: Skill, d: Dice, gear: Gear = BARE, weather: Weather = FAIR, bottles = 1): { quality: number; seconds: number; brew: Brew } {
   const { portion, seconds } = ground(potion, skill, gear, d, bottles)
-  const { brew, seconds: more } = BALANCE.potions[potion].vessel === 'cauldron' ? boiled(potion, portion, skill, gear, weather, d, bottles) : distilled(portion, skill, gear, d, bottles)
+  const { brew, seconds: more } = isTaught(potion) ? crafted(potion, portion, skill, gear, weather, d, bottles) : BALANCE.potions[potion].vessel === 'cauldron' ? boiled(potion, portion, skill, gear, weather, d, bottles) : distilled(portion, skill, gear, d, bottles)
   return { quality: scoreBrew(brew).quality, seconds: seconds + more, brew }
 }
