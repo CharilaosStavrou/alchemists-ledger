@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { BALANCE, type Grade } from '../../src/data/balance'
 import { en } from '../../src/i18n/en'
@@ -187,5 +188,34 @@ describe('what Bram says', () => {
   it('always finds three lines, whatever has happened', () => {
     for (const part of PARTS) for (const weather of WEATHERS) for (const rust of GRADES) for (const carried of [false, true]) for (const talks of [0, 1, 2, 3, 7])
       for (const id of conversation({ part, weather, wet: false, rust, carried, fever: true, tonic: true, talks }, [...LINES])) expect(LINES).toContain(id)
+  })
+})
+
+describe('the model of Bram', () => {
+  interface Glb {
+    nodes: { name?: string; mesh?: number }[]
+    meshes: { primitives: { attributes: Record<string, number>; indices: number }[] }[]
+    accessors: { count: number; min: number[]; max: number[] }[]
+  }
+  /** Only the list of contents at the start of the file. The points themselves are packed. */
+  const file = readFileSync(new URL('../../public/art/village/smith.glb', import.meta.url))
+  const glb = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString()) as Glb
+  const piece = (name: string) => {
+    const { attributes, indices } = glb.meshes[glb.nodes.find((n) => n.name === name)!.mesh!]!.primitives[0]!
+    return { points: attributes.POSITION!, place: glb.accessors[attributes.POSITION!]!, triangles: glb.accessors[indices]!.count / 3 }
+  }
+  it('has everything he wears and grows on Low as well', () => {
+    const names = glb.nodes.filter((n) => n.mesh !== undefined).map((n) => n.name!)
+    for (const name of names.filter((n) => !n.startsWith('low/'))) expect(names).toContain(`low/${name}`)
+  })
+  it('has a full beard on Low: one of its own, and no shorter or narrower than the fine one', () => {
+    const [fine, low] = [piece('body/beard'), piece('low/body/beard')]
+    // A part of the fine one would be short, dark and full of holes.
+    expect(low.points).not.toBe(fine.points)
+    const [tall, wide] = [fine.place.max[1]! - fine.place.min[1]!, fine.place.max[0]! - fine.place.min[0]!]
+    expect(low.place.min[1]!).toBeLessThan(fine.place.min[1]! + tall * 0.05)
+    expect(low.place.max[0]! - low.place.min[0]!).toBeGreaterThan(wide * 0.8)
+    expect(low.triangles).toBeGreaterThan(6000)
+    expect(low.triangles).toBeLessThan(12000)
   })
 })
