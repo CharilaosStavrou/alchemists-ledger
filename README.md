@@ -34,7 +34,7 @@ A peaceful 3D medieval game that runs in the browser. You look after a small wor
 |---|---|
 | ![Noon outside](docs/screenshots/square-noon.jpg) | ![The valley](docs/screenshots/valley.jpg) |
 
-Phase 1 is one workshop of 45 m², three ingredients and three potions, playable from start to end. Phase 2 begins with time and weather: a day of 15 minutes, six kinds of weather, sound, and a cat that does as it likes. Then the door opens: outside lies the first corner of the village square, with the well and the smithy of Bram.
+Phase 1 is one workshop of 45 m², three ingredients and three potions, playable from start to end. Phase 2 begins with time and weather: a day of 15 minutes, six kinds of weather, sound, and a cat that does as it likes. Then the door opens: outside lies the first corner of the village square, with the well and the smithy of Bram. And after the first three potions the letters go on: every morning new orders, silver for good work, a counter to spend it at, and ranks to rise through.
 
 ## Play
 
@@ -44,6 +44,7 @@ Phase 1 is one workshop of 45 m², three ingredients and three potions, playable
 | Look around | Click the room, then move the mouse. Or hold and drag | Drag on the right |
 | Use a station, go through the door, talk to Bram | `E` | Use button |
 | Open the Ledger | `Tab` | Book button |
+| In a talk with Bram: his counter, or a bottle for him | `C`, `G` | The buttons |
 | Step back, close, settings | `Esc` | On-screen buttons |
 
 At a station, every button shows its own key. The game saves itself in your browser.
@@ -64,8 +65,9 @@ npm run dev
 |---|---|
 | `npm run build` | Checks the types and builds the static site into `dist/` |
 | `npm run preview` | Serves the built site |
-| `npm test` | Unit tests: brewing, scoring, balance, weather, saving, hints, walking inside and outside, camera, the door, the cat, and the day and the words of Bram |
-| `npm run e2e` | Browser tests, including one that plays the whole game. It takes several minutes |
+| `npm test` | Unit tests: brewing, scoring, balance, weather, saving, hints, walking inside and outside, camera, the door, the cat, the day and the words of Bram, orders, pay, ranks, the letters, and thirty days of play |
+| `npm run days` | Plays thirty days with a weak, an average and a very good player, and prints a table |
+| `npm run e2e` | Browser tests, including one that plays the whole game and one that plays a full day with orders. They take several minutes |
 | `npm run lint` | Lints the code |
 
 The browser tests need Chromium once: `npx playwright install chromium`.
@@ -82,6 +84,7 @@ Add these to the address. All but `?fps` alone open the workshop at once with a 
 | `?time=night&weather=storm&fps` | Holds that hour and that weather. `time`: `dawn`, `day`, `noon`, `evening`, `dusk`, `night`, or an hour such as `17.5`. `weather`: `clear`, `cloudy`, `mist`, `wind`, `rain`, `storm` |
 | `?place=smithy&time=noon&weather=rain` | Stands outside: `door`, `smithy`, `well`, `road` or `home`, the last one looking back at the workshop |
 | `&run=60` | Lets the clock run, here sixty times as fast |
+| `?level=5&coins=200&run=1` | Begins with that level and that much silver, with letters on the desk. `&things=all` adds everything from the counter of Bram, `&things=rack,coil` only these |
 | `?heavy` | Stands where the big window and the hearth are in view together, the most a graphics card gets to draw. `time` and `weather` start here too |
 | `?corner`, `?stand=cauldron` | The same spot by the hearth every time, or a station (`desk`, `shelf`, `mortar`, `cauldron`, `alembic`, `bottling`, `delivery`, `fireside`) |
 | `&bare` | Leaves out what came with time and weather. The difference to the same address without it is their cost |
@@ -97,9 +100,22 @@ Add these to the address. All but `?fps` alone open the workshop at once with a 
 - **Going out.** Walk up to the front door and press `E`. The square is fetched while you are in the workshop, so there is no loading screen, only a blink of darkness.
 - **A brew waits for you.** Whoever goes out lifts the pot off the fire and turns the flame of the still down. Until you are back, everything stays exactly as you left it. The clock and the weather go on, and a hearth without a pot burns down.
 - **The game saves outside as well**, and you wake up where you stood.
-- **Bram** works by day: he heats the iron, blows the bellows, strikes and cools it. The hammer you hear in the workshop is his, blow by blow. In the evening he sits on his bench, or under his roof when it rains. At night the shutters are down. He has 41 things to say, and which ones depends on the hour, the weather, and what became of his Rust Remover.
+- **Bram** works by day: he heats the iron, blows the bellows, strikes and cools it. The hammer you hear in the workshop is his, blow by blow. In the evening he sits on his bench, or under his roof when it rains. At night the shutters are down. He has 45 things to say, and which ones depends on the hour, the weather, and what became of his Rust Remover.
 - **Why you cannot walk on:** the gate to the valley is shut because of the sheep, a hay cart has lost its wheel in the lane, and the rest of the square is getting new stones.
 - The whole square, as it is planned: [docs/village-plan.png](docs/village-plan.png).
+
+## Orders, silver and ranks
+
+- **Letters** come every morning at half past six, once the first three potions are delivered. Two orders are open at a time, and three from Journeyman on. Each says how many bottles, how good they have to be, by when, and what it pays. Some wish for a certain hour. Put one on your bench, and the game helps you with it. Whoever cannot do one writes that he cannot, and nobody minds.
+- **84 letters** from seven people, each with a story of its own that goes on from letter to letter, and 15 short notes for whoever has read them all. No story comes twice.
+- **Time limits are soft.** A late bottle earns a little less and is teased a little. It teaches just as much.
+- **No bottle is wasted.** What nobody ordered goes to the chapel, for thanks and experience.
+- **Silver** comes with the thanks: the price for work that is just good enough, up to half as much again for perfect work, and a little more at the hour they wished for.
+- **Bram's counter** is open by day, in the talk with him. Six things make the work easier or quicker, and all of them can be seen in the workshop afterwards. None of them is needed for a 100, and a test proves it.
+- **Experience** is the quality of each delivered bottle, 50 more for a 100, and 25 more in a storm. There are 20 levels in five ranks. For a new rank the village asks for a masterpiece: one bottle of each potion, judged by three of them. What was good stays good, so failing costs nothing.
+- **Old saves** open. Whoever had delivered three potions gets the experience and the silver for them, and finds letters on the desk.
+
+Every number behind this is in [`src/data/trade.ts`](src/data/trade.ts), and the rules in `src/trade` are pure functions. `npm run days` plays thirty days with the real rules and the real brewing. Only the hands of the player and the time he takes to walk and to read are estimates. With them an average player is a Journeyman after about 50 minutes and has bought everything after about three weeks of the game.
 
 ## How it looks
 
@@ -109,7 +125,7 @@ The workshop is built in Blender from CC0 scans and textures and from shapes mad
 - **A low sun and the moon** shine through the big window. The patch of light on the floor has the shadow of the lead between the panes, and of whoever walks through it.
 - **Outside, the sun moves.** Its shadows are drawn live, while the light of the sky, the forge and the lamps is baked in three layers, as inside. Rain darkens the stones where the sky reaches them, fills the puddles, and runs off the roofs.
 - **Only one place is on the graphics card.** Shortly after you have gone out, it lets go of the workshop, and the other way round.
-- **Loading** happens in stages. About 24 MB are needed to play. The square (24 MB) and finer pictures (another 20 MB) follow while you are already walking around, and 5.1 MB of sound after your first click.
+- **Loading** happens in stages. About 24 MB are needed to play. The square (24 MB) and finer pictures (another 20 MB) follow while you are already walking around, and 5.2 MB of sound after your first click.
 - **Detail** has three levels in the settings. Low runs without shadows and after-effects, and does not fetch the finer pictures.
 
 ## How a brew works
@@ -127,13 +143,14 @@ Every balance value is in [`src/data/balance.ts`](src/data/balance.ts). A test t
 
 | Folder | Contents |
 |---|---|
-| `src/data` | Balance values, and colours that belong to the content |
+| `src/data` | Balance values, the numbers of the trade, and colours that belong to the content |
 | `src/sim` | The brewing simulation and scoring |
+| `src/trade` | Levels, pay, the letters of a morning, orders and masterpieces, as pure functions |
 | `src/state` | Game state, requests, hints, settings |
 | `src/save` | Saving with a version number, safe against damaged data |
 | `src/world` | The 3D workshop, character and camera |
 | `src/ui` | Title, HUD, station tools and the Ledger |
-| `src/i18n` | All text, in one file per language |
+| `src/i18n` | All text. The letters have a file of their own |
 | `src/world/art` | Loading, materials and light for the models in `public/art` |
 | `src/world/fx` | Fire, brew, steam, sparks and dust |
 | `src/world/sky` | The light of every hour, the sky, the panes, lightning and wind |
