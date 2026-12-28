@@ -565,12 +565,16 @@ def tree(x, z, r, height, seed, cards=300, near=True):
         clouds.append((at, r * q.uniform(.34, .50) * (1.05 - .15 * abs(up)), q.uniform(.84, 1.14), V([q.uniform(.94, 1.08), 1, q.uniform(.86, 1.06)])))
         if i % (2 if near else 3) == 0 or near:
             S.add('bark', tube([tuple(fork), tuple(mix(fork, at, .55) + V([0, r * .05, 0])), tuple(at)], lambda t: .10 * r / 2.6 * (1 - .75 * t), 6 if near else 4, .5, 7).tint(.8))
+    # And in the middle one more, wide and dark, or a small tree would be a ring with a hole in it.
+    clouds.append((crown + lean + V([0, r * .08, 0]), r * .60, .74, V([1, 1, .94])))
     cx, cy = CELL['leaf']
-    for i in range(cards):
-        at, big_, light, hue = clouds[i % n]
+    order = [*range(n)] * 3 + [n] * max(3, round(n * .55))   # the middle one gets twice as many leaves as each of the others
+    for i in range(round(cards * (1 + .55 / 3))):
+        which = order[i % len(order)]
+        at, big_, light, hue = clouds[which]
         d = V([q.gauss(0, 1), q.gauss(0, 1), q.gauss(0, 1)]); d /= np.linalg.norm(d)
         away = at - crown - lean; away /= max(np.linalg.norm(away), 1e-6)
-        if d.dot(away) < -.35:                           # what faces the inside of the tree is not seen
+        if which < n and d.dot(away) < -.35:             # what faces the inside of the tree is not seen
             d = -d
         far = q.uniform(.45, 1.0) ** .5
         p = at + d * V([1.12, .86, 1.12]) * big_ * far
