@@ -1,5 +1,6 @@
 /** What Elsa and Marta do at this moment. Values that change every frame, outside React. */
 import { type ElsaMind, liveElsa, placeElsa } from './elsa/mind'
+import type { Leg, Skirt } from '../character/skirt'
 import type { Around, Mind } from './day'
 import { liveMarta, type MartaMind, placeMarta } from './marta/mind'
 
@@ -11,8 +12,10 @@ export interface Now<M extends Mind> {
   bend: Record<'l' | 'r', number | null>
   /** Seconds since a door was used last. */
   door: number
+  /** Her skirt and her legs, as they were drawn last. */
+  cloth: { skirt: Skirt; legs: readonly [Leg, Leg] } | null
 }
-const nobody = <M extends Mind>(): Now<M> => ({ mind: null, miss: { l: null, r: null }, bend: { l: null, r: null }, door: 99 })
+const nobody = <M extends Mind>(): Now<M> => ({ mind: null, miss: { l: null, r: null }, bend: { l: null, r: null }, door: 99, cloth: null })
 
 export const women: { elsa: Now<ElsaMind>; marta: Now<MartaMind> } = { elsa: nobody(), marta: nobody() }
 

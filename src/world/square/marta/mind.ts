@@ -28,8 +28,8 @@ export const MARTA: Life<Busy, SpotName, Duty> = {
   spots: {
     floor: { x: 8.75, z: 20.75, yaw: NORTH + 0.25 },
     /** At the short end of each table. */
-    near: { x: near.x - near.w - 0.30, z: near.z, yaw: EAST },
-    far: { x: far.x + far.w + 0.30, z: far.z, yaw: WEST },
+    near: { x: near.x - near.w - 0.19, z: near.z, yaw: EAST },
+    far: { x: far.x + far.w + 0.22, z: far.z, yaw: WEST },
     /** Beside the small table with the honey. */
     wares: { x: INN.wares.x - INN.wares.w - 0.34, z: INN.wares.z - 0.08, yaw: EAST },
     kitchen: { x: door.x, z: door.z + 1.05 },

@@ -99,7 +99,7 @@ export function actOf({ m, busy, talking, sitting, t }: Scene): Act {
     }
     case 'wipe':
       act.look = here(m, looks, 0.55, 0.1 * Math.sin(s * 2.4), INN.tables[0].top)
-      act.lean = 0.42
+      act.lean = 0.62
       act.twist = 0.06 * Math.sin(s * 4.2)
       break
     case 'wares':
@@ -156,7 +156,7 @@ export function workHands(d: Doing, { m, busy, talking, sitting, t, dt, bones, h
     along.set(0, -1, 0).applyQuaternion(bundle.turn)
     hold('l', bundle.at, along, 0.012, l, FIST)
     out('r')
-    here(m, spot, lerp(0.34, 0.42, reach), lerp(-0.01, 0.30, reach), HERBS.table.top + lerp(0.16, 0.05, reach))
+    here(m, spot, lerp(0.34, 0.38, reach), lerp(-0.01, 0.23, reach), HERBS.table.top + lerp(0.16, 0.05, reach))
     fingers.copy(forward).addScaledVector(right, lerp(-0.75, 0.1, reach)).addScaledVector(UP, lerp(0, -0.5, reach)).normalize()
     palm.copy(UP).multiplyScalar(-1).addScaledVector(right, lerp(-0.9, -0.1, reach))
     rest('r', r, CUPPED)
@@ -164,14 +164,14 @@ export function workHands(d: Doing, { m, busy, talking, sitting, t, dt, bones, h
     // Up to the beam with it, and with the other hand she ties the string.
     const up = smooth(s % 4.5, 0.4, 1.4) * (1 - smooth(s % 4.5, 3.6, 4.4))
     seen.bundle = true
-    here(m, bundle.goal, 0.30, -0.02, lerp(1.12, HERBS.rack.y - 0.27, up))
+    here(m, bundle.goal, lerp(0.30, 0.20, up), -0.03, lerp(1.12, HERBS.rack.y - 0.49, up))
     aim(bundle.face, along.copy(forward), v[5]!.copy(UP))
     glide(bundle, 7, dt, d.first)
     out('l', 0.5)
     along.set(0, 1, 0).applyQuaternion(bundle.turn)
     hold('l', bundle.at, along, 0.012, l, FIST)
     out('r', 0.4)
-    here(m, spot, 0.28, 0.09, lerp(1.10, HERBS.rack.y - 0.20 + 0.02 * Math.sin(t * 7), up))
+    here(m, spot, lerp(0.28, 0.19, up), 0.08, lerp(1.10, HERBS.rack.y - 0.46 + 0.02 * Math.sin(t * 7), up))
     fingers.copy(UP).multiplyScalar(lerp(0.2, 0.8, up)).addScaledVector(forward, 0.5).addScaledVector(right, -0.45).normalize()
     palm.copy(right).multiplyScalar(-1)
     rest('r', r, CUPPED)
@@ -207,27 +207,28 @@ export function workHands(d: Doing, { m, busy, talking, sitting, t, dt, bones, h
     out('r', 0.6, 0.3)
     hold('r', broom.at, v[5]!.copy(along).multiplyScalar(-1), 0.013, r, FIST)
     out('l', 0.7)
-    hold('l', spot.copy(broom.at).addScaledVector(along, 0.36), along, 0.013, l, FIST)
+    hold('l', spot.copy(broom.at).addScaledVector(along, 0.27), along, 0.013, l, FIST)
   } else if (act === 'wipe') {
     const { top } = INN.tables[0]
     const a = s * 4.2
     seen.rag = true
-    here(m, rag.goal, 0.50 + 0.10 * Math.cos(a) + 0.06 * Math.sin(s * 0.8), 0.10 + 0.14 * Math.sin(a), top + 0.006)
+    here(m, rag.goal, 0.43 + 0.06 * Math.cos(a) + 0.02 * Math.sin(s * 0.8), 0.10 + 0.11 * Math.sin(a), top + 0.006)
     aim(rag.face, along.copy(forward).addScaledVector(right, 0.2), UP)
     glide(rag, 16, dt, d.first)
     out('r', 0.2)
     spot.copy(rag.at).addScaledVector(UP, 0.018)
-    fingers.copy(forward).addScaledVector(right, -0.15).normalize()
-    palm.set(0, -1, 0)
+    // The heel of her hand is a little up, as it is when one presses down.
+    fingers.copy(forward).addScaledVector(right, -0.15).addScaledVector(UP, -0.34).normalize()
+    palm.copy(UP).multiplyScalar(-1).addScaledVector(forward, -0.34)
     rest('r', r, FLAT)
     out('l', 0.2)
-    here(m, spot, 0.36, -0.24, top + 0.012)
-    fingers.copy(forward).addScaledVector(right, 0.2).normalize()
-    palm.set(0, -1, 0)
+    here(m, spot, 0.42, -0.22, top + 0.012)
+    fingers.copy(forward).addScaledVector(right, 0.2).addScaledVector(UP, -0.4).normalize()
+    palm.copy(UP).multiplyScalar(-1).addScaledVector(forward, -0.4)
     rest('l', l, FLAT)
   } else if (act === 'wares') {
     out('r')
-    here(m, spot, 0.42 + 0.05 * Math.sin(s * 0.7), 0.06 + 0.10 * Math.sin(s * 1.1 + 1), INN.wares.top + 0.16)
+    here(m, spot, 0.35 + 0.04 * Math.sin(s * 0.7), 0.08 + 0.10 * Math.sin(s * 1.1 + 1), INN.wares.top + 0.16)
     fingers.copy(forward).addScaledVector(UP, -0.35).normalize()
     palm.copy(right).multiplyScalar(-0.8).addScaledVector(UP, -0.4)
     rest('r', r, CUPPED)
@@ -238,7 +239,7 @@ export function workHands(d: Doing, { m, busy, talking, sitting, t, dt, bones, h
     const tips = m.going ? 0 : smooth(at, 1.2, 1.9) * (1 - smooth(at, 3.3, 3.9))
     seen.jug = true
     pours = smooth(tips, 0.6, 0.95)
-    here(m, jug.goal, lerp(0.28, 0.40, over), 0.11, lerp(1.06, INN.tables[1].top + 0.34, over) + (m.going ? 0.008 * Math.sin(t * 9) : 0))
+    here(m, jug.goal, lerp(0.28, 0.34, over), 0.06, lerp(1.06, INN.tables[1].top + 0.34, over) + (m.going ? 0.008 * Math.sin(t * 9) : 0))
     const lower = tips * 0.95
     // Seen from her the spout points to the left.
     v[5]!.copy(UP).multiplyScalar(Math.cos(lower)).addScaledVector(right, -Math.sin(lower))
@@ -256,8 +257,8 @@ export function workHands(d: Doing, { m, busy, talking, sitting, t, dt, bones, h
     for (const side of ['l', 'r'] as const) {
       const k = side === 'r' ? 1 : -1
       out(side, 0.7)
-      here(m, spot, side === 'r' ? 0.20 : 0.17, k * 0.055, HERBS.seat.top + (side === 'r' ? 0.185 : 0.155))
-      fingers.copy(forward).multiplyScalar(0.45).addScaledVector(right, -k * 0.9).normalize()
+      here(m, spot, side === 'r' ? 0.22 : 0.21, k * 0.075, HERBS.seat.top + (side === 'r' ? 0.185 : 0.175))
+      fingers.copy(forward).multiplyScalar(0.8).addScaledVector(right, -k * 0.6).addScaledVector(UP, -0.25).normalize()
       palm.set(0, -1, 0)
       rest(side, d.held[side], CUPPED)
     }

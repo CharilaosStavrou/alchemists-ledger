@@ -158,6 +158,8 @@ export function useClothes(gltf: GLTF, level: Level, { paint, hair, small, shelt
   const show = useMemo(
     () => (camera: THREE.Camera, x: number, z: number, toPlayer: number) => {
       const s = sets.current
+      // The camera has moved since it was drawn last.
+      camera.updateMatrixWorld()
       reach.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
       // Somebody just outside the picture may be in it a moment later.
       const seen = view.setFromProjectionMatrix(reach).intersectsSphere(whole.set(whole.center.set(x, 1, z), 1.9))
