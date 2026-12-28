@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BALANCE, POTION_IDS } from '../../src/data/balance'
+import { BALANCE, FIRST_POTIONS, isTaught, type PotionId, TAUGHT } from '../../src/data/balance'
 import { LETTER_IDS, PEOPLE, TRADE } from '../../src/data/trade'
 import { letters, manners, masterpieces, whims } from '../../src/i18n/letters'
 import { WHIMS } from '../../src/trade/trade'
@@ -39,8 +39,12 @@ describe('the letters', () => {
   it('say nothing about a number of bottles that may be another one', () => {
     for (const id of LETTER_IDS) if (TRADE.letters[id].bottles > 1) expect(letters[id].letter, id).not.toMatch(/\b(one|two|three|a) (more )?bottles?\b/i)
   })
-  it('ask for all three potions about equally, and for different things', () => {
-    for (const potion of POTION_IDS) expect(stories.filter((id) => TRADE.letters[id].potion === potion).length).toBeGreaterThan(stories.length / 4)
+  it('ask for each of the three old potions about equally, for each new one often enough, and for different things', () => {
+    const asks = (potion: PotionId) => stories.filter((id) => TRADE.letters[id].potion === potion).length
+    for (const potion of FIRST_POTIONS) expect(asks(potion), potion).toBeGreaterThan(stories.length / 6)
+    for (const potion of TAUGHT) expect(asks(potion), potion).toBeGreaterThanOrEqual(12)
+    // Everybody who writes also writes for something new.
+    for (const who of PEOPLE) expect(stories.some((id) => TRADE.letters[id].who === who && isTaught(TRADE.letters[id].potion)), who).toBe(true)
     expect(new Set(stories.map((id) => TRADE.letters[id].bottles)).size).toBe(3)
     expect(new Set(stories.flatMap((id) => TRADE.letters[id].wish ?? [])).size).toBe(5)
     expect(new Set(stories.map((id) => TRADE.letters[id].least)).size).toBeGreaterThan(5)

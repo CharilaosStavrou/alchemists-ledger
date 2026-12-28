@@ -1,15 +1,30 @@
 import { describe, expect, it } from 'vitest'
+import { TAUGHT } from '../../src/data/balance'
 import { TRADE } from '../../src/data/trade'
-import { dueOf, levelOf, pointsFor, pointsOf, rankOf, worth } from '../../src/trade/levels'
+import { dueOf, levelOf, movedUp, pointsFor, pointsOf, rankOf, worth } from '../../src/trade/levels'
 
 const LEVELS = Array.from({ length: TRADE.levels.last }, (_, i) => i + 1)
 
 describe('levels', () => {
-  it('need 100 points for the first step, 50 more for each next one, and 10,450 in all', () => {
+  it('need 100 points for the first step, more for each next one, and 10,900 in all', () => {
     const steps = LEVELS.slice(1).map((l) => pointsFor(l) - pointsFor(l - 1))
     expect(steps[0]).toBe(100)
-    steps.slice(1).forEach((s, i) => expect(s - steps[i]!).toBe(50))
-    expect(pointsFor(20)).toBe(10_450)
+    // Between 4 and 8 stands what the three recipes of Elsa teach. After that each step is 50 longer than the last.
+    for (const s of steps.slice(1)) expect(s).toBeGreaterThanOrEqual(150)
+    steps.slice(8).forEach((s, i) => expect(s - steps[7 + i]!).toBe(50))
+    expect(pointsFor(20)).toBe(10_450 + TAUGHT.length * TRADE.lesson)
+  })
+  it('take nothing away from whoever has played before there was anything to learn', () => {
+    const once = (level: number) => (level - 1) * 100 + (50 * (level - 1) * (level - 2)) / 2
+    for (const l of LEVELS.slice(0, -1))
+      for (const share of [0, 0.01, 0.4, 0.99]) {
+        const before = Math.floor(once(l) + share * (once(l + 1) - once(l)))
+        const now = movedUp(before)
+        expect(worth(now), `level ${l}, ${share}`).toBe(l)
+        expect(now).toBeGreaterThanOrEqual(before)
+        expect((now - pointsFor(l)) / (pointsFor(l + 1) - pointsFor(l))).toBeCloseTo((before - once(l)) / (once(l + 1) - once(l)), 1)
+      }
+    expect(worth(movedUp(20_000))).toBe(20)
   })
   it('are reached exactly at their points, and never beyond 20', () => {
     for (const l of LEVELS.slice(1)) expect([worth(pointsFor(l) - 1), worth(pointsFor(l))]).toEqual([l - 1, l])
