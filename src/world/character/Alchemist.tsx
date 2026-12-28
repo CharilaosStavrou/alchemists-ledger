@@ -14,7 +14,7 @@ import { player, pouring, pulse, since } from '../runtime'
 import { pestleNow } from '../stations/Mortar'
 import { brewColour, CarriedBottle, CarriedCrate } from '../stations/Bottling'
 import { turn } from './arms'
-import { CUPPED, FLAT, HAND_BONES, lay, readHand, ROUND, type Grip, type Hand } from './hands'
+import { CORNER, CUPPED, FLAT, HAND_BONES, lay, readHand, ROUND, type Grip, type Hand } from './hands'
 import { BLOCKS } from '../sky/beam'
 import { journeymansHat } from './hat'
 import { JOURNEYMAN, lap, middle, paint, STARTING_LOOK, wardrobe, wears } from './wardrobe'
@@ -32,7 +32,7 @@ const mound = turned([[0.108, -0.006], [0.085, 0.012], [0.05, 0.036], [0.02, 0.0
 const filling = new THREE.CircleGeometry(0.098, 40).rotateX(-Math.PI / 2)
 
 /** Fades the figure out when the camera has to come very close. */
-export const figure = { shown: true }
+export const figure = { shown: true, off: { l: 9, r: 9 } }
 
 const ARM = /^(clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/
 const boneOf = (track: THREE.KeyframeTrack) => track.name.split('.')[0]!
@@ -224,7 +224,8 @@ export function Alchemist() {
           target.fingers.applyAxisAngle(UP, player.yaw)
           target.palm.applyAxisAngle(UP, player.yaw)
         }
-        lay(hands[s], target.hand, target.fingers, target.palm, target.pole, grip, weight)
+        // How far the palm still is from where it should be. A browser test reads it.
+        figure.off[s] = lay(hands[s], target.hand, target.fingers, target.palm, target.pole, grip, weight)
       }
       const busy = right > 0 ? motion.reach : 0
       if (hand) {
@@ -235,8 +236,8 @@ export function Alchemist() {
         else if (single) put(x, y - 0.002, z, [0.8, 0, -0.6], [0, 1, 0], CUPPED, w)
         // A bowl or a pail: a hand on either side.
         else if (hand.kind === 'ingredient' && hand.portion.ingredient !== 'vinegar') put(x + right * 0.098, y + 0.036, z, [-right * 0.12, 0, -1], [-right * 0.72, 0.7, 0], CUPPED, w)
-        // A crate: a hand under each end.
-        else if (several) put(x + right * 0.222, y + 0.052, z + 0.02, [-right * 0.1, 0, -1], [-right, 0.25, 0], CUPPED, w)
+        // A crate: a hand at each end, and the fingers round its front corners, where one can see that they hold it.
+        else if (several) put(x + right * 0.24, y + 0.06, z - 0.092, [right * 0.02, 0.05, -1], [-right, 0.08, 0], CORNER, w)
         else put(x + right * 0.092, y + 0.055, z, [-right * 0.1, 0, -1], [-right, 0.12, 0], CUPPED, w)
       }
       // With empty hands he leans on the shelf, and steadies the mortar while the other hand has the pestle.

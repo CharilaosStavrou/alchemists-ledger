@@ -119,7 +119,7 @@ export const en = {
         'Let it fall drop by drop, and pour cold water over the copper head. A running stream carries the dirt over.',
       ],
       ready: 'Stop when the flask is about two thirds full. The dregs come last.',
-      short: ['No grinding', 'Drop by drop', 'Cool the copper head', 'Stop before the dregs'],
+      short: ['Drop by drop', 'Cool the copper', 'Stop before the dregs'],
     },
   } satisfies Record<PotionId, { name: string; use: string; steps: string[]; ready: string; short: string[] }>,
 

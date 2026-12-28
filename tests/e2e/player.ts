@@ -176,7 +176,7 @@ export class Player {
     await this.stepBack()
   }
 
-  /** Strong flame to warm up, low flame to drip, stop at the red thread. */
+  /** Strong flame to warm up, low flame to drip, cold water over the copper head now and then, stop at the red thread. */
   async distil() {
     await this.goTo('alembic')
     await this.tool('Pour in').waitFor()
@@ -190,6 +190,7 @@ export class Player {
       const wanted = temp < 84 ? 10 : temp > 99 ? 3 : temp > 97 ? 5 : 6
       for (; flame > wanted; flame--) await this.key('ArrowDown')
       for (; flame < wanted; flame++) await this.key('ArrowUp')
+      if (i % 14 === 13 && (await this.tool('Cool the head').count())) await this.key('1')
       await this.page.waitForTimeout(400)
     }
     await expect(ready).toHaveCount(1)

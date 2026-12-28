@@ -108,7 +108,7 @@ Add these to the address. All but `?fps` alone open the workshop at once with a 
 - **The clock** runs only while you walk about. At a station, in the Ledger, in a letter or in a menu it stands still. Sit down on the stool by the fire to let the hours pass.
 - **Every brew takes hours.** Nothing hurries you while you brew. When the bottle is filled, the hours go by at once: two for a Fever Draught, one and a half for a Field Tonic, three for Rust Remover. The shelf says so before you begin, and what the clock will show by then. A day holds about four brews. Whatever else is in the pot or the still waits as it is, and brewing at night costs nothing but sleep.
 - **The sky** stays clear until your first potion is delivered. After that the weather changes in spells of a few hours, worked out from a seed that is saved, so a saved game goes on with the weather it had.
-- **Rain** makes the firewood damp. Set logs beside the hearth to dry. **Strong wind** pulls the fire up and down. Pull the brass chain beside the pot to half-close the damper; the game points it out the first time. Under a clear sky a brew can be perfect, in rain and wind masterful, and in a storm still good, and a test proves it.
+- **Rain** makes the firewood damp. Set logs beside the hearth to dry. **Strong wind** pulls the fire up and down. Pull the brass chain beside the pot to half-close the damper; the game points it out the first time. A quality of 100 is possible in every weather, and a test proves it. In a storm it takes dry logs, the damper and a very steady hand.
 
 ## The square
 
@@ -146,14 +146,14 @@ The workshop is built in Blender from CC0 scans and textures and from shapes mad
 
 ## How a brew works
 
-The simulation is plain TypeScript in `src/sim`. It runs in fixed steps of 1/30 s, has no randomness and knows nothing about the graphics. The weather enters as an input: how damp the wood is, and what the wind does to the fire. In still, dry air the results are exactly those from before there was weather. It is a game model inspired by real unit operations, not a measurement.
+The simulation is plain TypeScript in `src/sim`. It runs in fixed steps of 1/30 s, has no randomness and knows nothing about the graphics. The weather enters as an input: how damp the wood is, and what the wind does to the fire. In still, dry air the pot gives exactly the results from before there was weather. It is a game model inspired by real unit operations, not a measurement.
 
 - **Extraction** is first order, dE/dt = k (1 − E). The rate constant k follows an Arrhenius law and grows with fineness.
 - **The cauldron** has two heat capacities, iron and liquid, so heat arrives late and leaves late. Above a limit the brew spoils.
-- **The alembic** balances the flame against heat loss and vaporisation. A fast vapour carries dirt over, and the last part brings the dregs.
+- **The alembic** balances the flame against heat loss and vaporisation. A fast vapour carries dirt over, and the last part brings the dregs. A ladle of cold water over the copper head turns more of the vapour into drops, until the copper is warm again.
 - **Quality** is a weighted geometric mean of strength, purity and proportions, so one part that failed cannot hide behind the others.
-- **The last points are the hardest.** Each part is measured against the best brew that is possible at all, and the nearer to it, the more every step counts. Careless work lands between 65 and 80, good work between 80 and 92. The label always says what to change, and for a very good brew what the last points are missing.
-- **A larger batch** has the same fire under more liquid. It heats and cools more slowly, loses more heat and wants more wood. Nobody can stir it well enough, so its bottom is hotter than the glass shows, and spoils first. More in the mortar is ground more slowly. A full still gives little more vapour from much more vinegar, wants a lower flame, and spits when it is hurried. A single bottle behaves exactly as before.
+- **The last points are the hardest.** Each part is measured against the best brew that is possible at all, and the nearer to it, the more every step counts. Careless work lands between 65 and 80, good work between 80 and 92. Below 40 comes only what is really lost: a burnt pot, a still that ran wild, the wrong vessel. The game warns before that happens, and the label says what went wrong. For a very good brew it says what the last points are missing.
+- **A larger batch** has the same fire under more liquid. It heats and cools more slowly, loses more heat and wants more wood. Nobody can stir it well enough, so its bottom is hotter than the glass shows, and spoils first. More in the mortar is ground more slowly. A full still gives little more vapour from much more vinegar, wants a lower flame, spits when it is hurried, and has more dregs at its end. A test lets three players brew every potion with and without the things from Bram, and each larger batch has to come out a little worse. A single bottle behaves exactly as before.
 
 Every balance value is in [`src/data/balance.ts`](src/data/balance.ts). A test tries thousands of fixed "lazy" routines on all three potions and fails if any single one scores above 70 on all of them.
 

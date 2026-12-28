@@ -136,6 +136,8 @@ test('one batch fills two bottles, and the hours go by', async ({ page }) => {
     expect(now.hand).toMatchObject({ kind: 'bottle', count: 2 })
     expect(now.world.time - time).toBeGreaterThan(2.5)
     await expect(page.locator('.holding')).toContainText('2 bottles of Fever Draught')
+    // Both hands are at the crate, and not only near it.
+    await expect.poll(() => page.evaluate(() => Object.values((window as unknown as { ledger: { figure: { off: { l: number; r: number } } } }).ledger.figure.off).every((off) => off < 0.015)), { timeout: 20_000 }).toBe(true)
   })
   await player.sendTo('Marta')
   const { trade, hand } = await game(page)
