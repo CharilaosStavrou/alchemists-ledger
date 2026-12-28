@@ -157,10 +157,11 @@ def thread(path, r, tint=(1.7, 1.45, 1.05), move=0.0):
 
 
 # ---------------------------------------------------------------- hair
-def strands(roots, normals, ways, lengths, r, wide=(.006, .010), steps=3, bend=.5, tint=(1, 1, 1), box=(0, 0, 1, 1), cells=4, dip=.0015, thin=.45, loose=.10, curl=0.0):
+def strands(roots, normals, ways, lengths, r, wide=(.006, .010), steps=3, bend=.5, tint=(1, 1, 1), box=(0, 0, 1, 1), cells=4, dip=.0015, thin=.45, loose=.10, curl=0.0, root=.55):
     """
     Hair as thin cards, each with many painted strands on it. roots, normals and ways are arrays of points and directions.
     Every card leaves the skin along its way, and falls the farther it goes. box: where its picture lies, u v to u v, split into cells.
+    root: how bright a hair is where it leaves the skin, next to its tip.
     Returns the piece, and which root each point belongs to. Give the result to rounded() before it goes to the game.
     """
     v, f, uv, c, who = [], [], [], [], []
@@ -180,7 +181,7 @@ def strands(roots, normals, ways, lengths, r, wide=(.006, .010), steps=3, bend=.
             half = w * (1 - thin * t)
             base = len(v)
             for s in (-1, 1):
-                v.append(q + side * s * half); c.append(shade * (.55 + .45 * min(1, t * 1.6))); who.append(k)
+                v.append(q + side * s * half); c.append(shade * (root + (1 - root) * min(1, t * 1.6))); who.append(k)
             if i:
                 a = base - 2
                 f.append((a, a + 1, base + 1, base))

@@ -318,6 +318,20 @@ grown.w = np.zeros((len(grown.p.v), len(M.bones))); grown.w[:, M.bones.index('he
 roots = np.concatenate([hair.v, brow.v])
 grown.shapes = ride(roots)
 ALL['body/beard'] = (grown, 'smithhair')
+# The Low setting has a beard of its own: less than a third of the locks, each twice as wide. A part of the fine ones would not do.
+# There would be gaps between them, and in the gaps the dark coat beneath. So here the lower coat is as grey as the upper one, and
+# the roots are not dark. Its dice are its own, so that nothing else on him changes.
+dice, R = R, np.random.default_rng(77)
+low_coats = [
+    grow(full, 560, (.0105, .0165), lambda at, over, k: np.where(over, .014, .012 + .011 * low_at(at) + .013 * chin_at(at)) * ragged(len(at)), 2, bend=.6, tint=((.36, .32, .285), (.56, .515, .465)), box=STRANDS, cells=6, curl=.15, root=.78),
+    grow(rim_on, 620, (.0045, .0085), lambda at, over, k: (.005 + .0085 * k) * ragged(len(at)), 1, bend=.35, tint=((.32, .275, .24), (.58, .53, .475)), box=SINGLE, cells=10, up=.16, dip=.0006, root=.8),
+    grow(full, 760, (.0080, .0130), lambda at, over, k: np.where(over, .020, .014 + .015 * low_at(at) + .021 * chin_at(at)) * ragged(len(at)) * (.45 + .55 * np.clip(k * 1.6, 0, 1)), 3, least=.10, bend=.7, tint=GREY, box=STRANDS, cells=6, curl=.26, up=.62, root=.74),
+]
+R = dice
+low_beard = Skin.__new__(Skin); low_beard.p = join([*low_coats, brow]); low_beard.p.soft = np.vstack([*(p_.soft for p_ in low_coats), brow_soft])
+low_beard.w = np.zeros((len(low_beard.p.v), len(M.bones))); low_beard.w[:, M.bones.index('head')] = 1
+low_beard.shapes = ride(low_beard.p.v)
+ALL['low/body/beard'] = (low_beard, 'smithhair')
 say('strands', len(hair.f), len(brow.f))
 # Where the skin is painted: stubble, cropped scalp, brows; the red of a face that looks into fire all day; soot.
 def spot(p, at, r):
@@ -652,7 +666,8 @@ def bake(what, samples):
     im.filepath_raw = f'{OUT}/{what}.png'; im.file_format = 'PNG'; im.save()
 
 
-made['body/beard'].hide_render = made['body/lashes'].hide_render = True
+for n in ('body/beard', 'low/body/beard', 'body/lashes'):
+    made[n].hide_render = True
 bake('skin', 4); bake('masks', 4); bake('marks', 4); bake('ao', 64)
 made['body/beard'].hide_render = made['body/lashes'].hide_render = False
 for n in ('body/head', 'body/arms'):

@@ -47,6 +47,8 @@ const PAINT: Record<string, [string, THREE.MeshStandardMaterialParameters?]> = {
 }
 /** Hair is drawn twice: first what is dense, sharp and in front of what lies behind it, then once more its thin ends, as faint as they are. */
 const FRINGE: THREE.MeshStandardMaterialParameters = { color: WARM, roughness: 0.82, envMapIntensity: 0.5, transparent: true, depthWrite: false, alphaTest: 0.02, side: THREE.DoubleSide }
+/** Low has no film curve to hold back what is bright: the same grey would be white there. */
+const ON_LOW: THREE.MeshStandardMaterialParameters = { color: WARM.clone().multiplyScalar(0.6) }
 const SHAPES = ['blink', 'smile', 'frown', 'raise', 'open', 'round'] as const
 type Shape = (typeof SHAPES)[number]
 const FIST: Grip = { finger: [0.9, 1.15, 0.75], thumb: [0.45, 0.4, 0.45] }
@@ -94,7 +96,7 @@ function usePerson(level: Level) {
     return { scene, bones, hands, ahead, eyes, bent, mixer, stand: play('stand'), walk: play('walk'), talk: play('talk'), sit: play('sit') }
   }, [gltf])
   const worn = useMemo(() => meshesOf<THREE.SkinnedMesh>(gltf.scene, level), [gltf, level])
-  const paints = useMemo(() => worn.map(({ name }) => movingMaterial(PAINT[name]![0], level, PAINT[name]![1], undefined, true, undefined, shelter)), [worn, level])
+  const paints = useMemo(() => worn.map(({ name }) => movingMaterial(PAINT[name]![0], level, { ...PAINT[name]![1], ...(level === 'low' && name === 'body/beard' ? ON_LOW : {}) }, undefined, true, undefined, shelter)), [worn, level])
   useEffect(() => {
     for (const l of ['high', 'low'] as const) for (const { mesh } of meshesOf<THREE.SkinnedMesh>(gltf.scene, l)) mesh.visible = false
     worn.forEach(({ name, mesh }, i) => {
@@ -102,15 +104,13 @@ function usePerson(level: Level) {
       mesh.layers.disable(BLOCKS)
     })
     const beard = worn.find(({ name }) => name === 'body/beard')!.mesh
-    const fringe = level === 'low' ? null : new THREE.SkinnedMesh(beard.geometry, movingMaterial('smithhair', level, FRINGE, undefined, true, undefined, shelter))
-    if (fringe) {
-      fringe.bind(beard.skeleton, beard.bindMatrix)
-      fringe.position.copy(beard.position)
-      fringe.quaternion.copy(beard.quaternion)
-      fringe.scale.copy(beard.scale)
-      Object.assign(fringe, { frustumCulled: false, renderOrder: 2, morphTargetDictionary: beard.morphTargetDictionary, morphTargetInfluences: beard.morphTargetInfluences })
-      beard.parent!.add(fringe)
-    }
+    const fringe = new THREE.SkinnedMesh(beard.geometry, movingMaterial('smithhair', level, level === 'low' ? { ...FRINGE, ...ON_LOW } : FRINGE, undefined, true, undefined, shelter))
+    fringe.bind(beard.skeleton, beard.bindMatrix)
+    fringe.position.copy(beard.position)
+    fringe.quaternion.copy(beard.quaternion)
+    fringe.scale.copy(beard.scale)
+    Object.assign(fringe, { frustumCulled: false, renderOrder: 2, morphTargetDictionary: beard.morphTargetDictionary, morphTargetInfluences: beard.morphTargetInfluences })
+    beard.parent!.add(fringe)
     if (level !== 'low')
       for (const { name, mesh } of meshesOf<THREE.SkinnedMesh>(gltf.scene, 'low')) {
         if (/lashes|eyes|teeth|buckle/.test(name)) continue
@@ -119,8 +119,8 @@ function usePerson(level: Level) {
       }
     return () => {
       paints.forEach((p) => p.dispose())
-      fringe?.removeFromParent()
-      ;(fringe?.material as THREE.Material | undefined)?.dispose()
+      fringe.removeFromParent()
+      ;(fringe.material as THREE.Material).dispose()
     }
   }, [gltf, worn, paints, level])
   const faces = useMemo(() => worn.filter(({ mesh }) => mesh.morphTargetDictionary).map(({ mesh }) => mesh), [worn])
