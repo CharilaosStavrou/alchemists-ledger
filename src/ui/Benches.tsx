@@ -20,6 +20,7 @@ import {
   emptyHands,
   firstDays,
   gearNow,
+  lateWishes,
   goalsFor,
   type Goal,
   leaveStation,
@@ -391,12 +392,18 @@ function FiresideBench() {
   const may = useGame(mayRest)
   const lit = useGame((s) => s.brewery.cauldron.fire > 0.2)
   const part = useGame((s) => partOf(s.world.time))
-  const { morning, dayEnd } = BALANCE.day
+  const wishes = useGame((s) => lateWishes(s).join())
+  const { morning, dayEnd, parts } = BALANCE.day
   const toMorning = { label: text.morning, run: () => restUntil(morning), disabled: resting || !may }
   const toEvening = { label: text.evening, run: () => restUntil(dayEnd), disabled: resting || !may }
   // The one that comes next is the main one.
   const [first, second] = part === 'dawn' || part === 'day' ? [toEvening, toMorning] : [toMorning, toEvening]
-  return <Bench says={!may ? text.brewing : resting ? `${text.resting} ${t.day[part]}.` : lit ? text.invites : text.embers} tools={[{ key: 'E', ...first, main: true }, { key: '2', ...second }]} back={text.up} />
+  return <Bench says={!may ? text.brewing : resting ? `${text.resting} ${t.day[part]}.` : lit ? text.invites : text.embers} tools={[
+        { key: 'E', ...first, main: true },
+        { key: '2', ...second },
+        // A little after it has begun, so that he does not miss it by a minute.
+        ...(['dusk', 'night'] as const).filter((p) => wishes.includes(p)).map((p, i) => ({ key: String(3 + i), label: text[p], run: () => restUntil(parts[p] + 0.1), disabled: resting || !may })),
+      ]} back={text.up} />
 }
 
 /** Once the letters come every morning: everybody who would take this bottle, the one that he has on his bench first. */

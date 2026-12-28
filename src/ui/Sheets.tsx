@@ -1,5 +1,5 @@
 /** The papers that arrive during play: a label for each bottle, and letters back. */
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BALANCE } from '../data/balance'
 import { t } from '../i18n'
 import { gradeOf, type BrewNote, type BrewReport } from '../sim/scoring'
@@ -13,11 +13,13 @@ import { signed } from './Orders'
 /** A sheet of paper over a darkened room. The main button takes the focus, so Enter works. */
 export function Sheet({ className, label, children, late = false }: { className: string; label: string; children: ReactNode; late?: boolean | 'rare' }) {
   const paper = useRef<HTMLDivElement>(null)
+  /** Whoever has seen the tail often enough clicks, and has the label at once. */
+  const [waits, setWaits] = useState(late === 'rare')
   useEffect(() => {
     paper.current?.querySelector<HTMLElement>('.board.main, .board')?.focus({ preventScroll: true })
   }, [])
   return (
-    <div className={`veil${late === 'rare' ? ' is-rare' : late ? ' is-late' : ''}`}>
+    <div className={`veil${waits ? ' is-rare' : late === true ? ' is-late' : ''}`} onPointerDown={() => setWaits(false)}>
       <div className={`sheet on-paper ${className}`} role="dialog" aria-modal="true" aria-label={label} ref={paper}>
         {children}
       </div>

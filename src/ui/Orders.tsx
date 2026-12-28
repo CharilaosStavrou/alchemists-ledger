@@ -1,5 +1,5 @@
 /** The pages of the Ledger that came with the orders: the letters, the purse, and what he has learned. */
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { POTION_IDS, type PotionId } from '../data/balance'
 import { type LetterId, THINGS, TRADE, type ThingId } from '../data/trade'
 import { t } from '../i18n'
@@ -17,6 +17,8 @@ export const orderOf = (o: Pick<Order, 'id' | 'wants'>): string => t.orders.what
 
 function OrderLetter({ order, today, chosen }: { order: Order; today: number; chosen: boolean }) {
   const { least, price, days } = TRADE.letters[order.id]
+  // To say no takes two clicks, because the letter does not come back.
+  const [sure, setSure] = useState(false)
   const late = lateDays(order, today)
   const wish = wishOf(order)
   const whim = whimOf(order)
@@ -46,8 +48,8 @@ function OrderLetter({ order, today, chosen }: { order: Order; today: number; ch
           {chosen ? t.orders.chosen : t.orders.choose}
         </button>
         {mayDecline(order) && (
-          <button type="button" className="option is-quiet" onClick={() => declineOrder(order.id)}>
-            {t.orders.decline}
+          <button type="button" className="option is-quiet" onClick={() => (sure ? declineOrder(order.id) : setSure(true))} onBlur={() => setSure(false)}>
+            {sure ? t.orders.declineSure : t.orders.decline}
           </button>
         )}
       </div>

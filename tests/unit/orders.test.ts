@@ -6,7 +6,7 @@ import { olderTrade, parseSave, SAVE_VERSION, strangers } from '../../src/save/s
 import { newBrewery } from '../../src/sim/brewery'
 import { scoreBrew } from '../../src/sim/scoring'
 import { newWorld } from '../../src/sim/weather'
-import { advanceWorld, buyThing, closeAnswer, closeReply, counterOpen, finishClosing, finishRising, goalsFor, greetBram, handOver, isPaused, lookAtCounter, nextLine, openLedger, sendBottle, sendOff, turnTo, useGame, type GameState } from '../../src/state/game'
+import { advanceWorld, buyThing, closeAnswer, closeReply, counterOpen, finishClosing, finishRising, goalsFor, greetBram, handOver, isPaused, lateWishes, lookAtCounter, nextLine, openLedger, sendBottle, sendOff, turnTo, useGame, type GameState } from '../../src/state/game'
 import { nextHint } from '../../src/state/guide'
 import { newProgress } from '../../src/state/progress'
 import { pointsFor } from '../../src/trade/levels'
@@ -44,6 +44,14 @@ describe('a day with orders', () => {
     openLedger('requests')
     expect(get().trade.unread).toBe(false)
     expect(nextHint({ ...get() })).toBeNull()
+  })
+
+  it('lets him wait by the fire for dusk or night, but only when somebody wishes for it', () => {
+    expect(lateWishes(get())).toEqual([])
+    set({ trade: { ...newTrade(4), day: 1, open: [order('marta5'), order('elsa6'), order('marta3')] } })
+    expect(lateWishes(get())).toEqual(['dusk', 'night'])
+    set({ world: { ...get().world, time: 24 + 22 } })
+    expect(lateWishes(get())).toEqual(['dusk'])
   })
 
   it('says so when everything is answered, but never while he is busy', () => {

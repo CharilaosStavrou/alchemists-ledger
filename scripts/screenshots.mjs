@@ -16,6 +16,11 @@ const ledger = { station: null, ledger: 'recipes' }
 
 const outside = (hour, weather) => ({ time: 24 + hour, weather, before: weather, begun: true, since: 0, until: 1e6, damp: weather === 'rain' || weather === 'storm' ? 1 : 0 })
 
+/** Somebody who has been at it for a few days. */
+const order = (id, wants, sent = [], more = {}) => ({ id, day: 5, wants, sent, ...more })
+const all = ['mortar', 'rack', 'marks', 'bellows', 'coil', 'cauldron']
+const trade = { seed: 1, day: 5, points: 620, made: 1, coins: 147, owned: ['mortar', 'rack'], open: [order('marta5', 2, [81]), order('tobias4', 1), order('elsa10', 1)], chosen: 'tobias4', past: ['marta1'], gone: [], wrote: {}, unread: false, work: null, book: [{ day: 5, what: 'elsa3', pennies: 8 }, { day: 4, what: 'rack', pennies: -40 }, { day: 4, what: 'marta2', pennies: 9 }, { day: 3, what: 'bram3', pennies: 17 }, { day: 2, what: 'mortar', pennies: -18 }] }
+
 const scenes = {
   title: { phase: 'title' },
   intro: { phase: 'intro' },
@@ -51,6 +56,13 @@ const scenes = {
   bench: { place: 'square', stand: { x: -5.2, z: 6.4, yaw: 1.9 }, world: outside(18.9, 'clear'), at: [[-6.95, 1.35, 6.75], [-8.45, 0.86, 8.4], 46] },
   'square-storm': { place: 'square', stand: { x: 1.2, z: 6.2, yaw: Math.PI + 0.12 }, world: outside(14, 'storm') },
   'square-night': { place: 'square', stand: { x: 0.6, z: 8.6, yaw: Math.PI / 2 + 0.75 }, world: outside(21.6, 'clear') },
+  orders: { ...ledger, ledger: 'requests', trade },
+  purse: { ...ledger, ledger: 'purse', trade },
+  rank: { ledger: 'rank', trade },
+  thanks: { trade, answer: { inPerson: false, answer: { kind: 'done', id: 'marta5', sent: [81, 93], points: 93, lateDays: 0, kept: true, bill: { bottles: 12, better: 4, wish: 4, late: 0, total: 20 } } } },
+  things: { trade: { ...trade, owned: all }, brewery: { ...pot({ temp: 88, fire: 0.9 }), ...still() }, stand: { x: 2.4, z: 1.9, yaw: 0 }, world: outside(16.5, 'clear'), at: [[0.75, 1.62, 1.05], [-0.1, 0.72, -1.7], 62] },
+  journeyman: { trade, risen: { from: 3, to: 4, rank: 'journeyman' }, stand: { x: 0.83, z: 1.82, yaw: 0.4 }, world: outside(16.5, 'clear') },
+  counter: { place: 'square', near: 1.2, world: outside(10.4, 'clear'), trade, talk: { lines: ['clear', 'counter', 'bye'], at: 1, counter: { sold: null } } },
   closing: { closing: 'showing', brewery: pot({ temp: 60, fire: 0.6 }) },
 }
 
@@ -76,14 +88,14 @@ for (const [name, scene] of Object.entries(scenes)) {
   await page.evaluate(
     ([start, scene]) => {
       const { useGame, player, view, closeUp, STATIONS } = window.ledger
-      const { at, stand, near: _near, work: _work, ...shown } = scene
+      const { at, stand, near: _near, work: _work, trade, ...shown } = scene
       closeUp.at = at ? { eye: at[0], to: at[1], fov: at[2] } : null
       const clean = JSON.parse(start)
       for (const r of Object.values(clean.progress.requests)) r.read = true
       const s = stand ? stand : scene.station ? STATIONS[scene.station].stand : { x: 0.25, z: 0.95, yaw: 0.62 }
       Object.assign(player, s)
       Object.assign(view, { yaw: s.yaw, pitch: 0.24, sinceLook: 0 })
-      useGame.setState({ ...clean, phase: 'play', ...shown, world: { ...clean.world, ...scene.world }, brewery: { ...clean.brewery, ...scene.brewery }, progress: { ...clean.progress, ...scene.progress } })
+      useGame.setState({ ...clean, phase: 'play', ...shown, world: { ...clean.world, ...scene.world }, brewery: { ...clean.brewery, ...scene.brewery }, progress: { ...clean.progress, ...scene.progress }, trade: { ...clean.trade, ...trade } })
     },
     [start, scene],
   )

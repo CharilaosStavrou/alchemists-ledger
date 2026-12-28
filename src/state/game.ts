@@ -13,7 +13,7 @@ import type { Outside } from '../sim/types'
 import { airOf, gustAt, letWeatherIn, newWorld, passTime, type Weather, type World } from '../sim/weather'
 import { newMorning } from '../trade/mornings'
 import { mailDay } from '../trade/today'
-import { type Answer, type Bottle, buy, chapelTakes, choose, decline, firstDelivery, giveAway, levelNow, mayBuy, newTrade, type Now, ordersFor, type Risen, sendTo, sendWork, type Sent, type Trade, workNeeds } from '../trade/trade'
+import { type Answer, type Bottle, buy, chapelTakes, choose, decline, firstDelivery, giveAway, levelNow, mayBuy, newTrade, type Now, ordersFor, type Risen, sendTo, sendWork, type Sent, type Trade, wishOf, workNeeds } from '../trade/trade'
 import { browserStorage, clearSave, loadSave, olderTrade, olderWorld, storeSave, strangers, type Folk, type SaveData } from '../save/save'
 import { DOOR, isStation, type Nearby, type Place, SPAWN, type StationId } from '../world/layout'
 import { placePlayer, player, pulse } from '../world/runtime'
@@ -25,7 +25,7 @@ import { allFulfilled, deliver, newProgress, noteBrew, readRequests, received, t
 export type Phase = 'title' | 'intro' | 'play'
 export type LedgerPage = 'recipes' | 'requests' | 'notes' | 'purse' | 'rank'
 /** A line that stands on the screen for a few seconds, and then goes by itself. */
-export type Notice = 'brewLeft' | 'brewBack' | 'doorStuck' | 'oneMore' | 'twoMore' | 'chapel' | 'workWaits' | 'ready'
+export type Notice = 'brewLeft' | 'brewBack' | 'doorStuck' | 'oneMore' | 'twoMore' | 'bramMore' | 'chapel' | 'workWaits' | 'ready'
 
 export interface GameState {
   phase: Phase
@@ -193,8 +193,10 @@ export const leaveStation = (): void => set({ station: null, rest: null })
 export function openLedger(page?: LedgerPage): void {
   const s = get()
   if (s.phase !== 'play' || s.settingsOpen || s.result || s.reply || s.answer || s.closing === 'showing' || s.talk || s.passing || s.risen?.rank) return
-  set({ ledger: page ?? 'recipes' })
-  if (page === 'requests') turnTo('requests')
+  // With new letters on the desk, the book falls open where they are written down.
+  const wanted = page ?? (s.trade.unread ? 'requests' : 'recipes')
+  set({ ledger: wanted })
+  if (wanted === 'requests') turnTo('requests')
 }
 
 export function turnTo(page: LedgerPage): void {
@@ -516,7 +518,7 @@ export function sendOff(goal: Goal, inPerson = false): void {
   if (answer.kind === 'done' || answer.kind === 'judged') set({ ...rest, answer: { answer, inPerson } })
   else {
     // Nothing comes back yet, so nothing has to be put away.
-    set({ ...rest, station: null, notice: answer.kind === 'chapel' ? 'chapel' : answer.kind === 'waits' ? 'workWaits' : answer.left === 1 ? 'oneMore' : 'twoMore' })
+    set({ ...rest, station: null, notice: answer.kind === 'chapel' ? 'chapel' : answer.kind === 'waits' ? 'workWaits' : inPerson ? 'bramMore' : answer.left === 1 ? 'oneMore' : 'twoMore' })
     rise()
   }
   saveNow()
@@ -529,8 +531,6 @@ export function handOver(): void {
   if (!order) return
   if (order === 'first') sendBottle(true)
   else sendOff({ to: 'order', id: order }, true)
-  // For part of an order there is no thanks yet. He nods, and the talk goes on.
-  if (get().answer === null && get().reply === null) saveNow()
 }
 
 /** The letters are put away. Now there is time for what he has learned. */
@@ -622,6 +622,10 @@ export function advanceWorld(seconds: number): void {
 
 /** Nobody falls asleep next to a brew that still needs them. */
 export const mayRest = (s: GameState): boolean => s.brewery.cauldron.charge === null && s.brewery.alembic.charge === null
+
+/** Dusk and night, if somebody has asked for a bottle at that hour and it is not there yet. Otherwise nobody needs to wait for them. */
+export const lateWishes = ({ trade, world }: Pick<GameState, 'trade' | 'world'>): ('dusk' | 'night')[] =>
+  (['dusk', 'night'] as const).filter((part) => partOf(world.time) !== part && trade.open.some((o) => wishOf(o) === part))
 
 /** Sits by the fire until the clock shows this hour. */
 export function restUntil(hour: number): void {
