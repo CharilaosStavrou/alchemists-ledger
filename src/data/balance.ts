@@ -437,7 +437,7 @@ export const BALANCE = {
       grindRate: 0.15,
       idealGrind: [0.24, 0.46],
       cleanest: 0.979,
-      strict: 0.34,
+      strict: 0.24,
       cloudAbove: 0.52,
       cloudMax: 0.5,
       cauldron: {
@@ -486,7 +486,7 @@ export const BALANCE = {
       grindRate: 0.115,
       idealGrind: [0.5, 0.68],
       cleanest: 0.9718,
-      strict: 0.4,
+      strict: 0.28,
       cloudAbove: 0.74,
       cloudMax: 0.42,
       cauldron: {

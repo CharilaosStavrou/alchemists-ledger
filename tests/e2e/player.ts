@@ -216,10 +216,10 @@ export class Player {
   }
 
   /** One look at the fire: a log more or a log less, so that it stays between the two marks. */
-  private async tend(low: number, high: number, holding: number) {
+  private async tend(low: number, high: number, holding: number, most = 5) {
     const temp = await this.temperature()
     const logs = Number(await this.page.getByRole('meter', { name: 'Wood on the fire' }).getAttribute('aria-valuenow'))
-    const wanted = temp < low - 14 ? 5 : temp < low ? holding + 0.8 : temp > high ? holding - 1.2 : holding
+    const wanted = temp < low - 14 ? most : temp < low ? holding + 0.8 : temp > high ? holding - 1.2 : holding
     if (logs < wanted - 0.5) await this.key('3')
     else if (logs > wanted + 0.5) await this.key('4')
     else await this.page.waitForTimeout(250)
@@ -229,7 +229,7 @@ export class Player {
    * A recipe of Elsa, made for the first time: he does what the line at the edge of the screen tells him, and nothing else.
    * `steps` says what each hint asks for, by its first words.
    */
-  async follow(ladles: number, fire: readonly [low: number, high: number, holding: number], steps: Readonly<Record<string, () => Promise<unknown>>>) {
+  async follow(ladles: number, fire: readonly [low: number, high: number, holding: number, most?: number], steps: Readonly<Record<string, () => Promise<unknown>>>) {
     await this.goTo('cauldron')
     await this.tool('Tip in').waitFor()
     await this.key('2')
@@ -269,7 +269,7 @@ export class Player {
     // He watches how far the jar leans: well over at first, and less and less as it gets empty.
     for (let i = 0; i < 900; i++) {
       const [poured, leans] = await jar.evaluate((glass) => [Number(glass.getAttribute('data-poured')), Number(/rotate\(([\d.]+)/.exec(glass.querySelector('g')!.getAttribute('transform')!)![1])] as const)
-      if (poured > 0.84) break
+      if (poured > 0.865) break
       const wanted = poured < 0.45 ? 14 : 14 - ((poured - 0.45) / 0.45) * 8
       if (leans < wanted) await this.page.keyboard.down('Space')
       else await this.page.keyboard.up('Space')

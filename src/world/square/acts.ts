@@ -212,7 +212,7 @@ export function workHands(d: Doing, { m, busy, talking, sitting, t, dt, bones, h
     const { top } = INN.tables[0]
     const a = s * 4.2
     seen.rag = true
-    here(m, rag.goal, 0.43 + 0.06 * Math.cos(a) + 0.02 * Math.sin(s * 0.8), 0.10 + 0.11 * Math.sin(a), top + 0.006)
+    here(m, rag.goal, 0.375 + 0.05 * Math.cos(a) + 0.015 * Math.sin(s * 0.8), 0.145 + 0.09 * Math.sin(a), top + 0.006)
     aim(rag.face, along.copy(forward).addScaledVector(right, 0.2), UP)
     glide(rag, 16, dt, d.first)
     out('r', 0.2)

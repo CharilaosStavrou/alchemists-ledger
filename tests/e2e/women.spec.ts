@@ -95,7 +95,8 @@ test('learns a recipe from Elsa, buys wax from Marta, hears the news, and sits a
   await expect(ledger).toContainText('Comfrey Balm')
   await expect(ledger).toContainText('I learned this from Elsa')
   await page.getByRole('tab', { name: 'Purse' }).click()
-  await expect(page.locator('.book')).toContainText('Elsa')
+  await expect(page.locator('.book').first()).toContainText('Learned from Elsa')
+  await expect(page.locator('.stock')).toContainText('Beeswax')
   expect(problems).toEqual([])
 })
 
@@ -123,7 +124,7 @@ test('makes a Comfrey Balm for the first time, step by step as he is told', asyn
   const player = await resume(page, learned('comfreyBalm'))
   await player.take(4, 3)
   await player.grindTo(0.3)
-  const said = await player.follow(4, [67, 76, 2], {
+  const said = await player.follow(4, [67, 76, 1.8, 3], {
     'Now the wax': () => player.key('2'),
     'Everything is drawn out': player.coolDown,
     'It begins to set': player.stir,
@@ -134,14 +135,14 @@ test('makes a Comfrey Balm for the first time, step by step as he is told', asyn
   })
   expect(said).toEqual(expect.arrayContaining(['Now the wax', 'Everything is drawn out', 'It begins to set']))
   // Whoever only does what he is told makes a good one the first time. A better one takes practice.
-  expect(await player.bottle(), player.label).toBeGreaterThanOrEqual(62)
+  expect(await player.bottle(), player.label).toBeGreaterThanOrEqual(75)
   console.log(player.label)
 })
 
 test('makes a Sleep Cordial for the first time, under a lid and through the settling jar', async ({ page }) => {
   const player = await resume(page, learned('sleepCordial'))
   await player.take(4, 3)
-  const said = await player.follow(4, [60, 68, 1.6], {
+  const said = await player.follow(4, [60, 67, 1.1, 2], {
     'Add 1 root of valerian': async () => {
       await player.key('2')
       await page.waitForTimeout(200)
