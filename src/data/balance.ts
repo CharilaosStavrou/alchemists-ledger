@@ -274,7 +274,7 @@ export const BALANCE = {
     fades: 1.1,
     catches: 0.35,
     /** Each further bottle in the pot takes this much of its effect away. */
-    larger: 0.1,
+    larger: 0.08,
   },
 
   /** Comfrey Balm: wax melts into the brew, and sets again as that cools. */
@@ -342,15 +342,19 @@ export const BALANCE = {
     strongest: 0.16,
     /** Seconds until most of a pinch has turned the colour. */
     bites: 3.2,
+    /** How much longer that takes in a fuller pot, as a power of the bottles. */
+    slower: 0.05,
     /** More than so many loose pinches for one bottle clot, and that clouds it. */
     loose: 1.45,
     fuller: 0.92,
     clots: 0.045,
+    /** Share of the iron that clots at the edge of a fuller pot, for each further bottle, however slowly it goes in. */
+    edges: 0.008,
     /** From this share of the iron on it is as black as it gets, and from here it turns brown and harsh. */
     black: 0.9,
     harsh: 1.14,
     /** How harsh, for each further part, and how much paler with too little. */
-    burns: 1.5,
+    burns: 1.2,
     pale: 1.15,
   },
 
@@ -432,8 +436,8 @@ export const BALANCE = {
       liquid: false,
       grindRate: 0.15,
       idealGrind: [0.24, 0.46],
-      cleanest: 0.968,
-      strict: 0.3,
+      cleanest: 0.979,
+      strict: 0.34,
       cloudAbove: 0.52,
       cloudMax: 0.5,
       cauldron: {
@@ -481,7 +485,7 @@ export const BALANCE = {
       liquid: false,
       grindRate: 0.115,
       idealGrind: [0.5, 0.68],
-      cleanest: 0.969,
+      cleanest: 0.9718,
       strict: 0.4,
       cloudAbove: 0.74,
       cloudMax: 0.42,
@@ -494,7 +498,7 @@ export const BALANCE = {
         bitterRate: 0.0013,
         bitterActivation: 60_000,
         spoilAbove: 97.5,
-        spoilRate: 0.09,
+        spoilRate: 0.07,
         residue: 0,
         settles: 0.03,
       },

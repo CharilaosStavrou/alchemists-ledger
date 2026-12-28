@@ -96,7 +96,10 @@ export function stepCraft(s: CauldronState, before: number, beyond: number, dt: 
       const bottles = 1 + beyond
       const over = Math.max(0, loose - ink.loose * bottles ** ink.fuller) / bottles
       if (over > 0) c.clots = clamp(c.clots + ink.clots * over * dt)
-      c.bitten += loose * (1 - Math.exp(-dt / ink.bites))
+      const bite = loose * (1 - Math.exp(-dt / (ink.bites * bottles ** ink.slower)))
+      c.bitten += bite
+      // And however careful he is, a little of each pinch clots at the edge, where no stick stirs it in.
+      c.clots = clamp(c.clots + (ink.edges * beyond * bite) / Math.max(0.5, ironWanted(s)))
     }
   }
   return { ...s, craft: c }

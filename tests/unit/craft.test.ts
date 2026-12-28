@@ -6,10 +6,17 @@ import { addExtra, fillJar, inkOf, ironLoose, ironShare, lumpsOf, mustSettle, ne
 import { potLook } from '../../src/sim/readings'
 import { scoreBrew } from '../../src/sim/scoring'
 import type { Brew, CauldronState } from '../../src/sim/types'
+import { gustAt } from '../../src/sim/weather'
 import { CARE, makeBalm, makeCordial, makeInk, makeWith, type Way } from '../play/elsas'
 import { portion, potWith, STEP } from './helpers'
 
 const quality = (id: TaughtId, change: Partial<Way> = {}): number => scoreBrew(makeWith(id, change).brew).quality
+/** The best way that a search has found for each: a low fire, no hurry, and stopping in time. */
+const PERFECT: Readonly<Record<TaughtId, Partial<Way>>> = {
+  comfreyBalm: { low: 66, high: 70, stirFrom: 62, embers: 0.6, fineness: 0.5 },
+  sleepCordial: { low: 58, high: 61, settles: 40, poursTo: 0.86, steady: 0.8 },
+  ironGallInk: { low: 84, high: 88, fineness: 0.66, stopsAt: 0.91, between: 6 },
+}
 const why = (brew: Brew, about: 'strength' | 'purity' | 'proportions') => scoreBrew(brew).notes.find((n) => n.about === about)!
 const full = (s: CauldronState): CauldronState => {
   const { ingredient, measures } = s.charge!
@@ -26,9 +33,10 @@ describe('all three', () => {
     expect(quality(id)).toBeGreaterThanOrEqual(95)
   })
   it('give a hundred to somebody, without anything from Bram', () => {
-    expect(Math.max(...[60, 61, 62].flatMap((stirFrom) => [0.7, 0.9, 1.1].flatMap((embers) => [0.36, 0.42].map((fineness) => quality('comfreyBalm', { stirFrom, embers, fineness })))))).toBe(100)
-    expect(Math.max(...[24, 30, 36].flatMap((settles) => [0.86, 0.88].map((poursTo) => quality('sleepCordial', { settles, poursTo, steady: 0.85, low: 62, high: 66 }))))).toBe(100)
-    expect(quality('ironGallInk')).toBe(100)
+    for (const id of TAUGHT) expect(quality(id, PERFECT[id]), id).toBe(100)
+  })
+  it.each([['strong wind', 0.85], ['a storm', 1]] as const)('give a hundred in %s as well, with the damper half closed and dry logs', (_, wind) => {
+    for (const id of TAUGHT) expect(Math.max(...[0, 2, 4].map((from) => quality(id, { ...PERFECT[id], damper: true, gust: (t) => gustAt(t + from, wind) }))), id).toBe(100)
   })
   it('are a little harder in a larger batch, and only a little', () => {
     for (const id of TAUGHT) {

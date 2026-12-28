@@ -27,11 +27,16 @@ export interface Way {
   stopsAt?: number
   rich?: number
   gear?: Gear
+  /** The weather: how hard the wind pulls at the fire at each second, how damp the wood is, and whether he has half-closed the damper. */
+  gust?: (t: number) => number
+  damp?: number
+  damper?: boolean
 }
 
 const potWith = (id: PotionId, w: Way): CauldronState => {
   const { ingredient, measures, water } = BALANCE.potions[id]
   let s = cauldron.emptyCauldron()
+  if (w.damper) s = cauldron.turnDamper(s)
   for (let i = 0; i < water * w.bottles; i++) s = cauldron.addWater(s)
   return cauldron.addCharge(s, { ingredient, measures: measures * w.bottles, fineness: w.fineness, ...(w.rich ? { rich: w.rich } : {}) })
 }
@@ -44,7 +49,7 @@ const tends = (s: CauldronState, low: number, high: number, w: Way): CauldronSta
   const holding = ((middle - ambient) * (1 + BALANCE.batch.loss * (w.bottles - 1)) * (s.lid ? BALANCE.cordial.lidKeeps : 1)) / heatPower / firePerLog
   const nearly = s.temp + (s.ironTemp - s.temp) * 0.2
   const wanted = nearly < low - 6 ? maxLogs : nearly > high ? Math.max(0, holding - 1) : holding
-  if (s.fuel < wanted - 0.55) return cauldron.addLog(s)
+  if (s.fuel < wanted - 0.55) return cauldron.addLog(s, w.damp ?? 0)
   if (s.fuel > wanted + 0.55) return cauldron.removeLog(s)
   return s
 }
@@ -64,10 +69,10 @@ export function makeBalm(w: Way): { brew: Brew; seconds: number } {
       s = extra(s, 'comfreyBalm', 'beeswax', w)
       waxed = true
     }
-    s = cauldron.stepCauldron(tends(s, w.low, w.high, w), STEP, 0, gear)
+    s = cauldron.stepCauldron(tends(s, w.low, w.high, w), STEP, w.gust?.(t) ?? 0, gear)
   }
   s = burnTo(s, w.embers ?? 0)
-  for (let i = 0; i < 200 / STEP && (s.craft?.set ?? 0) < 0.99; i++, t += STEP) s = cauldron.stepCauldron(s, STEP, 0, gear, s.temp < (w.stirFrom ?? 61) ? (w.stirs ?? 1) : 0)
+  for (let i = 0; i < 200 / STEP && (s.craft?.set ?? 0) < 0.99; i++, t += STEP) s = cauldron.stepCauldron(s, STEP, w.gust?.(t) ?? 0, gear, s.temp < (w.stirFrom ?? 61) ? (w.stirs ?? 1) : 0)
   return { brew: cauldron.takeBrew(s).brew!, seconds: t }
 }
 
@@ -77,7 +82,7 @@ export function makeCordial(w: Way): { brew: Brew; seconds: number; cloudy: Brew
   if (w.lid ?? true) s = turnLid(s)
   s = extra(extra(s, 'sleepCordial', 'valerian', w), 'sleepCordial', 'honey', w)
   let t = 0
-  for (; t < 300 && s.extracted * (1 - (s.craft?.lost ?? 0)) < BALANCE.scoring.potStrength[1] + 0.005 && s.extracted < 0.97; t += STEP) s = cauldron.stepCauldron(tends(s, w.low, w.high, w), STEP, 0, gear)
+  for (; t < 300 && s.extracted * (1 - (s.craft?.lost ?? 0)) < BALANCE.scoring.potStrength[1] + 0.005 && s.extracted < 0.97; t += STEP) s = cauldron.stepCauldron(tends(s, w.low, w.high, w), STEP, w.gust?.(t) ?? 0, gear)
   const cloudy = cauldron.takeBrew(s).brew!
   let j = fillJar(cloudy)
   for (let i = 0; i < (w.settles ?? 25) / STEP; i++, t += STEP) j = stepJar(j, false, STEP, w.bottles)
@@ -94,7 +99,7 @@ export function makeInk(w: Way): { brew: Brew; seconds: number; pinches: number 
   const gear = w.gear ?? BARE
   let s = potWith('ironGallInk', w)
   let [t, pinches, last] = [0, 0, -99]
-  for (; t < 300 && s.extracted < BALANCE.scoring.potStrength[1] + 0.004; t += STEP) s = cauldron.stepCauldron(tends(s, w.low, w.high, w), STEP, 0, gear)
+  for (; t < 300 && s.extracted < BALANCE.scoring.potStrength[1] + 0.004; t += STEP) s = cauldron.stepCauldron(tends(s, w.low, w.high, w), STEP, w.gust?.(t) ?? 0, gear)
   s = extra(burnTo(s, 0), 'ironGallInk', 'gum', w)
   for (let i = 0; i < 120 / STEP; i++, t += STEP) {
     const bitten = ironLoose(s.craft) < 0.12 * w.bottles
@@ -104,7 +109,7 @@ export function makeInk(w: Way): { brew: Brew; seconds: number; pinches: number 
       pinches++
       last = t
     }
-    s = cauldron.stepCauldron(s, STEP, 0, gear)
+    s = cauldron.stepCauldron(s, STEP, w.gust?.(t) ?? 0, gear)
   }
   return { brew: cauldron.takeBrew(s).brew!, seconds: t, pinches }
 }
