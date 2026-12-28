@@ -73,7 +73,7 @@ export function Firmament() {
       seen.out = true
       inTheOpen.value = 1
       tinge.value = 0.34
-      skyNow.landAir.value = 0.24
+      skyNow.landAir.value = 0.09
       return
     }
     if (seen.out) scene.environment = roomSeen(gl).environment
