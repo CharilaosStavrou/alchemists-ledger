@@ -6,7 +6,7 @@ import { olderTrade, parseSave, SAVE_VERSION, strangers } from '../../src/save/s
 import { newBrewery } from '../../src/sim/brewery'
 import { scoreBrew } from '../../src/sim/scoring'
 import { newWorld } from '../../src/sim/weather'
-import { advanceWorld, buyThing, closeAnswer, closeReply, counterOpen, finishClosing, finishRising, goalsFor, greetBram, handOver, isPaused, lateWishes, lookAtCounter, nextLine, openLedger, sendBottle, sendOff, turnTo, useGame, type GameState } from '../../src/state/game'
+import { advanceWorld, buyThing, closeAnswer, closeReply, counterOpen, dampOf, finishClosing, finishRising, goalsFor, greetBram, handOver, isPaused, lateWishes, lookAtCounter, nextLine, openLedger, sendBottle, sendOff, turnTo, useGame, type GameState } from '../../src/state/game'
 import { nextHint } from '../../src/state/guide'
 import { newProgress } from '../../src/state/progress'
 import { pointsFor } from '../../src/trade/levels'
@@ -165,6 +165,14 @@ describe('Bram', () => {
     lookAtCounter(false)
     for (let i = 0; i < 3; i++) nextLine()
     expect(get().talk).toBeNull()
+  })
+  it('sends the rack, and the logs that lay in its place are on it', () => {
+    set({ trade: { ...get().trade, coins: 90 }, brewery: { ...newBrewery(), drying: { logs: 2, damp: 0.5 } } })
+    greetBram()
+    lookAtCounter(true)
+    buyThing('rack')
+    expect(get().brewery).toEqual(newBrewery())
+    expect(dampOf({ ...get(), world: { ...get().world, damp: 1 } })).toBe(0)
   })
   it('has his counter closed in the evening, for a beggar, and when it is empty', () => {
     const { trade, world } = get()

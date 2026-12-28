@@ -80,8 +80,8 @@ let shapes: { felt: THREE.BufferGeometry; band: THREE.BufferGeometry; feather: T
 /** The hat as one thing to hang on the head. It is made once, and painted anew for every level of detail. */
 export function journeymansHat(level: Level): THREE.Group {
   shapes ??= {
-    felt: white(shaped(lathe(FELT, 72, 60)), (_x, y, z) => 0.82 + 0.3 * Math.min(1, Math.max(0, y / 0.12)) - (z > 0.1 ? 0.05 : 0)),
-    band: white(shaped(lathe([[0.1045, 0.011], [0.1085, 0.013], [0.1068, 0.04], [0.1025, 0.043]], 64, 12))),
+    felt: white(shaped(lathe(FELT, 52, 40)), (_x, y, z) => 0.82 + 0.3 * Math.min(1, Math.max(0, y / 0.12)) - (z > 0.1 ? 0.05 : 0)),
+    band: white(shaped(lathe([[0.1045, 0.011], [0.1085, 0.013], [0.1068, 0.04], [0.1025, 0.043]], 52, 6))),
     feather: feather(),
     pin: white(new THREE.TorusGeometry(0.0115, 0.0034, 8, 22).rotateY(Math.PI / 2 - 0.2).translate(0.1035, 0.028, 0.022)),
   }

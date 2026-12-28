@@ -312,10 +312,12 @@ export function lookAtCounter(open: boolean): void {
 }
 
 export function buyThing(id: ThingId): void {
-  const { talk, trade } = get()
+  const { talk, trade, brewery } = get()
   if (!talk?.counter || !mayBuy(trade, id)) return
   pulse('coins')
-  set({ trade: buy(trade, id), talk: { ...talk, counter: { sold: id } } })
+  // The rack stands where his logs lay to dry. The boy has put them on it.
+  const { drying: _, ...tidy } = brewery
+  set({ trade: buy(trade, id), talk: { ...talk, counter: { sold: id } }, ...(id === 'rack' ? { brewery: tidy } : {}) })
   saveNow()
 }
 

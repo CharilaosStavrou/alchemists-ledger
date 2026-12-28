@@ -25,9 +25,16 @@ function plain(g: THREE.BufferGeometry, shade = 1): THREE.BufferGeometry {
   out.setAttribute('color', new THREE.BufferAttribute(new Float32Array(out.getAttribute('position').count * 3).fill(shade), 3))
   return out
 }
+function tinted(g: THREE.BufferGeometry, colour: string): THREE.BufferGeometry {
+  const out = plain(g)
+  const c = new THREE.Color(colour)
+  const at = out.getAttribute('color') as THREE.BufferAttribute
+  for (let i = 0; i < at.count; i++) at.setXYZ(i, c.r, c.g, c.b)
+  return out
+}
 const joined = (...parts: THREE.BufferGeometry[]) => mergeGeometries(parts.map((p) => (p.hasAttribute('color') ? (p.index ? p.toNonIndexed() : p) : plain(p))))
 const bar = (from: THREE.Vector3, to: THREE.Vector3, r: number) => new THREE.TubeGeometry(new THREE.LineCurve3(from, to), 1, r, 8)
-const rivet = (x: number, y: number, z: number, r = 0.008) => new THREE.SphereGeometry(r, 8, 6).translate(x, y, z)
+const rivet = (x: number, y: number, z: number, r = 0.008) => new THREE.SphereGeometry(r, 6, 4).translate(x, y, z)
 const around = (n: number, f: (a: number) => THREE.BufferGeometry) => Array.from({ length: n }, (_, i) => f((i / n) * Math.PI * 2))
 
 /** True as soon as it is his. */
@@ -49,8 +56,8 @@ function MortarBands() {
   const iron = useMemo(() => metal('iron', level, IRON), [level])
   const bands = useMemo(() => {
     // The bowl, as mortar_bench() in art/room.py turns it, and a finger's breadth more.
-    const low = turned([[0.139, 0.082], [0.152, 0.086], [0.168, 0.118], [0.172, 0.124], [0.166, 0.127], [0.155, 0.118]], 48, 14)
-    const high = turned([[0.184, 0.172], [0.193, 0.175], [0.198, 0.203], [0.195, 0.208], [0.186, 0.206]], 48, 14)
+    const low = turned([[0.139, 0.082], [0.152, 0.086], [0.168, 0.118], [0.172, 0.124], [0.166, 0.127], [0.155, 0.118]], 40, 8)
+    const high = turned([[0.184, 0.172], [0.193, 0.175], [0.198, 0.203], [0.195, 0.208], [0.186, 0.206]], 40, 8)
     const rivets = [...around(8, (a) => rivet(Math.cos(a) * 0.1965, 0.189, Math.sin(a) * 0.1965)), ...around(8, (a) => rivet(Math.cos(a + 0.4) * 0.163, 0.103, Math.sin(a + 0.4) * 0.163))]
     const rings = [0, Math.PI].map((a) => new THREE.TorusGeometry(0.03, 0.0062, 8, 22).rotateY(Math.PI / 2 + 0.2).translate(Math.cos(a) * 0.208, 0.165, Math.sin(a) * 0.208))
     return joined(low, high, ...rivets, ...rings)
@@ -97,7 +104,7 @@ function DryingRack() {
   const logs = useMemo(() => loose('log'), [])
   const looks = useMemo(() => logs.map((p) => movingMaterial(p.name, level, p.name === 'sawn' ? { roughness: 0.9 } : {})), [logs, level])
   // Three below, two on them, and three on the upper shelf.
-  const lie = useMemo(() => [[-0.125, 0, 0], [0, 0, 1], [0.125, 0, 2], [-0.062, 0.098, 3], [0.064, 0.098, 4], [-0.12, 0, 5], [0.004, 0, 6], [0.126, 0, 7]] as const, [])
+  const lie = useMemo(() => ([[-0.125, 0, 0], [0, 0, 1], [0.125, 0, 2], [-0.12, 0, 5], [0.004, 0, 6], [0.126, 0, 7], [-0.062, 0.098, 3], [0.064, 0.098, 4]] as const).slice(0, level === 'low' ? 6 : 8), [level])
   return (
     <group position={[RACK.x, HEARTH_FLOOR + 0.012, RACK.z]} rotation={[0, 0.1, 0]}>
       <mesh geometry={frame} material={iron} castShadow receiveShadow />
@@ -132,7 +139,8 @@ function Pointer({ at, turn, read }: { at: [number, number, number]; turn: numbe
     () => ({
       wood: movingMaterial('table', level, { color: '#c79a6c' }),
       brass: metal('copper', level, BRASS),
-      glass: new THREE.MeshStandardMaterial({ color: '#e9e2d0', roughness: 0.25, vertexColors: true }),
+      // The glass and the bulb are one piece. Which is which is painted on its points.
+      glass: new THREE.MeshStandardMaterial({ roughness: 0.25, vertexColors: true }),
       spirit: new THREE.MeshStandardMaterial({ color: '#b3261c', roughness: 0.3, vertexColors: true }),
     }),
     [level],
@@ -141,11 +149,10 @@ function Pointer({ at, turn, read }: { at: [number, number, number]; turn: numbe
     const board = plain(new THREE.BoxGeometry(0.135, 0.44, 0.022))
     const marks = Array.from({ length: 11 }, (_, i) => new THREE.BoxGeometry(i % 5 === 0 ? 0.034 : 0.02, 0.0032, 0.003).translate(-0.04 + (i % 5 === 0 ? 0 : 0.007), GLASS.low + (i / 10) * (GLASS.high - GLASS.low), 0.0125))
     const brass = joined(...marks, ...[-0.2, 0.2].map((y) => new THREE.TorusGeometry(0.013, 0.004, 6, 16).translate(0, y, 0.014)), bar(V(0.036, GLASS.low - 0.01, 0.02), V(0.036, GLASS.high + 0.01, 0.02), 0.003))
-    const tube = joined(new THREE.CapsuleGeometry(0.0085, 0.325, 4, 12).translate(0, 0.012, 0.018), new THREE.SphereGeometry(0.016, 16, 12).translate(0, -0.158, 0.02))
+    const tube = joined(tinted(new THREE.CapsuleGeometry(0.0085, 0.325, 3, 10).translate(0, 0.012, 0.018), '#e9e2d0'), tinted(new THREE.SphereGeometry(0.016, 12, 8).translate(0, -0.158, 0.02), '#e9e2d0'), tinted(new THREE.SphereGeometry(0.0125, 12, 8).translate(0, -0.158, 0.026), '#b3261c'))
     const thread = plain(new THREE.CylinderGeometry(0.0052, 0.0052, 1, 10).translate(0, 0.5, 0))
-    const bulb = plain(new THREE.SphereGeometry(0.0125, 16, 12))
     const hand = joined(new THREE.ConeGeometry(0.014, 0.046, 4).rotateZ(Math.PI / 2).translate(0.03, 0, 0), new THREE.BoxGeometry(0.016, 0.018, 0.012).translate(0.052, 0, 0))
-    return { board, brass, tube, thread, bulb, hand }
+    return { board, brass, tube, thread, hand }
   }, [])
   const thread = useRef<THREE.Mesh>(null!)
   const hand = useRef<THREE.Mesh>(null!)
@@ -165,7 +172,6 @@ function Pointer({ at, turn, read }: { at: [number, number, number]; turn: numbe
       <mesh geometry={shapes.board} material={looks.wood} castShadow receiveShadow />
       <mesh geometry={shapes.brass} material={looks.brass} />
       <mesh geometry={shapes.tube} material={looks.glass} />
-      <mesh geometry={shapes.bulb} material={looks.spirit} position={[0, -0.158, 0.026]} />
       <mesh ref={thread} geometry={shapes.thread} material={looks.spirit} position={[0, -0.158, 0.0245]} />
       <mesh ref={hand} geometry={shapes.hand} material={looks.brass} position={[0, 0, 0.026]} />
     </group>
@@ -221,8 +227,8 @@ function ThickCoat() {
   const iron = useMemo(() => metal('iron', level, '#8f8a86'), [level])
   const coat = useMemo(() => {
     // The pot, as hearth_things() in art/corner.py turns it, and two fingers more.
-    const shell = turned([[0.236, 0.572], [0.3, 0.604], [0.4, 0.68], [0.453, 0.785], [0.448, 0.878], [0.436, 0.902], [0.424, 0.905]], 72, 36)
-    const band = (y: number, r: number) => turned([[r - 0.01, y - 0.026], [r + 0.012, y - 0.022], [r + 0.012, y + 0.022], [r - 0.01, y + 0.026]], 72, 10)
+    const shell = turned([[0.236, 0.572], [0.3, 0.604], [0.4, 0.68], [0.453, 0.785], [0.448, 0.878], [0.436, 0.902], [0.424, 0.905]], 56, 18)
+    const band = (y: number, r: number) => turned([[r - 0.01, y - 0.026], [r + 0.012, y - 0.022], [r + 0.012, y + 0.022], [r - 0.01, y + 0.026]], 56, 6)
     const rivets = [...around(14, (a) => rivet(Math.cos(a) * 0.466, 0.802, Math.sin(a) * 0.466, 0.0115)), ...around(12, (a) => rivet(Math.cos(a + 0.2) * 0.421, 0.688, Math.sin(a + 0.2) * 0.421, 0.0105))]
     return joined(shell, band(0.802, 0.452), band(0.688, 0.405), ...rivets)
   }, [])
@@ -241,7 +247,7 @@ export function Things() {
       {owned.includes('marks') && (
         <>
           <Pointer at={[-1.2, 1.32, -1.775]} turn={0} read={readPot} />
-          <Pointer at={[3.725, 1.31, -1.74]} turn={-Math.PI / 2} read={readStill} />
+          <Pointer at={[3.725, 1.3, -1.87]} turn={-Math.PI / 2} read={readStill} />
         </>
       )}
       {owned.includes('coil') && <LongCoil />}
