@@ -53,6 +53,8 @@ Phase 1 is one workshop of 45 m², three ingredients and three potions, playable
 | Use a station, go through the door, talk to Bram | `E` | Use button |
 | Open the Ledger | `Tab` | Book button |
 | In a talk with Bram: his counter, or a bottle for him | `C`, `G` | The buttons |
+| At his counter: look at a thing, buy it | `1` to `6`, `E` | The pictures and the button |
+| At the shelf: one, two or three bottles | `B` | The pictures of the bottles |
 | Step back, close, settings | `Esc` | On-screen buttons |
 
 At a station, every button shows its own key. The game saves itself in your browser.
@@ -100,8 +102,9 @@ Add these to the address. All but `?fps` alone open the workshop at once with a 
 ## Time and weather
 
 - **The clock** runs only while you walk about. At a station, in the Ledger, in a letter or in a menu it stands still. Sit down on the stool by the fire to let the hours pass.
+- **Every brew takes hours.** Nothing hurries you while you brew. When the bottle is filled, the hours go by at once: two for a Fever Draught, one and a half for a Field Tonic, three for Rust Remover. The shelf says so before you begin, and what the clock will show by then. A day holds about four brews. Whatever else is in the pot or the still waits as it is, and brewing at night costs nothing but sleep.
 - **The sky** stays clear until your first potion is delivered. After that the weather changes in spells of a few hours, worked out from a seed that is saved, so a saved game goes on with the weather it had.
-- **Rain** makes the firewood damp. Set logs beside the hearth to dry. **Strong wind** pulls the fire up and down. Pull the brass chain beside the pot to half-close the damper; the game points it out the first time. A quality of 100 is possible in every weather, and a test proves it.
+- **Rain** makes the firewood damp. Set logs beside the hearth to dry. **Strong wind** pulls the fire up and down. Pull the brass chain beside the pot to half-close the damper; the game points it out the first time. Under a clear sky a brew can be perfect, in rain and wind masterful, and in a storm still good, and a test proves it.
 
 ## The square
 
@@ -116,14 +119,15 @@ Add these to the address. All but `?fps` alone open the workshop at once with a 
 
 - **Letters** come every morning at half past six, once the first three potions are delivered. Two orders are open at a time, and three from Journeyman on. Each says how many bottles, how good they have to be, by when, and what it pays. Some wish for a certain hour. Put one on your bench, and the game helps you with it. Whoever cannot do one writes that he cannot, and nobody minds.
 - **84 letters** from seven people, each with a story of its own that goes on from letter to letter, and 15 short notes for whoever has read them all. No story comes twice.
+- **One batch for several bottles.** Take two or three times as much of everything, and one brew fills two or three bottles, all equally good. It saves hours: three bottles of Fever Draught take three and a half instead of six. But it behaves as a real scale-up does, see below. The first three letters ask for one bottle each, and are brewed one by one.
 - **Time limits are soft.** A late bottle earns a little less and is teased a little. It teaches just as much.
 - **No bottle is wasted.** What nobody ordered goes to the chapel, for thanks and experience.
-- **Silver** comes with the thanks: the price for work that is just good enough, up to half as much again for perfect work, and a little more at the hour they wished for.
+- **Silver** comes with the thanks: the price for work that is just good enough, up to half as much again for perfect work, and two fifths more at the hour they wished for.
 - **Bram's counter** is open by day, in the talk with him. Six things make the work easier or quicker, and all of them can be seen in the workshop afterwards. None of them is needed for a 100, and a test proves it.
 - **Experience** is the quality of each delivered bottle, 50 more for a 100, and 25 more in a storm. There are 20 levels in five ranks. For a new rank the village asks for a masterpiece: one bottle of each potion, judged by three of them. What was good stays good, so failing costs nothing.
 - **Old saves** open. Whoever had delivered three potions gets the experience and the silver for them, and finds letters on the desk.
 
-Every number behind this is in [`src/data/trade.ts`](src/data/trade.ts), and the rules in `src/trade` are pure functions. `npm run days` plays thirty days with the real rules and the real brewing. Only the hands of the player and the time he takes to walk and to read are estimates. With them an average player is a Journeyman after about 50 minutes and has bought everything after about three weeks of the game.
+Every number behind this is in [`src/data/trade.ts`](src/data/trade.ts), and the rules in `src/trade` are pure functions. `npm run days` plays thirty days with the real rules and the real brewing. Only the hands of the player and the time he takes to walk and to read are estimates. With them an average player is a Journeyman after about an hour and has bought everything after about three weeks of the game.
 
 ## How it looks
 
@@ -133,7 +137,7 @@ The workshop is built in Blender from CC0 scans and textures and from shapes mad
 - **A low sun and the moon** shine through the big window. The patch of light on the floor has the shadow of the lead between the panes, and of whoever walks through it.
 - **Outside, the sun moves.** Its shadows are drawn live, while the light of the sky, the forge and the lamps is baked in three layers, as inside. Rain darkens the stones where the sky reaches them, fills the puddles, and runs off the roofs.
 - **Only one place is on the graphics card.** Shortly after you have gone out, it lets go of the workshop, and the other way round.
-- **Loading** happens in stages. About 24 MB are needed to play. The square (24 MB) and finer pictures (another 20 MB) follow while you are already walking around, and 5.2 MB of sound after your first click.
+- **Loading** happens in stages. About 20 MB are needed to play. The square (20 MB) and finer pictures (another 20 MB) follow while you are already walking around, and 5.2 MB of sound after your first click.
 - **Detail** has three levels in the settings. Low runs without shadows and after-effects, and does not fetch the finer pictures.
 
 ## How a brew works
@@ -144,6 +148,8 @@ The simulation is plain TypeScript in `src/sim`. It runs in fixed steps of 1/30 
 - **The cauldron** has two heat capacities, iron and liquid, so heat arrives late and leaves late. Above a limit the brew spoils.
 - **The alembic** balances the flame against heat loss and vaporisation. A fast vapour carries dirt over, and the last part brings the dregs.
 - **Quality** is a weighted geometric mean of strength, purity and proportions, so one part that failed cannot hide behind the others.
+- **The last points are the hardest.** Each part is measured against the best brew that is possible at all, and the nearer to it, the more every step counts. Careless work lands between 65 and 80, good work between 80 and 92. The label always says what to change, and for a very good brew what the last points are missing.
+- **A larger batch** has the same fire under more liquid. It heats and cools more slowly, loses more heat and wants more wood. Nobody can stir it well enough, so its bottom is hotter than the glass shows, and spoils first. More in the mortar is ground more slowly. A full still gives little more vapour from much more vinegar, wants a lower flame, and spits when it is hurried. A single bottle behaves exactly as before.
 
 Every balance value is in [`src/data/balance.ts`](src/data/balance.ts). A test tries thousands of fixed "lazy" routines on all three potions and fails if any single one scores above 70 on all of them.
 

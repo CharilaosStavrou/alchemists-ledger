@@ -22,7 +22,7 @@ The originals (about 1.5 GB with Blender) are not in this repository.
 | 4 | `character.py` | `person.raw.glb` with its clips |
 | 5 | `fire.py` | The sheet of flames |
 | 6 | `pack.mjs` | Compressed meshes (meshopt) and textures (KTX2) |
-| 7 | `publish.mjs` | Copies them to `public/art` and lists their sizes for the loading bar |
+| 7 | `publish.mjs` | Copies them to `public/art`, packs the models with gzip on the way (`shut.mjs`, nothing is lost), and lists all sizes for the loading bar |
 
 The square has its own steps. They need the environment variables `MAKEHUMAN` (the folder with the packs), `ANIMATIONS` (the Quaternius libraries), `ORIGINALS` (Poly Haven), `TEX` (the finished PNG pictures) and `PLAN`:
 
@@ -41,7 +41,7 @@ Two things do not need Blender, and can be made again on their own:
 
 | Script | Makes |
 |---|---|
-| `cat.py`, then `cat_pack.mjs` | The cat: `public/art/cat.glb` and its coat. `cat_sleep.mjs` shapes it for sleeping, from the pose `curl` in `src/world/cat/pose.ts`: after a change there, pack again |
+| `cat.py`, then `cat_pack.mjs` | The cat: `public/art/cat.glb.gz` and its coat. `cat_sleep.mjs` shapes it for sleeping, from the pose `curl` in `src/world/cat/pose.ts`: after a change there, pack again |
 | `sound.py`, with `lute.py` | Every sound, in `public/sound`. It prints peak, mean level, clipping and the seam of each loop |
 
 `node scripts/listen.mjs` then measures the finished mix, from a quiet evening to the loudest storm.

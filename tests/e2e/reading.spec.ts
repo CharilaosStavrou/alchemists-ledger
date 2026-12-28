@@ -6,7 +6,7 @@ const setGame = (page: Page, change: Record<string, unknown>) => page.evaluate((
 
 const brew = { vessel: 'cauldron', ingredient: 'willowBark', measures: 3, water: 4, fineness: 0.8, extracted: 0.92, bitter: 0.02, scorched: 0, cloud: 0, carried: 0, collected: 1, record: { seconds: 40, hotSeconds: 0, peak: 86, heatSum: 3200 } }
 const report = { potion: 'feverDraught', ingredient: 'willowBark', quality: 67, strength: 92, purity: 44, proportions: 100, notes: [{ about: 'strength', good: true, reason: 'right' }, { about: 'purity', good: false, reason: 'hot' }, { about: 'proportions', good: true, reason: 'right' }] }
-const quiet = { phase: 'play', station: null, near: null, ledger: null, settingsOpen: false, result: null, reply: null, answer: null, closing: 'no', hand: null, talk: null, notice: null, rising: null, risen: null }
+const quiet = { phase: 'play', station: null, near: null, ledger: null, settingsOpen: false, result: null, reply: null, answer: null, closing: 'no', hand: null, talk: null, notice: null, rising: null, risen: null, lapse: null }
 /** Somebody who has been at it for a few days. */
 const order = (id: string, wants: number, sent: number[] = [], more: object = {}) => ({ id, day: 5, wants, sent, ...more })
 const trade = {
@@ -44,6 +44,9 @@ const screens: Record<string, Record<string, unknown>> = {
   purse: { ledger: 'purse', trade },
   rank: { ledger: 'rank', trade },
   'order at the shelf': { station: 'shelf', trade, progress: fulfilled },
+  'three bottles': { station: 'bottling', trade, progress: fulfilled, hand: { kind: 'brew', brew: { ...brew, measures: 9, water: 12 } } },
+  'three bottles, nearly perfect': { trade, progress: fulfilled, hand: { kind: 'bottle', brew, report, count: 3 }, result: { best: false, report: { ...report, quality: 97, strength: 96, purity: 95, notes: [{ about: 'strength', good: true, reason: 'right', nearly: 'short' }, { about: 'purity', good: true, reason: 'right', nearly: 'long' }, { about: 'proportions', good: true, reason: 'right' }] } } },
+  'the hours go by': { lapse: { from: 120, until: 123.5, spent: 0, letters: true } },
   'order at the box': { station: 'delivery', trade: working, progress: fulfilled, hand: { kind: 'bottle', brew, report: { ...report, quality: 88 } } },
   thanks: { answer: { answer: thanks, inPerson: false }, trade },
   judges: { answer: { answer: judged, inPerson: false }, trade },

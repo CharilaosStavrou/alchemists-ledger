@@ -108,6 +108,41 @@ test('a full day: letters in the morning, an order chosen, brewed and sent, silv
   expect(problems).toEqual([])
 })
 
+test('one batch fills two bottles, and the hours go by', async ({ page }) => {
+  const player = await resume(page, saved({ day: 1, points: 260, chosen: 'marta8', open: [order('marta8')] }, 9, { player: { x: -1.6, z: 0.6, yaw: 0.6 } }))
+  const { time } = (await game(page)).world
+
+  await test.step('is told how long it takes before he begins', async () => {
+    await player.goTo('shelf')
+    const plan = page.locator('.plan')
+    await expect(plan).toContainText('until about noon')
+    await page.keyboard.press('3')
+    await page.keyboard.press('b')
+    await expect(plan).toHaveAttribute('data-hours', '4')
+    await page.keyboard.press('1')
+    await expect(plan).toContainText('About two and a half hours')
+    await expect(player.tool('Take 6 handfuls')).toBeVisible()
+    await page.keyboard.press('e')
+    await player.stepBack()
+  })
+  await player.grindTo(0.76)
+  await test.step('brews it with twice the water', async () => {
+    await player.simmer(4, 76, 86)
+    expect((await game(page)).hand).toMatchObject({ kind: 'brew', brew: { measures: 6, water: 8 } })
+  })
+  await player.bottle()
+  await test.step('finds that it is afternoon now, with two bottles in his hands', async () => {
+    const now = await game(page)
+    expect(now.hand).toMatchObject({ kind: 'bottle', count: 2 })
+    expect(now.world.time - time).toBeGreaterThan(2.5)
+    await expect(page.locator('.holding')).toContainText('2 bottles of Fever Draught')
+  })
+  await player.sendTo('Marta')
+  const { trade, hand } = await game(page)
+  expect(hand).toBeNull()
+  expect(trade.past).toEqual(['marta8'])
+})
+
 test('Bram gets his bottle from hand to hand', async ({ page }) => {
   const player = await resume(page, saved({ day: 1, points: 160, open: [order('bram1'), order('elsa1')] }, 10, { hand: { kind: 'bottle', brew: carefulRust() }, player: { x: -1.9, z: 11.2, yaw: 1.4, place: 'square' } }))
   await page.waitForFunction(() => (window as unknown as { ledger: { useGame: { getState(): { squareReady: boolean } } } }).ledger.useGame.getState().squareReady, null, { timeout: 90_000 })
