@@ -147,7 +147,7 @@ vec3 seenFrom(vec3 at, vec3 d, float blur) {
   return seen(normalize(o + d * (sqrt(max(b * b - c, 0.0)) - b)), blur);
 }
 vec3 inAir(vec3 c, float far) {
-  float k = airBefore(far, vPlace.y);
+  float k = airBefore(far, vPlace);
   // Where the ground ends, the painted land begins: the air between hides the seam.
   k = max(k, smoothstep(34.0, 52.0, length(vPlace.xz - vec2(2.0, 11.0))) * 0.92);
   return mix(c, mistColour, k);
@@ -203,7 +203,9 @@ vec3 c = albedo * light;
     vec3 f = f0 + (max(vec3(1.0 - gloss), f0) - f0) * edge;
     float a = gloss * gloss, inside = clamp(open * 1.3 + 0.06, 0.0, 1.0);
     c *= 1.0 - metal * 0.75;
-    c += seenFrom(vPlace, r, gloss * 7.0) * f * mix(1.0, 0.35, a) * inside;
+    // Deep under a roof there is no blue sky to mirror, only its light on brown walls.
+    vec3 seen = seenFrom(vPlace, r, gloss * 7.0); seen = mix(dot(seen, vec3(0.3, 0.5, 0.2)) * vec3(1.10, 1.0, 0.84), seen, smoothstep(0.12, 0.55, open));
+    c += seen * f * mix(1.0, 0.35, a) * inside;
     // Under the roof it is the fire and the lamp that iron and wet stone give back.
     c += (k.r * forgeLight * (0.35 + 0.65 * smoothstep(-0.2, 0.9, dot(r, normalize(vec3(-8.72, 1.0, 12.4) - vPlace)))) + k.b * lampLight * 0.6) * f * mix(1.0, 0.35, a);
     if (sun > 0.0) { vec3 h = normalize(sunFrom + eye); float nh = clamp(dot(n, h), 0.0, 1.0), d = nh * nh * (a * a - 1.0) + 1.0; c += sunLight * f * min(a * a / (d * d) * 0.25, 9.0) * sun * falls; }
@@ -340,11 +342,13 @@ void main() {
   if (raining > 0.02 && k.g > 0.2) bend += rings(vPlace.xz * 1.4) * 0.3;
   vec3 n = normalize(vec3(bend.x, 1.0, bend.y)), r = reflect(-eye, n);
   float f = 0.03 + 0.97 * fifth(1.0 - clamp(dot(n, eye), 0.0, 1.0));
-  vec3 c = vec3(0.028, 0.034, 0.030) * vTint.rgb * (skyTop * k.g + k.b * lampLight + k.r * forgeLight);
+  vec3 above = mix(vec3(dot(skyTop, vec3(0.3, 0.5, 0.2))), skyTop, smoothstep(0.35, 0.8, k.g));
+  vec3 c = vec3(0.030, 0.034, 0.028) * vTint.rgb * (above * k.g + k.b * lampLight + k.r * forgeLight);
   #ifdef PLAIN
     c += skySide * f * (0.1 + k.g);
   #else
-    c += seenFrom(vPlace, normalize(vec3(r.x, abs(r.y), r.z)), 1.0) * f * clamp(k.g * k.g * 2.6 + 0.02, 0.0, 1.0); // Under a roof it mirrors the roof, and not the sky.
+    vec3 seen = seenFrom(vPlace, normalize(vec3(r.x, abs(r.y), r.z)), 1.0); seen = mix(dot(seen, vec3(0.3, 0.5, 0.2)) * vec3(1.05, 1.0, 0.88), seen, smoothstep(0.35, 0.8, k.g));
+    c += seen * f * clamp(k.g * k.g * 2.6 + 0.02, 0.0, 1.0); // Under a roof it mirrors the roof, and not the sky.
   #endif
   gl_FragColor = vec4(inAir(c, far), 1.0);
   #include <tonemapping_fragment>

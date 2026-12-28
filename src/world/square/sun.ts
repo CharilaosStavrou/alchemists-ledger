@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import type { Light } from '../sky/hours'
 import { BLOCKS } from '../sky/beam'
+import { houseOf } from './plan'
 
 /** The part of the square that throws and receives shadows, in metres round its middle. */
 const MIDDLE = new THREE.Vector3(2.5, 0, 10.5)
@@ -32,11 +33,17 @@ folk.eye.layers.set(BLOCKS)
 const plain = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })
 
 /** The air between the eye and whatever is far: how thick the mist lies, how hard it rains, and its colour. People stand in it as houses do. */
-export const haze = { mist: { value: 0 }, raining: { value: 0 }, mistColour: { value: new THREE.Color() } }
+export const haze = { mist: { value: 0 }, raining: { value: 0 }, mistColour: { value: new THREE.Color() }, /** 1 while the camera is under the roof of the smithy. */ underRoof: { value: 0 } }
+const ROOF = houseOf('smithy')
+const f = (n: number) => n.toFixed(2)
 export const HAZE = /* glsl */ `
-uniform float mist, raining; uniform vec3 mistColour;
+uniform float mist, raining, underRoof; uniform vec3 mistColour;
 /** How much of something this far away the air has taken. */
-float airBefore(float far, float y) {
+float airBefore(float far, vec3 at) {
+  float y = at.y;
+  // Under the roof of the smithy the air is dry. Whoever looks in from outside has the rain before it, whoever stands inside has nothing.
+  vec2 in_ = smoothstep(vec2(${f(ROOF.x0 - 0.6)}, ${f(ROOF.z0 - 0.3)}), vec2(${f(ROOF.x0)}, ${f(ROOF.z0 + 0.5)}), at.xz) * smoothstep(vec2(${f(ROOF.x1 + 0.3)}, ${f(ROOF.z1 + 0.4)}), vec2(${f(ROOF.x1 - 0.5)}, ${f(ROOF.z1)}), at.xz);
+  far *= 1.0 - in_.x * in_.y * mix(0.45, 1.0, underRoof);
   // What is near stays clear, in every weather: rain and mist gather only behind it.
   float thick = raining * 0.013 * smoothstep(0.0, 1.0, (far - 9.0) / 16.0) + mist * mist * 0.030 * smoothstep(1.0, 9.0, far) * exp(-max(y, 0.0) * 0.16);
   return 1.0 - exp(-far * (0.0009 + thick));

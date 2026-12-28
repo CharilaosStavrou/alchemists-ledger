@@ -323,7 +323,7 @@ export function sunlit(m: THREE.Material, wearer?: THREE.IUniform<THREE.Vector3>
           reflectedLight.directSpecular = shine + (reflectedLight.directSpecular - shine) * mix(1.0, 0.10, smoothstep(0.35, 0.8, material.roughness));
         }
       }`,
-    ).replace('#include <opaque_fragment>', 'if (inTheOpen > 0.5) outgoingLight = mix(outgoingLight, mistColour, airBefore(length(vViewPosition), vBeam.y));\n#include <opaque_fragment>')
+    ).replace('#include <opaque_fragment>', 'if (inTheOpen > 0.5) outgoingLight = mix(outgoingLight, mistColour, airBefore(length(vViewPosition), vBeam));\n#include <opaque_fragment>')
   })
 }
 
@@ -388,7 +388,13 @@ export function movingMaterial(name: string, level: Level, more: THREE.MeshStand
   if (shelter)
     also(m, 'sheltered', (s) => {
       s.uniforms.shelter = shelter
-      s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float shelter;\nvoid main() {').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.indirectDiffuse *= shelter; reflectedLight.indirectSpecular *= shelter;')
+      s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float shelter;\nvoid main() {').replace(
+        '#include <lights_fragment_end>',
+        /* glsl */ `#include <lights_fragment_end>
+        // Whoever stands under a roof has shingles above him: a bald head there does not mirror the blue sky.
+        float above = clamp((1.0 - shelter) * 1.7, 0.0, 1.0) * smoothstep(-0.5, 0.6, inverseTransformDirection(geometryNormal, viewMatrix).y);
+        reflectedLight.indirectDiffuse *= shelter; reflectedLight.indirectSpecular *= shelter * (1.0 - 0.92 * above);`,
+      )
     })
   sunlit(m, wearer)
   return m
