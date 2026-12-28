@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest'
+import { BALANCE, POTION_IDS } from '../../src/data/balance'
+import { LETTER_IDS, PEOPLE, TRADE } from '../../src/data/trade'
+import { letters, manners, masterpieces, whims } from '../../src/i18n/letters'
+import { WHIMS } from '../../src/trade/trade'
+
+const stories = LETTER_IDS.filter((id) => !TRADE.letters[id].usual)
+const words = (s: string) => s.toLowerCase().match(/[a-z']+/g) ?? []
+/** Every run of so many words. */
+const runs = (s: string, n: number) => words(s).flatMap((_, i, all) => (i + n <= all.length ? [all.slice(i, i + n).join(' ')] : []))
+
+describe('the letters', () => {
+  it('are more than forty stories, from seven people', () => {
+    expect(stories.length).toBeGreaterThanOrEqual(80)
+    for (const who of PEOPLE) expect(stories.filter((id) => TRADE.letters[id].who === who).length, who).toBeGreaterThanOrEqual(6)
+  })
+  it('do not repeat one another', () => {
+    const seen = new Map<string, string>()
+    for (const id of LETTER_IDS)
+      for (const text of Object.values(letters[id])) {
+        for (const run of new Set(runs(text, 7))) {
+          expect(seen.get(run) ?? id, `"${run}"`).toBe(id)
+          seen.set(run, id)
+        }
+      }
+    // Nor do two of them begin the same way.
+    const first = LETTER_IDS.map((id) => words(letters[id].letter).slice(0, 4).join(' '))
+    expect(new Set(first).size).toBe(first.length)
+  })
+  it('fit on their page, and are written with letters that the typeface has', () => {
+    const all = [...LETTER_IDS.flatMap((id) => Object.values(letters[id])), ...whims, ...PEOPLE.flatMap((p) => [...manners[p].late, manners[p].kept, manners[p].gone]), ...Object.values(masterpieces).flatMap((m) => Object.values(m))]
+    for (const text of all) {
+      expect(text).toMatch(/^[\x20-\x7e]+$/)
+      expect(text).not.toMatch(/[_*#]| {2}/)
+      expect(text.length, text).toBeLessThanOrEqual(330)
+    }
+    for (const id of LETTER_IDS) expect(Math.max(letters[id].thanks.length, letters[id].best.length), id).toBeLessThanOrEqual(240)
+  })
+  it('say nothing about a number of bottles that may be another one', () => {
+    for (const id of LETTER_IDS) if (TRADE.letters[id].bottles > 1) expect(letters[id].letter, id).not.toMatch(/\b(one|two|three|a) (more )?bottles?\b/i)
+  })
+  it('ask for all three potions about equally, and for different things', () => {
+    for (const potion of POTION_IDS) expect(stories.filter((id) => TRADE.letters[id].potion === potion).length).toBeGreaterThan(stories.length / 4)
+    expect(new Set(stories.map((id) => TRADE.letters[id].bottles)).size).toBe(3)
+    expect(new Set(stories.flatMap((id) => TRADE.letters[id].wish ?? [])).size).toBe(5)
+    expect(new Set(stories.map((id) => TRADE.letters[id].least)).size).toBeGreaterThan(5)
+    for (const id of LETTER_IDS) expect(TRADE.letters[id].least).toBeGreaterThanOrEqual(BALANCE.acceptFrom)
+  })
+  it('begin gently: the first letter of each of the first three can be done by anybody', () => {
+    for (const id of ['marta1', 'elsa1', 'bram1', 'marta2', 'elsa2', 'bram2'] as const) expect(TRADE.letters[id]).toMatchObject({ bottles: 1 })
+    for (const id of stories) if (/^(marta|elsa|bram|tobias|rowan|aldous)[1-3]$/.test(id)) expect(TRADE.letters[id].least).toBeLessThanOrEqual(TRADE.mornings.easy)
+  })
+  it('have a reason ready for every hour the nobleman thinks of', () => {
+    expect(whims).toHaveLength(WHIMS.length)
+  })
+})
