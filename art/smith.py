@@ -186,6 +186,9 @@ for sx in (-1, 1):
     e_ = elbow * [sx, 1, 1]; w_ = arm_way * [sx, 1, 1]; v = arms.p.v; mine = v[:, 0] * sx > 0
     up_ = (v - e_) @ w_; k = np.clip((-.040 - up_) / .06, 0, 1) * .70 * mine
     arms.p.v = v - (v - e_ - np.outer(up_, w_)) * k[:, None]
+    # And there it follows the upper arm alone. What also hangs on the chest stays behind when he reaches up, and pierces the shirt below the armpit.
+    alone = np.zeros_like(arms.w); alone[:, M.bones.index('upperarm_l' if sx > 0 else 'upperarm_r')] = 1
+    k = (np.clip((-.02 - up_) / .04, 0, 1) * mine)[:, None]; arms.w = arms.w * (1 - k) + alone * k
 arms.shapes = {}
 ALL = {'body/head': (head, 'skin'), 'body/arms': (arms, 'skin'), 'body/eyes': (eyes, 'eye')}
 
@@ -363,7 +366,7 @@ if os.path.exists(KEPT) and 'AGAIN' not in os.environ:
     (shirt.p, shirt.w), (trousers.p, trousers.w) = pickle.load(open(KEPT, 'rb'))
 else:
     woollen(trousers, legs, standing, WAIST, BOOT, say)
-    linen(shirt, together(trunk, trousers.copy().only(trousers.p.v[:, 1] < WAIST - .05)), standing, bone_at, WAIST, say, wide=2.2, bend=1.2)
+    linen(shirt, together(trunk, trousers.copy().only(trousers.p.v[:, 1] < WAIST - .05)), standing, bone_at, WAIST, say, wide=2.2, long=1.7, bend=1.6, cap=.07)
     pickle.dump(((shirt.p, shirt.w), (trousers.p, trousers.w)), open(KEPT, 'wb'))
 shirt_all = shirt
 

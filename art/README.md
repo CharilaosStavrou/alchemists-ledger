@@ -95,9 +95,9 @@ Nothing that is modelled by hand falls like linen. So it is dropped:
 4. `fall()` lets it grow by 5 to 25 % and drops it onto the body. What is too much goes into folds. Neck, belt and the ends of the sleeves hold it.
 5. `Pose.back()` carries the result back to the pose of the model. Rolled sleeves and hems are built afterwards, along the edges as they fell.
 
-`wide` says how generously a garment is cut (Bram 2.2), `bend` how stiff the cloth is (linen 1.2, wool 2.4). In Blender growth only works through `shrink_min` with a negative number, and a vertex group that is 1 where nothing grows. The result is kept in `cloth.pkl`; `AGAIN=1` lets it fall anew.
+`wide` says how generously a garment is cut (Bram 2.2), `long` the same for the sleeves (1.7), `cap` for the shoulders (0.07), `bend` how stiff the cloth is (linen 1.6, wool 2.4). With less than that a shoulder looks blown up from the side. With much more, one hard crease runs across the sleeve. In Blender growth only works through `shrink_min` with a negative number, and a vertex group that is 1 where nothing grows. The result is kept in `cloth.pkl`; `AGAIN=1` lets it fall anew.
 
-The limb under a sleeve gets thinner toward its cut end, so that it never comes through. The light in the game is soft: the valleys of the folds therefore carry a little painted shade (`deep_`). `movingMaterial` keeps that shade above nothing. Without this, white dots appear along folds and hems.
+The limb under a sleeve gets thinner toward its cut end and there follows the upper arm alone, so that it never comes through. The light in the game is soft: the valleys of the folds therefore carry a little painted shade (`deep_`). `movingMaterial` keeps that shade above nothing. Without this, white dots appear along folds and hems.
 
 ### Hair and beards
 

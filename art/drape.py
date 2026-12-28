@@ -242,8 +242,8 @@ def one_skirt(s, top, tall, share=.74, shins=1.0):
     s.w = s.w / np.maximum(s.w.sum(1, keepdims=True), 1e-9) * (1 - low_[:, None]) + swing * low_[:, None]
 
 
-def linen(shirt, trunk, pose, bone_at, waist, say=print, wide=1.3, long=1.0, bend=1.8, apart=True):
-    """A shirt of heavy linen, with sleeves pushed up. waist: how high the belt sits. wide: how generously it is cut."""
+def linen(shirt, trunk, pose, bone_at, waist, say=print, wide=1.3, long=1.0, bend=1.8, cap=.03, apart=True):
+    """A shirt of heavy linen, with sleeves pushed up. waist: how high the belt sits. wide: how generously it is cut, long: the same for the sleeves, cap: for the shoulders."""
     q = shirt.p.v.copy()
     along = np.full(len(q), -1.0)                        # how far down the arm: 0 at the shoulder, 1 at the elbow, below 0 is the trunk
     for side, sx in (('l', 1), ('r', -1)):
@@ -261,7 +261,7 @@ def linen(shirt, trunk, pose, bone_at, waist, say=print, wide=1.3, long=1.0, ben
     free_arm = trunk.w[:, [i for i, b in enumerate(M.bones) if b.startswith(('upperarm', 'lowerarm', 'hand', 'clavicle'))]].sum(1) < .2
     shirt.p.v = round_both_legs(shirt.p.v, pose.put(trunk.p.v, trunk.w)[free_arm], waist - .06, .022)
     # Sewn from more linen than the body needs, most of it in the sleeves and above the belt: that is what makes folds.
-    more = wide * (.03 + .09 * np.clip((1.42 - q[:, 1]) / .25, 0, 1)) * (1 - sleeve) * np.where(q[:, 1] < waist, .45, 1) + long * .12 * sleeve
+    more = wide * (cap + (.12 - cap) * np.clip((1.42 - q[:, 1]) / .25, 0, 1)) * (1 - sleeve) * np.where(q[:, 1] < waist, .45, 1) + long * .12 * sleeve
     # The neck, the ends of the sleeves and the belt hold it. The rest is free.
     held = np.zeros(len(q)); held[[i for i in border_of(shirt.p) if q[i, 1] > 1.30 or sleeve[i] > .5]] = 1
     held = np.maximum(held, np.clip(1 - np.abs(q[:, 1] - waist) / .022, 0, 1) * (sleeve < .1))
