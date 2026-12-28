@@ -43,7 +43,7 @@ const [FEVER, TONIC, RUST] = ['feverDraught', 'fieldTonic', 'rustRemover'] as co
 /** Each person tells one story after the other, in this order. */
 const LETTERS = {
   marta1: ask('marta', FEVER, 1, 40, 5, 2),
-  marta2: ask('marta', RUST, 1, 45, 6, 3, 'day'),
+  marta2: ask('marta', RUST, 2, 45, 6, 3, 'day'),
   marta3: ask('marta', FEVER, 1, 50, 6, 2, 'evening'),
   marta4: ask('marta', TONIC, 1, 45, 5, 3),
   marta5: ask('marta', FEVER, 2, 50, 6, 3, 'dusk'),
@@ -73,7 +73,7 @@ const LETTERS = {
   elsa14: ask('elsa', RUST, 2, 60, 7, 3),
 
   bram1: ask('bram', RUST, 1, 50, 6, 3),
-  bram2: ask('bram', FEVER, 1, 40, 5, 2),
+  bram2: ask('bram', FEVER, 2, 40, 5, 2),
   bram3: ask('bram', RUST, 2, 50, 6, 3),
   bram4: ask('bram', TONIC, 1, 45, 6, 4),
   bram5: ask('bram', RUST, 1, 60, 9, 3, 'day'),
@@ -87,7 +87,7 @@ const LETTERS = {
   bram13: ask('bram', RUST, 3, 65, 8, 4),
 
   tobias1: ask('tobias', RUST, 1, 50, 6, 3, 'day'),
-  tobias2: ask('tobias', TONIC, 1, 50, 6, 3),
+  tobias2: ask('tobias', TONIC, 2, 50, 6, 3),
   tobias3: ask('tobias', FEVER, 1, 50, 6, 2),
   tobias4: ask('tobias', RUST, 1, 65, 10, 3),
   tobias5: ask('tobias', TONIC, 1, 50, 6, 3, 'evening'),

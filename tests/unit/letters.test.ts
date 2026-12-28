@@ -47,7 +47,9 @@ describe('the letters', () => {
     for (const id of LETTER_IDS) expect(TRADE.letters[id].least).toBeGreaterThanOrEqual(BALANCE.acceptFrom)
   })
   it('begin gently: the first letter of each of the first three can be done by anybody', () => {
-    for (const id of ['marta1', 'elsa1', 'bram1', 'marta2', 'elsa2', 'bram2'] as const) expect(TRADE.letters[id]).toMatchObject({ bottles: 1 })
+    for (const id of ['marta1', 'elsa1', 'bram1', 'tobias1', 'rowan1', 'aldous1'] as const) expect(TRADE.letters[id]).toMatchObject({ bottles: 1 })
+    // Soon after that somebody asks for two, and so he learns what a larger batch is good for.
+    expect(['marta2', 'bram2', 'tobias2'].map((id) => TRADE.letters[id as 'marta2'].bottles)).toEqual([2, 2, 2])
     for (const id of stories) if (/^(marta|elsa|bram|tobias|rowan|aldous)[1-3]$/.test(id)) expect(TRADE.letters[id].least).toBeLessThanOrEqual(TRADE.mornings.easy)
   })
   it('have a reason ready for every hour the nobleman thinks of', () => {

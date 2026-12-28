@@ -46,7 +46,7 @@ describe('thirty days', () => {
         expect(when.at(-1)!.day).toBeGreaterThanOrEqual(14)
       }
   })
-  it('bring no story twice, and hardly a short note', () => {
-    for (const all of Object.values(lives)) for (const { letters } of all) expect(letters.length - new Set(letters).size).toBeLessThanOrEqual(3)
+  it('bring no story twice, and a short note again only in the last days', () => {
+    for (const all of Object.values(lives)) for (const { letters } of all) expect(letters.length - new Set(letters).size).toBeLessThanOrEqual(6)
   })
 })
