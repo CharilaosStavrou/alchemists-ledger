@@ -28,6 +28,7 @@ Everything below is **CC0** (public domain). The files in this repository are sm
 | Tables, desk, ingredient shelf, bellows | [wood_table_worn](https://polyhaven.com/a/wood_table_worn) | Dimitrios Savva, Rico Cilliers |
 | Logs, willow bark | [bark_willow](https://polyhaven.com/a/bark_willow) | Dario Barresi, Dimitrios Savva |
 | Leather: apron, gloves, boots, belt pouch, books | [fabric_leather_01](https://polyhaven.com/a/fabric_leather_01) | Rob Tuytel |
+| Leather of Bram: apron, straps, belt | [fabric_leather_02](https://polyhaven.com/a/fabric_leather_02) | Rob Tuytel |
 | Leather of the Ledger, in the room and on the screen | [brown_leather](https://polyhaven.com/a/brown_leather) | Rob Tuytel |
 | Linen | [rough_linen](https://polyhaven.com/a/rough_linen) | colormass, Rico Cilliers |
 | Rope, cord, sacks, straw | [hessian_230](https://polyhaven.com/a/hessian_230) | colormass, Rico Cilliers |

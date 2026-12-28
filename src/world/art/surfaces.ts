@@ -33,6 +33,7 @@ const LOOKS: Record<string, Look> = {
   liquid: { rough: 0.1 },
   skin: { relief: 0.45 },
   smithskin: { relief: 0.8 },
+  smithhide: { relief: 1 },
   robe: { relief: 0.8 },
 }
 
@@ -326,6 +327,8 @@ export function sunlit(m: THREE.Material, wearer?: THREE.IUniform<THREE.Vector3>
   })
 }
 
+const ROUNDED = new Set(['smithhair'])
+
 /**
  * A surface that moves: lit by the lamps of the scene, with the same pictures. `worn` is for people, and for the Ledger.
  * `shelter` says how much of the sky arrives where somebody stands: 1 in the open, less under a roof.
@@ -368,13 +371,20 @@ export function movingMaterial(name: string, level: Level, more: THREE.MeshStand
     }
     m.customProgramCacheKey = () => `moving-surface-${embers ? name : ''}-${worn}-${mirrored}`
   } else if (shelter) {
+    // Some hair is modelled with the light of the whole head on every strand (rounded() in art/people.py). Then it has no front and no back.
+    const round = ROUNDED.has(name)
     // Hair has no picture of its roughness. Without this the edge of every strand would mirror the whole blue sky.
     m.onBeforeCompile = (s) => {
       s.uniforms.tinge = tinge
+      if (round) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
       s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float tinge;\nvoid main() {').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularF90 *= 0.12;').replace('#include <aomap_fragment>', `reflectedLight.indirectSpecular = vec3(dot(reflectedLight.indirectSpecular, vec3(0.36, 0.50, 0.14))) * ${mirrored.toFixed(2)}; reflectedLight.directSpecular *= ${mirrored.toFixed(2)};${worn ? constant('material.diffuseContribution') : ''}`)
     }
-    m.customProgramCacheKey = () => `moving-hair2-${worn}-${mirrored}`
+    m.customProgramCacheKey = () => `moving-hair3-${worn}-${mirrored}-${round}`
   }
+  // At the rim of a triangle the painted shade is carried on beyond it, and can fall below nothing. That came out as white dots along folds and hems.
+  also(m, 'rim', (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', THREE.ShaderChunk.color_fragment.replace(/vColor(\.rgb)?;/g, 'clamp(vColor$1, 0.02, 1.0);'))
+  })
   if (shelter)
     also(m, 'sheltered', (s) => {
       s.uniforms.shelter = shelter

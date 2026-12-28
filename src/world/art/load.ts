@@ -37,7 +37,7 @@ export const VILLAGE_BYTES = Object.values(OUTSIDE).reduce((a, b) => a + b, 0)
 export const DOWNLOAD_BYTES = Object.values(FIRST).reduce((a, b) => a + b, 0)
 
 /** Surfaces repeat over walls and floors. Sheets, where each thing has its own corner, do not. */
-const SHEETS = new Set(['props', 'props2', 'furniture', 'herbs', 'paper', 'skin', 'hair', 'eye', 'robe', 'room', 'fire', 'web', 'stain', 'dusk', 'sawn', 'rug', 'apron', 'ledger', 'page', 'fur', 'greens', 'sign', 'smithskin', 'smithhair', 'smitheye', 'village'])
+const SHEETS = new Set(['props', 'props2', 'furniture', 'herbs', 'paper', 'skin', 'hair', 'eye', 'robe', 'room', 'fire', 'web', 'stain', 'dusk', 'sawn', 'rug', 'apron', 'ledger', 'page', 'fur', 'greens', 'sign', 'smithskin', 'smithhair', 'smithhide', 'smitheye', 'village'])
 
 async function fetchAll(list: Record<string, number>, report: (share: number) => void): Promise<Map<string, ArrayBuffer>> {
   let arrived = 0

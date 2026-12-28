@@ -90,8 +90,8 @@ if (what === 'mesh') {
       for (let i = 0, el = []; i < place.getCount(); i++) points.set(place.getElement(i, el), i * 3)
       const want = Math.floor((corners.length * (corners.length < 3000 ? 0.6 : 0.14)) / 3) * 3
       // The shape may move by a few millimetres, no more. A person needs more care than a wall, and a whole street less than a room.
-      // Hair is made of single cards: there is nothing to simplify, so every second one stays.
-      const [kept] = node.getName() === 'body/beard' ? [corners.slice(0, Math.floor(corners.length / 6) * 3)] : MeshoptSimplifier.simplify(corners, points, 3, want, (node.getSkin() ? 0.0035 : isVillage ? 0.02 : 0.01) / node.getScale()[0], ['ErrorAbsolute'])
+      // Hair is made of single cards: there is nothing to simplify. The coat nearest to the skin stays, the soft edge, and the brows, which come last.
+      const [kept] = node.getName() === 'body/beard' ? [corners.filter((_, i) => i < Math.floor(corners.length * 0.225 / 3) * 3 || i >= corners.length - 3600)] : MeshoptSimplifier.simplify(corners, points, 3, want, (node.getSkin() ? 0.0035 : isVillage ? 0.02 : 0.01) / node.getScale()[0], ['ErrorAbsolute'])
       few += kept.length / 3
       const q = p.clone().setIndices(doc.createAccessor().setType('SCALAR').setArray(points.length / 3 > 65535 ? kept : new Uint16Array(kept)).setBuffer(place.getBuffer()))
       light.addPrimitive(q)
@@ -156,7 +156,7 @@ if (what === 'mesh') {
     ...['furniture.colour', 'props.colour', 'props2.colour', 'room.light'],
   ]
   // The square is fetched while one is still indoors, so there everything comes once, in full. Some of it is seen from afar only.
-  const HALF = isVillage || /village/.test(to) ? ['sand.normal', 'turf.normal', 'tile.normal', 'mud.surface', 'sand.surface', 'turf.surface', 'tile.surface', 'thatch.surface', 'shingle.surface', 'smithskin.normal'] : []
+  const HALF = isVillage || /village/.test(to) ? ['sand.normal', 'turf.normal', 'tile.normal', 'mud.surface', 'sand.surface', 'turf.surface', 'tile.surface', 'thatch.surface', 'shingle.surface', 'smithskin.normal', 'smithhide.surface'] : []
   const outside = /village/.test(to)
   const fine = to.replace(/tex$/, 'fine')
   mkdirSync(fine, { recursive: true })
@@ -170,7 +170,8 @@ if (what === 'mesh') {
     const colour = kind === 'colour' || kind === 'alpha'
     const small = ['--encode', 'etc1s', '--clevel', '4', '--qlevel', '210']
     const sharp = (loss) => ['--encode', 'uastc', '--uastc_quality', '2', '--uastc_rdo_l', loss, '--zcmp', '19']
-    const how = kind === 'normal' ? sharp('2.2') : kind === 'light' ? sharp('.5') : small
+    // Strands of hair are finer than the blocks of the small format, and would come out as wire.
+    const how = kind === 'normal' ? sharp('2.2') : name.endsWith('hair') && outside ? sharp('1.2') : kind === 'light' ? sharp('.5') : small
     await run(process.env.TOKTX ?? 'toktx', ['--t2', ...how, ...(kind === 'light' ? [] : ['--genmipmap']), '--assign_oetf', colour ? 'srgb' : 'linear', ...scale, out, source])
     console.log(out, kB(out))
   }

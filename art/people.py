@@ -157,10 +157,11 @@ def thread(path, r, tint=(1.7, 1.45, 1.05), move=0.0):
 
 
 # ---------------------------------------------------------------- hair
-def strands(roots, normals, ways, lengths, r, wide=(.006, .010), steps=3, bend=.5, tint=(1, 1, 1), cells=4, dip=.0015):
+def strands(roots, normals, ways, lengths, r, wide=(.006, .010), steps=3, bend=.5, tint=(1, 1, 1), box=(0, 0, 1, 1), cells=4, dip=.0015, thin=.45, loose=.10, curl=0.0):
     """
-    Hair as thin cards, each with a dozen painted strands on it. roots, normals and ways are arrays of points and directions.
-    Every card leaves the skin along its way, and falls the farther it goes. Returns the piece, and which root each point belongs to.
+    Hair as thin cards, each with many painted strands on it. roots, normals and ways are arrays of points and directions.
+    Every card leaves the skin along its way, and falls the farther it goes. box: where its picture lies, u v to u v, split into cells.
+    Returns the piece, and which root each point belongs to. Give the result to rounded() before it goes to the game.
     """
     v, f, uv, c, who = [], [], [], [], []
     for k, (p, n, d, long_) in enumerate(zip(roots, normals, ways, lengths)):
@@ -171,25 +172,39 @@ def strands(roots, normals, ways, lengths, r, wide=(.006, .010), steps=3, bend=.
         w = r.uniform(*wide) / 2
         cell, flip = r.integers(cells), r.random() < .5
         t0, t1 = (np.asarray(t, float) for t in (tint if np.ndim(tint) == 2 else (tint, tint)))
-        shade = (t0 + (t1 - t0) * r.random()) * r.uniform(.78, 1.18)
+        shade = (t0 + (t1 - t0) * r.random()) * r.uniform(.9, 1.1)
         q = p - n * dip
+        phase, swing = r.uniform(0, 6.28), curl * r.uniform(.4, 1.2)
         for i in range(steps + 1):
             t = i / steps
-            half = w * (1 - .45 * t)
+            half = w * (1 - thin * t)
             base = len(v)
             for s in (-1, 1):
-                v.append(q + side * s * half); c.append(shade * (.62 + .38 * t)); who.append(k)
+                v.append(q + side * s * half); c.append(shade * (.55 + .45 * min(1, t * 1.6))); who.append(k)
             if i:
                 a = base - 2
                 f.append((a, a + 1, base + 1, base))
-                x0, x1 = (cell + .04) / cells, (cell + .96) / cells
+                u0, v0, u1, v1 = box
+                x0, x1 = u0 + (u1 - u0) * (cell + .02) / cells, u0 + (u1 - u0) * (cell + .98) / cells
                 if flip:
                     x0, x1 = x1, x0
-                uv += [(x0, 1 - (i - 1) / steps), (x1, 1 - (i - 1) / steps), (x1, 1 - t), (x0, 1 - t)]
-            way = d + V([0, -1, 0]) * bend * t + r.normal(0, .10, 3)
+                y0, y1 = v1 + (v0 - v1) * (i - 1) / steps, v1 + (v0 - v1) * t
+                uv += [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+            way = d + V([0, -1, 0]) * bend * t + side * swing * math.sin(phase + t * 5) + r.normal(0, loose, 3)
             q = q + way / np.linalg.norm(way) * long_ / steps
     piece = Piece(v, f, uv, np.array(c))
     return piece, np.array(who)
+
+
+def rounded(piece, who, roots, normals, middle, much=.55):
+    """
+    Which way hair faces for the light: not each card its own way, which glitters like metal, but all together like the
+    head they grow on. The result goes to the game as normals (see `soft` in the export).
+    """
+    n = normals[who] * (1 - much)
+    away = piece.v - middle; away /= np.maximum(np.linalg.norm(away, axis=1, keepdims=True), 1e-6)
+    n = n + away * much
+    return n / np.linalg.norm(n, axis=1, keepdims=True)
 
 
 def scatter(p, weight, count, r):

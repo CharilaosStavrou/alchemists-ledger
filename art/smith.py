@@ -5,7 +5,7 @@ Needs MAKEHUMAN, ANIMATIONS, TEX, like character.py. smith_textures.py paints hi
 He is about fifty, broad, bald, with a short grey beard. Every mesh is called slot/thing and hangs on one skeleton.
 His face has shapes: blink, smile, frown, raise, open, round. His eyes are bones, so that he can look at someone.
 """
-import glob, json, math, os, sys
+import glob, json, math, os, pickle, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import numpy as np
@@ -15,9 +15,10 @@ bpy.ops.preferences.addon_enable(module='bl_ext.user_default.mpfb')
 from bl_ext.user_default.mpfb.services.humanservice import HumanService
 from bl_ext.user_default.mpfb.services.targetservice import TargetService
 from bake_uv import pack
+from drape import Pose, calm, finer, linen, loops, one_skirt, sewn, together, woollen
 from kit import Piece, V, block, join, lathe, mnoise, noise3, sheet, tube
 import people
-from people import M, Mover, Skin, begin, blurred, cloth_of, follow, godot, hollow, one, outside, rigid, scatter, sewn_up, strands, thread, tree_of
+from people import M, Mover, Skin, begin, blurred, cloth_of, follow, godot, hollow, one, outside, rigid, rounded, scatter, sewn_up, strands, thread, tree_of
 
 OUT = sys.argv[sys.argv.index('--') + 1]
 QUICK = 'QUICK' in os.environ                # no baking and no clips, to look at the shape
@@ -115,6 +116,28 @@ def bone_at(name, end='head'):
     return V([q.x, q.z, -q.y])
 
 
+# ---------------------------------------------------------------- movement
+bpy.context.scene.render.fps = 30
+move = Mover(say)
+
+
+def heavier(clip, bone, G, t):
+    """He carries more in front and on his shoulders than the man these clips were recorded for."""
+    turn = lambda axis, deg: np.array(Matrix.Rotation(math.radians(deg), 3, axis))
+    side = {'_l': 1, '_r': -1}.get(bone[-2:], 0)
+    if clip in ('stand', 'walk', 'talk'):
+        if bone.startswith('spine'):
+            return turn('X', -1.5) @ G
+        if bone.startswith('thigh') or bone.startswith('calf'):
+            return turn('Y', side * (5.5 if clip != 'walk' else 2.5)) @ G
+        if bone.startswith('foot'):
+            return turn('Z', -side * 6) @ G
+    return G
+
+
+LIB1 = glob.glob(f"{os.environ['ANIMATIONS']}/universal_animation_librarystandard/*/Godot/*.glb")[0]
+move.bring(LIB1, {'Idle_Loop': ('stand', 11), 'Walk_Formal_Loop': ('walk', 10), 'Idle_Talking_Loop': ('talk', 9), 'Sitting_Idle_Loop': ('sit', 8)}, godot, heavier)
+
 # ---------------------------------------------------------------- skin, and the shapes of the face
 coarse = Skin(human)
 fine = human.modifiers.new('fine', 'SUBSURF'); fine.levels = 1
@@ -157,7 +180,12 @@ head = pick(is_head)
 # The skull is seen from close by, the arms are not: they keep the points of the original mesh.
 arm_c, y_c, x_c = coarse.p.v, coarse.p.v[:, 1], np.abs(coarse.p.v[:, 0])
 down_c = np.where(x_c > .2, (arm_c * np.stack([np.sign(arm_c[:, 0]), np.ones(len(x_c)), np.ones(len(x_c))], 1) - elbow) @ arm_way, -1)
-arms = coarse.copy().only(((coarse.group('(hand|index|middle|ring|pinky|thumb).*') > .3) | (down_c > -.17)) & (x_c > .2))   # far up into the sleeve, which slides when he sits
+arms = coarse.copy().only(((coarse.group('(hand|index|middle|ring|pinky|thumb).*') > .3) | (down_c > -.15)) & (x_c > .2))   # far up into the sleeve, which slides when he sits
+# There it gets thinner, so that it never comes through the linen, however he lifts the arm.
+for sx in (-1, 1):
+    e_ = elbow * [sx, 1, 1]; w_ = arm_way * [sx, 1, 1]; v = arms.p.v; mine = v[:, 0] * sx > 0
+    up_ = (v - e_) @ w_; k = np.clip((-.045 - up_) / .08, 0, 1) * .42 * mine
+    arms.p.v = v - (v - e_ - np.outer(up_, w_)) * k[:, None]
 arms.shapes = {}
 ALL = {'body/head': (head, 'skin'), 'body/arms': (arms, 'skin'), 'body/eyes': (eyes, 'eye')}
 
@@ -205,7 +233,8 @@ def soft(k, times):
     return k
 
 
-beard_on = soft(under(tree_of(beard.p)[0], .035), 3)
+beard_hard = under(tree_of(beard.p)[0], .035)
+beard_on = soft(beard_hard, 9)                           # wide and soft: a beard has no border, it gets thinner
 scalp_on = soft(under(tree_of(hairline.p)[0], .05), 6) * (head.p.v[:, 1] > EYES['l'][1] - .03)
 mouth_y = float(np.median(head.p.v[np.linalg.norm(head.shapes['round'], axis=1) > .6 * np.linalg.norm(head.shapes['round'], axis=1).max(), 1]))
 eye_y, front = float(EYES['l'][1]), float(head.p.v[:, 2].max())
@@ -213,46 +242,78 @@ ear_z = float(EYES['l'][2]) - .03
 say('mouth', round(mouth_y, 3), 'eyes', round(eye_y, 3), 'skin', len(head.p.v), len(arms.p.v))
 
 q = head.p.v
-# Higher on the cheeks it thins out, and the lips stay free.
 lip = np.linalg.norm(head.shapes['round'], axis=1); lip = np.clip(lip / lip.max() * 1.6 - .5, 0, 1) * (np.abs(q[:, 1] - mouth_y) < .013) * (np.abs(q[:, 0]) < .027)
-full = np.clip(beard_on * 1.25 - .15, 0, 1) * (1 - lip)
-sideburn = np.clip((q[:, 1] - (mouth_y + .035)) / .04, 0, 1) * (np.abs(q[:, 0]) > .045)
-full = full * (1 - .35 * sideburn)
-at, nn, tri, k = scatter(head.p, full + 1e-6, 2300, R)
-ok = (full[tri] * k).sum(1) > .2
-at, nn = at[ok], nn[ok]
-nn /= np.linalg.norm(nn, axis=1, keepdims=True)
-over_lip = (at[:, 1] > mouth_y + .002) & (np.abs(at[:, 0]) < .036) & (at[:, 2] > EYES['l'][2] - .012)
-chin = np.clip((mouth_y - .012 - at[:, 1]) / .03, 0, 1) * np.clip(1 - np.abs(at[:, 0]) / .055, 0, 1)
-side = np.sign(at[:, 0])
-way = np.stack([side * .10, np.full(len(at), -1.0), np.full(len(at), .05)], 1) + nn * .55
-way[over_lip] = np.stack([side * np.clip(np.abs(at[:, 0]) / .012, .15, 1.0) * 1.0, np.full(len(at), -.75), np.full(len(at), .1)], 1)[over_lip] + nn[over_lip] * .45
-length = .015 + .013 * np.clip((mouth_y + .03 - at[:, 1]) / .06, 0, 1) + .017 * chin
-length = np.where(over_lip, .021, length) * R.uniform(.75, 1.25, len(at))
-hair, who = strands(at, nn, way, length, R, (.0065, .0115), 3, .55, cells=8, tint=((.34, .30, .27), (.98, .95, .90)))
-# White comes first at the chin and under the nose.
-white = np.clip(chin * .8 + over_lip * .15, 0, 1)[who][:, None]
-hair.c = hair.c * (1 - white * .5) + V([.95, .93, .90]) * hair.c.mean(1, keepdims=True) * 1.5 * white * .5
-n_beard = len(hair.f)
+patchy = .5 + .5 * noise3(q, 42, 2, 5)
+full = np.clip(soft(beard_hard, 4) * 1.5 - .35, 0, 1) * (1 - lip)                        # where it is dense
+rim_on = np.clip(beard_on * 2.2 - .10, 0, 1) * (1 - np.clip(full * 1.4 - .25, 0, 1)) * (1 - lip)      # and where it thins out
+side_of = np.clip((q[:, 1] - (mouth_y + .030)) / .05, 0, 1) * (np.abs(q[:, 0]) > .040)   # the sideburns
+full = full * (1 - .80 * side_of) * (.75 + .5 * patchy)
+jaw_mid = V([0, mouth_y + .012, EYES['l'][2] - .055])
+
+
+def growth(at, nn, up=.5):
+    """Which way a hair grows here: down, outward from the middle, and forward along the jaw. Hairs near each other lean the same way."""
+    side = np.sign(at[:, 0])
+    back = np.clip((EYES['l'][2] - .02 - at[:, 2]) / .06, 0, 1)
+    lean = np.stack([noise3(at, 55, 2, 2), noise3(at, 55, 2, 3) * .4, noise3(at, 55, 2, 4)], 1)
+    way = np.stack([side * .08 - side * .10 * back, np.full(len(at), -1.0), .04 + .30 * back], 1) + lean * .55
+    over = (at[:, 1] > mouth_y + .002) & (np.abs(at[:, 0]) < .038) & (at[:, 2] > EYES['l'][2] - .014)
+    way[over] = (np.stack([side * np.clip(np.abs(at[:, 0]) / .012, .15, 1.0), np.full(len(at), -.80), np.full(len(at), .1)], 1) + lean * .25)[over]
+    return way + nn * up, over
+
+
+def grow(where, count, wide, how_long, steps, least=.02, **more):
+    """One coat of hair. how_long: from places, over the lip or not, and the density there."""
+    at, nn, tri, k = scatter(head.p, where + 1e-7, count, R)
+    here = (where[tri] * k).sum(1); ok = here > least
+    at, nn, here = at[ok], nn[ok], here[ok]
+    nn = nn / np.linalg.norm(nn, axis=1, keepdims=True)
+    way, over = growth(at, nn, more.pop('up', .5))
+    piece, who = strands(at, nn, way, how_long(at, over, here), R, wide, steps, **more)
+    white = np.clip((mouth_y + .004 - at[:, 1]) / .03, 0, 1) * np.clip(1 - np.abs(at[:, 0]) / .06, 0, 1) * .8 + over * .1       # white comes first at the chin
+    white = np.clip(white + noise3(at, 30, 2, 9) * .35, 0, 1)[who][:, None]
+    piece.c = piece.c * (1 - white * .55) + V([1.0, .97, .92]) * piece.c.mean(1, keepdims=True) * 1.28 * white * .55
+    piece.soft = rounded(piece, who, at, nn, jaw_mid)
+    return piece
+
+
+ragged = lambda n: np.clip(R.gamma(9, 1 / 9, n), .5, 1.7)                                # a few are much longer than the rest
+chin_at = lambda at: np.clip((mouth_y - .008 - at[:, 1]) / .03, 0, 1) * np.clip(1 - np.abs(at[:, 0]) / .058, 0, 1)
+low_at = lambda at: np.clip((mouth_y + .030 - at[:, 1]) / .06, 0, 1)
+STRANDS, SINGLE = (0, .505, 1, 1), (0, .004, .5, .495)
+GREY = ((.33, .29, .26), (.62, .575, .52))
+under_coat = grow(full, 1500, (.0050, .0085), lambda at, over, k: np.where(over, .013, .011 + .010 * low_at(at) + .012 * chin_at(at)) * ragged(len(at)), 3, bend=.6, tint=((.25, .215, .19), (.42, .38, .34)), box=STRANDS, cells=6, curl=.18)
+main_coat = grow(full, 2500, (.0038, .0068), lambda at, over, k: np.where(over, .019, .013 + .014 * low_at(at) + .020 * chin_at(at)) * ragged(len(at)) * (.40 + .60 * np.clip(k * 1.6, 0, 1)), 4, least=.10, bend=.7, tint=GREY, box=STRANDS, cells=6, curl=.30, up=.62)
+# Toward the cheek and the throat the bunches end, and single short hairs lie on the skin.
+edge_coat = grow(rim_on, 2100, (.0022, .0048), lambda at, over, k: (.0035 + .0075 * k) * ragged(len(at)), 2, bend=.35, tint=((.32, .275, .24), (.58, .53, .475)), box=SINGLE, cells=10, curl=.10, up=.16, dip=.0006)
+stray = grow(full, 260, (.0020, .0040), lambda at, over, k: np.where(over, .018, .020 + .022 * low_at(at)) * ragged(len(at)), 4, least=.2, bend=.4, tint=GREY, box=SINGLE, cells=10, curl=.55, up=.95)
+# Drawn from below upward and from the skin outward, so that each lock lies over the ones it covers.
+coats = []
+for order, coat in enumerate((under_coat, edge_coat, main_coat, stray)):
+    p_, n_f = coat, len(coat.f)
+    high = np.array([p_.v[list(f)][:, 1].mean() for f in p_.f]); turn_ = np.argsort(np.round(high / .006), kind='stable')
+    corner_uv = p_.uv.reshape(n_f, 4, 2)[turn_]
+    p_.f, p_.uv = [p_.f[i] for i in turn_], corner_uv.reshape(-1, 2); coats.append(p_)
+hair = join(coats); hair_soft = np.vstack([p_.soft for p_ in coats])
 
 # The brows are planted along the bone, thick near the nose and thinner outward.
 face_tree, _ = tree_of(head.p)
 arch = lambda t: V([.0125 + .040 * t, eye_y + .0142 + .0050 * math.sin(min(1, t * 1.25) * math.pi * .62) - .0062 * max(0, t - .55) / .45])
 at, nn, way = [], [], []
 for side in (-1, 1):
-    for _ in range(74):
+    for _ in range(150):
         t = R.random() ** .85
         x_, y_ = arch(t)
-        hit = face_tree.ray_cast(Vector((side * x_, y_ + R.normal(0, .0025 * (1.15 - .6 * t)), .4)), Vector((0, 0, -1)))
+        hit = face_tree.ray_cast(Vector((side * x_, y_ + R.normal(0, .0021 * (1.15 - .6 * t)), .4)), Vector((0, 0, -1)))
         at.append(V(hit[0])); nn.append(V(hit[1]))
         way.append(V([side * (.45 + .75 * t), .60 - .95 * t, 0]) + V(hit[1]) * .20 + R.normal(0, .10, 3))
 at, nn, way = V(at), V(nn), V(way)
-brow, who_b = strands(at, nn, way, R.uniform(.006, .0105, len(at)), R, (.0026, .0046), 2, .10, ((.24, .21, .19), (.62, .58, .54)), 8, .0008)
-grown = Skin.__new__(Skin); grown.p = join([hair, brow])
+brow, who_b = strands(at, nn, way, R.uniform(.0055, .0100, len(at)) * ragged(len(at)), R, (.0018, .0036), 2, bend=.06, tint=((.26, .215, .18), (.60, .53, .47)), box=SINGLE, cells=10, dip=.0006, curl=.12)
+brow_soft = rounded(brow, who_b, at, nn, V([0, eye_y, EYES['l'][2] - .06]), .2)
+grown = Skin.__new__(Skin); grown.p = join([hair, brow]); grown.p.soft = np.vstack([hair_soft, brow_soft])
 grown.w = np.zeros((len(grown.p.v), len(M.bones))); grown.w[:, M.bones.index('head')] = 1
 roots = np.concatenate([hair.v, brow.v])
 grown.shapes = ride(roots)
-grown.p.uv = grown.p.uv * [1, .5] + [0, .5]
 ALL['body/beard'] = (grown, 'smithhair')
 say('strands', len(hair.f), len(brow.f))
 # Where the skin is painted: stubble, cropped scalp, brows; the red of a face that looks into fire all day; soot.
@@ -271,7 +332,7 @@ MASKS = {'body/head': {'stubble': beard_on, 'scalp': scalp_on, 'brow': np.clip(n
          'body/arms': {'stubble': 0 * to_hand, 'scalp': 0 * to_hand, 'brow': 0 * to_hand, 'flush': ARM_FLUSH, 'grime': ARM_GRIME, 'lip': 0 * to_hand}}
 
 # ---------------------------------------------------------------- shirt
-LINEN = V([.80, .70, .55])
+WAIST = 1.005
 shirt = Skin(got['tunic'])
 part = shirt.parts()
 size = {k: (part == k).sum() for k in set(part)}
@@ -287,78 +348,26 @@ for side_, sx in (('l', 1), ('r', -1)):
     d_ = np.where(mine, (shirt.p.v - e_) @ a_, -1)
     shirt.only(d_ < CUFF + .02)
 shirt.p.uv = shirt.p.uv * 7
-q = shirt.p.v
-n_ = shirt.p.normals()
-# Loose linen: it stands off the body, and hangs in folds from chest and shoulders.
-fold = noise3(q * V([1, .42, 1]), 8, 3, 4)
-shirt.p.v = q + n_ * (.005 + .007 * np.clip(fold, -.6, 1) + .004 * noise3(q, 19, 2, 9))[:, None]
-low = np.clip((1.02 - shirt.p.v[:, 1]) / .3, 0, 1)
-ang = np.arctan2(shirt.p.v[:, 0], shirt.p.v[:, 2] - .03)
-wave = np.sin(ang * 8 + 2 * np.sin(ang * 3)) * low
-shirt.p.v[:, 0] *= 1 + .035 * wave + .02 * low; shirt.p.v[:, 2] = .03 + (shirt.p.v[:, 2] - .03) * (1 + .035 * wave + .02 * low)
-# Cloth spans hollows. Below the chest the back hangs straight down.
-v = shirt.p.v
-r_now = np.hypot(v[:, 0], v[:, 2] - .03)
-torso_ = np.abs(v[:, 0]) < .30
-far = r_now.copy()
-for i in np.nonzero(torso_ & (v[:, 1] < 1.16))[0]:
-    da = np.abs(np.angle(np.exp(1j * (np.arctan2(v[torso_, 0], v[torso_, 2] - .03) - math.atan2(v[i, 0], v[i, 2] - .03)))))
-    near = (da < .42) & (np.abs(v[torso_, 1] - v[i, 1]) < .03)
-    far[i] = np.percentile(r_now[torso_][near], 80)
-k = (np.clip((1.16 - v[:, 1]) / .14, 0, 1) * np.clip((np.abs(np.arctan2(v[:, 0], v[:, 2] - .03)) - .9) / .4, 0, 1))
-scale_ = 1 + k * (np.maximum(far, r_now) / np.maximum(r_now, .03) - 1)
-v[:, 0] *= scale_; v[:, 2] = .03 + (v[:, 2] - .03) * scale_
-cuffs = []
-for side_, sx in (('l', 1), ('r', -1)):
-    e_, w_ = bone_at(f'lowerarm_{side_}'), bone_at(f'hand_{side_}')
-    a_ = (w_ - e_) / np.linalg.norm(w_ - e_)
-    near = shirt.p.v[(shirt.p.v[:, 0] * sx > .2) & (np.abs((shirt.p.v - e_) @ a_ - CUFF + .01) < .025)]
-    mid_ = near.mean(0); mid_ = mid_ + a_ * (CUFF - (mid_ - e_) @ a_)
-    r_ = float(np.percentile(np.linalg.norm((near - mid_) - np.outer((near - mid_) @ a_, a_), axis=1), 85))
-    u_ = np.cross(a_, V([0, 0, 1.0])); u_ /= np.linalg.norm(u_); v_ = np.cross(a_, u_)
-
-    def rolled(s, t, sx=sx, mid_=mid_, a_=a_, u_=u_, v_=v_, r_=r_):
-        """Three turns of linen, pushed up over the elbow and not quite even."""
-        a = s * math.tau
-        crease = .5 * mnoise.noise(Vector((math.cos(a) * 1.6 + sx, math.sin(a) * 1.6, t * 2)))
-        lump = .0065 * abs(math.sin(t * 3 * math.pi + crease * .8)) ** .7
-        shape = .011 * math.sin(min(1, t * 1.08) * math.pi) ** .5
-        r = r_ + shape + lump + .004 * mnoise.noise(Vector((math.cos(a) * 3 + 5, math.sin(a) * 3, t * 3 + sx))) - (.012 if t > .97 else 0)
-        return mid_ + a_ * (-.034 + .058 * t + .006 * math.sin(a * 2 + sx)) + (u_ * math.cos(a) + v_ * math.sin(a)) * r
-    c_ = sheet(30, 16, rolled, lambda s, t: (s * 1.6, t * .55), closed_u=True)
-    if c_.normals()[200].dot(c_.v[200] - mid_ - a_ * ((c_.v[200] - mid_) @ a_)) < 0:
-        c_.flip()
-    cuffs.append(c_)
-sleeves = follow(join(cuffs), body, 5)
-shirt_all = Skin.__new__(Skin); shirt_all.p = join([shirt.p] + cuffs); shirt_all.w = np.vstack([shirt.w, sleeves.w])
-
-
-def one_skirt(s, top, tall, share=.74, shins=1.0):
-    """What hangs below the belt follows both thighs at once, so that it stays one piece of cloth when he walks."""
-    v = s.p.v
-    low_ = np.clip((top - v[:, 1]) / tall, 0, 1) * (np.abs(v[:, 0]) < .34)
-    left = np.clip(v[:, 0] / .36 + .5, 0, 1); left = left * left * (3 - 2 * left)
-    shin = (.10 + .30 * np.clip((.05 - v[:, 2]) / .08, 0, 1)) * np.clip((.60 - v[:, 1]) / .3, 0, 1) * shins
-    swing = np.zeros_like(s.w)
-    for side_, k in (('l', left), ('r', 1 - left)):
-        swing[:, M.bones.index(f'thigh_{side_}')] = k * (share - shin); swing[:, M.bones.index(f'calf_{side_}')] = k * shin
-    swing[:, M.bones.index('pelvis')] = 1 - share
-    s.w = s.w / np.maximum(s.w.sum(1, keepdims=True), 1e-9) * (1 - low_[:, None]) + swing * low_[:, None]
-
-
-one_skirt(shirt_all, .92, .25)
-
-# ---------------------------------------------------------------- trousers and boots
+before_ = len(loops(shirt.p)); finer(sewn(shirt)); say('open edges of the shirt', before_, '->', len(loops(shirt.p)))
 trousers = Skin(got['trousers'])
 trousers.p.uv *= 5
-v = trousers.p.v
-for sx in (-1, 1):                                       # inside the boot the leg is slimmer than the boot
-    leg = v[:, 0] * sx > 0
-    ring_ = v[leg & (np.abs(v[:, 1] - .30) < .04)].mean(0)
-    k = np.clip((.385 - v[leg, 1]) / .05, 0, 1) * .34
-    for c_ in (0, 2):
-        v[leg, c_] -= (v[leg, c_] - ring_[c_]) * k
-trousers.p.v += trousers.p.normals() * (.004 + .006 * noise3(trousers.p.v * V([1, .5, 1]), 11, 3, 2))[:, None]
+finer(sewn(trousers))
+legs = coarse.copy().only((coarse.p.v[:, 1] < 1.14) & (coarse.group('hand.*|index.*|middle.*|ring.*|pinky.*|thumb.*|lowerarm.*|upperarm.*') < .2))
+trunk = coarse.copy().only((coarse.p.v[:, 1] > .45) & (coarse.p.v[:, 1] < 1.52) & (coarse.group('hand.*|index.*|middle.*|ring.*|pinky.*|thumb.*') < .5))
+standing = Pose(rig, 'stand')
+if 'DUMP' in os.environ:
+    pickle.dump(dict(bones=M.bones, shirt=(shirt.p.v, shirt.p.f, shirt.p.uv, shirt.w), trunk=(trunk.p.v, trunk.p.f, trunk.p.uv, trunk.w), legs=(legs.p.v, legs.p.f, legs.p.uv, legs.w), trousers=(trousers.p.v, trousers.p.f, trousers.p.uv, trousers.w), body=(body.p.v, body.p.f, body.p.uv, body.w), poses={k: Pose(rig, k, t).m for k, t in (('stand', 0), ('sit', 0), ('talk', .3), ('walk', .3))}, at={n: bone_at(n) for n in M.bones}), open(os.environ['DUMP'], 'wb')); sys.exit()
+KEPT = f'{OUT}/cloth.pkl'                                # the fall takes most of the time. AGAIN=1 lets it fall anew.
+BOOT = .385
+if os.path.exists(KEPT) and 'AGAIN' not in os.environ:
+    (shirt.p, shirt.w), (trousers.p, trousers.w) = pickle.load(open(KEPT, 'rb'))
+else:
+    woollen(trousers, legs, standing, WAIST, BOOT, say)
+    linen(shirt, together(trunk, trousers.copy().only(trousers.p.v[:, 1] < WAIST - .05)), standing, bone_at, WAIST, say, wide=2.2, bend=1.2)
+    pickle.dump(((shirt.p, shirt.w), (trousers.p, trousers.w)), open(KEPT, 'wb'))
+shirt_all = shirt
+
+# ---------------------------------------------------------------- boots
 boots = Skin(got['boots'])
 boots.p.uv *= 1.8
 boots.p.rough(.0022, 26, 3, 4)
@@ -404,16 +413,13 @@ rads = rads + free_ * (.004 + .011 * np.sin(angs * 4.6 + .5) + .005 * np.sin(ang
 rads = np.where(np.abs(angs) > .8, np.minimum(rads, .235 + .01 * np.sin(angs * 9)), rads)
 grid = np.stack([np.sin(angs) * rads, ys, np.cos(angs) * rads + axis_z], -1)
 number = np.arange((WIDE + 1) * (TALL + 1)).reshape(TALL + 1, WIDE + 1)
-cut = sheet(WIDE, TALL, lambda s, t: tuple(grid[round(t * TALL), round(s * WIDE)]), lambda s, t: (.02 + s * .96, .02 + t * .80))
+# The picture is .92 m wide and lies on the hide as long as it is, so nothing is stretched.
+row = np.linalg.norm(np.diff(grid, axis=1), axis=2); arc = np.hstack([np.zeros((TALL + 1, 1)), np.cumsum(row, 1)]); arc -= arc[:, WIDE // 2][:, None]
+SHEET = .92
+cut = sheet(WIDE, TALL, lambda s, t: tuple(grid[round(t * TALL), round(s * WIDE)]), lambda s, t: (.5 + arc[round(t * TALL), round(s * WIDE)] / SHEET, .012 + (BOTTOM + (TOP - BOTTOM) * t - BOTTOM) / SHEET))
 rim = list(number[0]) + list(number[1:, -1]) + list(number[-1, -2::-1]) + list(number[-2:0:-1, 0])
-hide = V([.62, .50, .42])
-burn = noise3(cut.v, 9, 4, 3)
-black = np.clip((burn - .18) / .22, 0, 1) * np.clip(1.15 - np.abs(cut.v[:, 1] - .82) / .5, 0, 1)
-black = np.maximum(black, np.clip((.60 - cut.v[:, 1] + burn * .10) / .12, 0, 1) * .8)
-# Hands are wiped where hands reach.
-grease = np.exp(-((np.abs(cut.v[:, 0]) - .12) / .06) ** 2 - ((cut.v[:, 1] - .92) / .12) ** 2)
-cut.tint(hide).tint(1 - .72 * black).tint(1 - .38 * grease)
-leather = cloth_of(cut, .0042, [int(i) for i in rim])
+hide = V([1.0, 1.0, 1.0])                                # its colour, its burns and its scars are in the picture, see smith_textures.py
+leather = cloth_of(cut, .0062, [int(i) for i in rim])
 
 
 def on_bib(s, t, out=0.0):
@@ -423,8 +429,8 @@ def on_bib(s, t, out=0.0):
     return q + V([math.sin(angs[a, b_]), 0, math.cos(angs[a, b_])]) * out
 
 
-def strap(points, outs, width, thick=.0032, n=34, uv=(.90, .055)):
-    """A flat band along points, its face turned to outs."""
+def strap(points, outs, width, thick=.0032, n=34):
+    """A flat band along points, its face turned to outs. Its picture runs along a strip of the hide that nothing else uses."""
     line, outw = V(points, float), V(outs, float)
     tang = np.gradient(line, axis=0); tang /= np.linalg.norm(tang, axis=1, keepdims=True)
     outw = outw - tang * (outw * tang).sum(1, keepdims=True); outw /= np.linalg.norm(outw, axis=1, keepdims=True)
@@ -436,12 +442,13 @@ def strap(points, outs, width, thick=.0032, n=34, uv=(.90, .055)):
         m_ = lambda g: g[i] * (1 - u) + g[i + 1] * u
         b = (s - .5) * 2
         return m_(line) + m_(across) * b * width / 2 + m_(outw) * (.0018 * (1 - b ** 4))
-    band = sheet(6, n, at, lambda s, t: (.03 + t * uv[0], .85 + s * uv[1]))
+    long_ = np.linalg.norm(np.diff(line, axis=0), axis=1).sum()
+    band = sheet(6, n, at, lambda s, t: (.90 + s * width / SHEET, .01 + t * min(.98, long_ / SHEET)))
     mid = band.normals()[7 * (n // 2) + 3]
     if mid.dot(outw[L // 2]) < 0:
         band.flip()
     ring_ = list(range(7)) + [7 * j + 6 for j in range(1, n + 1)] + [n * 7 + i for i in range(5, -1, -1)] + [7 * j for j in range(n - 1, 0, -1)]
-    return cloth_of(band.tint(hide * .9), thick, ring_), at
+    return cloth_of(band.tint(hide * .92), thick, ring_), at
 
 
 # One strap round the neck, riveted to both corners of the bib.
@@ -456,11 +463,11 @@ for t in np.linspace(0, 1, 23):
         path.append(q); outs.append(V([q[0] * .6, 0, .3]))
         continue
     b = math.pi - a if a > 0 else -math.pi - a           # angle seen from above: 0 in front
-    h = neck[1] + .012 + .028 * math.cos(b) * -1 - .050 * max(0, math.cos(b)) ** 1.5
+    h = neck[1] - .006 + .010 * math.cos(b) * -1 - .040 * max(0, math.cos(b)) ** 1.5
     dirn = V([math.sin(b), 0, math.cos(b)])
     hit = outside(shell_, (0, h, neck[2]), dirn + V([0, .55 if abs(math.cos(b)) < .85 else .15, 0]), .4)
     if hit:
-        path.append(V(hit) + V([dirn[0] * .010, .009, dirn[2] * .010])); outs.append(dirn * .5 + V([0, 1.0 - .7 * abs(math.cos(b)), 0]))
+        path.append(V(hit) + V([dirn[0] * .006, .005, dirn[2] * .006])); outs.append(dirn * .5 + V([0, 1.0 - .7 * abs(math.cos(b)), 0]))
 path, outs = V(path), V(outs)
 for _ in range(3):
     path[1:-1] = (path[:-2] + path[1:-1] * 2 + path[2:]) / 4
@@ -473,9 +480,10 @@ gap = np.min(np.linalg.norm(q[:, None] - lane[None], axis=2), axis=1)
 q -= n_ * (.011 * np.clip(1 - (gap - .018) / .030, 0, 1))[:, None]
 for sgn in (-1, 1):
     r_ = lathe([(.0078, 0), (.0074, .0016), (.0050, .0034), (.0001, .004)], 14, .1).move((0, 0, 0), (math.pi / 2, 0, 0)).move(tuple(on_bib(.5 + sgn * .30, .962, .0085)))
-    r_.uv = r_.uv * 0 + V([.96, .97])
+    r_.uv = r_.uv * 0 + V([.03, .5])
     leather.append(r_)
-leather.append(thread([on_bib(s, .985, .0012) for s in np.linspace(.1, .9, 22)], .0009, (1.3, 1.1, .8)))
+stitch = thread([on_bib(s, .985, .0012) for s in np.linspace(.1, .9, 22)], .0009, (2.6, 2.1, 1.6)); stitch.uv = stitch.uv * 0 + V([.03, .5])
+leather.append(stitch)
 apron = follow(sewn_up(leather), shirt_all, 9)
 one_skirt(apron, .94, .26, .90, .6)
 # Under the hide the shirt steps back, so that no step pushes it through.
@@ -487,13 +495,12 @@ q = trousers.p.v
 k = np.clip((q[:, 1] - .44) / .08, 0, 1) * np.clip((.98 - q[:, 1]) / .05, 0, 1) * np.clip((q[:, 2] - .0) / .05, 0, 1)
 q[:, 2] -= k * .034
 # A belt over it all, with a buckle.
-WAIST = 1.005
 ring = [(a, float(max(out_of(a, WAIST, .006), np.hypot(*(on_bib(np.clip(.5 + a / 2 / half_angle(WAIST), 0, 1), (WAIST - BOTTOM) / (TOP - BOTTOM))[[0, 2]] - [0, axis_z])) + .007 if abs(a) < half_angle(WAIST) else 0))) for a in np.linspace(-math.pi, math.pi, 49)]
 rr = np.array([r for _, r in ring]); rr[-1] = rr[0]
 rr = np.convolve(np.concatenate([rr[-7:-1], rr, rr[1:7]]), np.ones(5) / 5, 'same')[6:-6]
 pts = [V([math.sin(a) * r, WAIST + .008 * math.cos(a), axis_z + math.cos(a) * r]) for (a, _), r in zip(ring, rr)]
 band, _ = strap(pts, [V([math.sin(a), 0, math.cos(a)]) for a, _ in ring], .044, .0035, 96)
-belt_all = [b.tint(V([.55, .5, .46])) for b in band]
+belt_all = [b.tint(V([.78, .76, .74])) for b in band]
 belt_skin = follow(sewn_up(belt_all), shirt_all, 9)
 mid_w = belt_skin.w.mean(0)
 belt_skin.w = belt_skin.w * .6 + mid_w * .4
@@ -519,28 +526,34 @@ def wrist_band(s, t):
     return c_ + way_ * (r + .0035 - .003 * abs(t * 2 - 1) ** 6)
 
 
-cuffband = sheet(28, 5, wrist_band, lambda s, t: (s * 1.2, t * .25), closed_u=True)
+cuffband = sheet(28, 5, wrist_band, lambda s, t: (.90 + t * .048, .1 + s * .24), closed_u=True)
 if cuffband.normals()[70].dot(cuffband.v[70] - cuffband.v[56:84].mean(0)) < 0:
     cuffband.flip()
-wristlet = follow(join([cuffband.tint(V([.42, .34, .29]))] + [thread([wrist_band(s, t) + 0 for s in np.linspace(0, 1, 25)], .0010, (1.1, .95, .7)) for t in (.14, .86)]), body, 5)
+threads = [thread([wrist_band(s, t) + 0 for s in np.linspace(0, 1, 25)], .0010, (2.4, 2.0, 1.5)) for t in (.14, .86)]
+for q_ in threads:
+    q_.uv = q_.uv * 0 + V([.03, .5])
+wristlet = follow(join([cuffband.tint(V([.8, .8, .8]))] + threads), body, 5)
 
 # ---------------------------------------------------------------- shade and dirt
 say('shade')
 cover = [shirt_all.p, apron.p, trousers.p]
 low_dirt = lambda v, a, b: .55 + .45 * np.clip((v[:, 1] - a) / b, 0, 1)
-shade = hollow(shirt_all.p, [apron.p], .10)
+shade = hollow(shirt_all.p, [apron.p], .05)
+# Folds: the light of the game is soft, so the valleys carry some of their shade with them.
+deep_ = ((calm(shirt_all.p.v, shirt_all.p.f, 6, .6) - shirt_all.p.v) * shirt_all.p.normals()).sum(1)
+shade = np.clip(shade * (1 - np.clip(deep_ * 95, -.35, .62)), 0, 1.2)
 sooty = np.clip(noise3(shirt_all.p.v, 6, 4, 5) * 1.2 + .15, 0, 1)
-shirt_all.p.tint(LINEN).tint(.45 + .55 * shade).tint(1 - sooty[:, None] * V([.30, .33, .36]))
+shirt_all.p.tint(V([.80, .70, .55])).tint(.34 + .66 * shade).tint(1 - sooty[:, None] * V([.30, .33, .36]))
 trousers.p.c = np.ones_like(trousers.p.c) * V([.62, .37, .22])
-trousers.p.tint(.4 + .6 * hollow(trousers.p, [apron.p, shirt_all.p, boots.p], .10)).tint(np.clip(1 + noise3(trousers.p.v, 7, 3, 3) * .35, .6, 1.25))
+trousers.p.tint(.4 + .6 * hollow(trousers.p, [apron.p, shirt_all.p, boots.p], .10)).tint(np.clip(1 + noise3(trousers.p.v, 5, 2, 3) * .22, .7, 1.2))
 boots.p.tint(V([.50, .42, .36])).tint(.45 + .55 * hollow(boots.p, [trousers.p], .06)).tint(low_dirt(boots.p.v, .0, .12)).tint(np.clip(1 + noise3(boots.p.v, 14, 3, 6) * .35, .6, 1.25))
 apron.p.tint(.5 + .5 * hollow(apron.p, [], .08))
 ALL['outfit/shirt'] = (shirt_all, 'linen')
 ALL['outfit/trousers'] = (trousers, 'wool')
 ALL['outfit/boots'] = (boots, 'leather')
-ALL['outfit/apron'] = (apron, 'apron')
+ALL['outfit/apron'] = (apron, 'smithhide')
 belts = Skin.__new__(Skin); belts.p = join([belt_skin.p, wristlet.p]); belts.w = np.vstack([belt_skin.w, wristlet.w])
-ALL['outfit/belt'] = (belts, 'leather')
+ALL['outfit/belt'] = (belts, 'smithhide')
 buckle_skin = Skin.__new__(Skin); buckle_skin.p = buckle.tint(V([.8, .75, .7])); buckle_skin.w = np.repeat(mid_w[None], len(buckle.v), 0)
 ALL['outfit/buckle'] = (buckle_skin, 'iron')
 
@@ -554,6 +567,8 @@ for o in list(bpy.data.objects):
 made = {}
 for name, (s, material) in ALL.items():
     p = s.p
+    if material.startswith('smith') and (p.uv.min() < -.001 or p.uv.max() > 1.001):
+        raise SystemExit(f'{name}: its picture does not repeat, but it reaches from {p.uv.min():.2f} to {p.uv.max():.2f}')
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(np.stack([p.v[:, 0], -p.v[:, 2], p.v[:, 1]], 1).tolist(), [], p.f)
     mesh.uv_layers.new(name='UVMap').data.foreach_set('uv', (p.new_uv if hasattr(p, 'new_uv') else p.uv).ravel())
@@ -579,6 +594,8 @@ for name, (s, material) in ALL.items():
             v = p.v + d
             k.data.foreach_set('co', np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1).ravel())
     mesh.shade_smooth()
+    if hasattr(p, 'soft'):
+        mesh.normals_split_custom_set_from_vertices(np.stack([p.soft[:, 0], -p.soft[:, 2], p.soft[:, 1]], 1).tolist())
     if name in ('outfit/apron', 'outfit/belt', 'outfit/buckle'):
         mesh.set_sharp_from_angle(angle=math.radians(55))
     o.parent = rig
@@ -643,27 +660,7 @@ for n, masks in MASKS.items():
         made[n].data.attributes.remove(made[n].data.attributes[k])
 say('painted')
 
-# ---------------------------------------------------------------- movement
-scene.render.fps = 30
-move = Mover(say)
-
-
-def heavier(clip, bone, G, t):
-    """He carries more in front and on his shoulders than the man these clips were recorded for."""
-    turn = lambda axis, deg: np.array(Matrix.Rotation(math.radians(deg), 3, axis))
-    side = {'_l': 1, '_r': -1}.get(bone[-2:], 0)
-    if clip in ('stand', 'walk', 'talk'):
-        if bone.startswith('spine'):
-            return turn('X', -1.5) @ G
-        if bone.startswith('thigh') or bone.startswith('calf'):
-            return turn('Y', side * (5.5 if clip != 'walk' else 2.5)) @ G
-        if bone.startswith('foot'):
-            return turn('Z', -side * 6) @ G
-    return G
-
-
-LIB1 = glob.glob(f"{os.environ['ANIMATIONS']}/universal_animation_librarystandard/*/Godot/*.glb")[0]
-move.bring(LIB1, {'Idle_Loop': ('stand', 11), 'Walk_Formal_Loop': ('walk', 10), 'Idle_Talking_Loop': ('talk', 9), 'Sitting_Idle_Loop': ('sit', 8)}, godot, heavier)
+# ---------------------------------------------------------------- done
 json.dump({'speed': move.speeds, 'eyes': {k: [round(float(c), 4) for c in v] for k, v in EYES.items()}, 'tall': round(float(head.p.v[:, 1].max()), 3)}, open(f'{OUT}/smith.json', 'w'))
 bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/smith.blend')
 bpy.ops.export_scene.gltf(filepath=f'{OUT}/smith.raw.glb', export_yup=True, export_animations=True, export_animation_mode='NLA_TRACKS', export_force_sampling=True, export_optimize_animation_size=True, export_vertex_color='ACTIVE', export_active_vertex_color_when_no_material=True, export_attributes=False, export_skins=True, export_morph=True, export_morph_normal=False, export_def_bones=False)
