@@ -44,3 +44,6 @@ export function brewRgb(ingredient: IngredientId | null, look: BrewLook): Rgb {
 }
 
 export const cssRgb = (c: Rgb): string => `rgb(${c.map((v) => Math.round(v)).join(' ')})`
+
+/** What sinks to the bottom of the settling jar: petals, crumbs and dust, browner than what stands above them. */
+export const sedimentRgb = (ingredient: IngredientId, look: BrewLook): Rgb => mix(brewRgb(ingredient, look), parse('#7d5a30'), 0.62)

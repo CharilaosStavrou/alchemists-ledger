@@ -11,10 +11,12 @@ import { MORTAR, STATIONS, STOOL, type StationId } from '../layout'
 import { dot } from '../materials'
 import { useLevel } from '../quality'
 import { player, pouring, pulse, since } from '../runtime'
+import { stickNow } from '../stations/ElsasTools'
 import { pestleNow } from '../stations/Mortar'
+import { INN } from '../square/plan'
 import { brewColour, CarriedBottle, CarriedCrate } from '../stations/Bottling'
 import { turn } from './arms'
-import { CORNER, CUPPED, FLAT, HAND_BONES, lay, readHand, ROUND, type Grip, type Hand } from './hands'
+import { CORNER, CUPPED, FLAT, grasp, HAND_BONES, lay, readHand, ROUND, type Grip, type Hand } from './hands'
 import { BLOCKS } from '../sky/beam'
 import { journeymansHat } from './hat'
 import { JOURNEYMAN, lap, middle, paint, STARTING_LOOK, wardrobe, wears } from './wardrobe'
@@ -120,7 +122,7 @@ export function Alchemist() {
 
   const looks = useMemo(() => ({ bowl: movingMaterial('table', level, { side: THREE.DoubleSide }), pail: movingMaterial('copper', level, { side: THREE.DoubleSide }), pile: movingMaterial('ash', level) as THREE.MeshStandardMaterial }), [level])
   const liquid = useMemo(liquidMaterial, [])
-  const motion = useMemo(() => ({ walk: 0, step: 0, work: 0, carry: 0, reach: 0, lean: 0, flinch: 0, sit: 0, greet: 0, raised: { l: false, r: false }, rest: { l: 0, r: 0 }, at: null as StationId | null }), [])
+  const motion = useMemo(() => ({ walk: 0, step: 0, work: 0, carry: 0, reach: 0, stirs: 0, lean: 0, flinch: 0, sit: 0, greet: 0, raised: { l: false, r: false }, rest: { l: 0, r: 0 }, at: null as StationId | null, seat: STOOL_SEAT }), [])
   const target = useMemo(() => ({ hand: new THREE.Vector3(), pole: new THREE.Vector3(), shoulder: new THREE.Vector3(), fingers: new THREE.Vector3(), palm: new THREE.Vector3() }), [])
 
   useFrame(({ clock }, frame) => {
@@ -137,6 +139,7 @@ export function Alchemist() {
     // He sits down once he stands in front of the stool.
     motion.sit = damp(motion.sit, (station === 'fireside' || station === 'table') && player.speed < 0.3 ? 1 : 0, 3.6, dt)
     motion.carry = damp(motion.carry, hand ? 1 : 0, 8, dt)
+    motion.stirs = damp(motion.stirs, station === 'cauldron' && !hand && stickNow.held > 0.05 ? 1 : 0, 7, dt)
     // A quick reach forward whenever something is picked up, tipped in or pumped.
     const latest = Math.min(since('reach'), since('scoop'), since('tip'), since('splash'), since('log'), since('unlog'), since('pump'), since('ladle'), since('cork'), since('post'))
     motion.reach = damp(motion.reach, station && latest < 0.4 ? 1 : 0, latest < 0.4 ? 13 : 5, dt)
@@ -181,7 +184,9 @@ export function Alchemist() {
     if (flinch > 0.01) g.position.add(target.hand.set(0, 0, 0.13 * flinch).applyAxisAngle(UP, player.yaw))
     g.updateMatrixWorld(true)
 
-    if (motion.sit > 0.002) sitDown(g, bones, motion.sit)
+    if (station === 'table') motion.seat = BENCH
+    else if (station === 'fireside') motion.seat = STOOL_SEAT
+    if (motion.sit > 0.002) sitDown(g, bones, motion.sit, motion.seat)
     middle.value.copy(g.position)
     lap.sits.value = smoothstep(motion.sit, 0.1, 0.8)
     ;(['l', 'r'] as const).forEach((s, i) => {
@@ -257,10 +262,15 @@ export function Alchemist() {
           lay(hands.r, target.hand, target.fingers, target.palm, target.pole, ROUND, motion.rest[s])
         }
       }
+      // The stick: his hand is round it as long as it turns.
+      if (right > 0 && station === 'cauldron' && !hand && motion.stirs > 0.01) {
+        target.pole.set(0.8, -0.5, 0.4).applyAxisAngle(UP, player.yaw)
+        grasp(hands.r, stickNow.grip, stickNow.way, 0.012, target.pole, ROUND, motion.stirs)
+      }
       if (flinch > 0.01 && !hand) put(right * 0.15, 1.46 + right * 0.04, -0.34, [-right * 0.35, 1, 0.12], [0, 0.1, -1], CUPPED, flinch)
       // With the new hat on, he touches the brim.
       if (right > 0 && motion.greet > 0.01 && !hand) put(0.18, 1.655, -0.17, [-0.3, 0.9, -0.12], [-0.8, 0.1, 0.55], CUPPED, motion.greet)
-      if (!station || right < 0 || flinch > 0.3 || (station === 'mortar' && !hand)) continue
+      if (!station || right < 0 || flinch > 0.3 || (station === 'mortar' && !hand) || motion.stirs > 0.05) continue
       if (motion.reach > 0.01 || pouring.active) {
         const [x, y, z] = STATIONS[station].camera.to
         hands.r.upper.getWorldPosition(target.shoulder)
@@ -331,15 +341,18 @@ type Way = readonly [number, number, number]
 const across = new THREE.Vector3()
 const bend = new THREE.Quaternion()
 /** How far the hips come down, the bend of hips and knees, and how far the knees part. */
+/** The stool by the fire, and the bench at Marta's table. */
+const STOOL_SEAT: { x: number; z: number } = STOOL
+const BENCH: { x: number; z: number } = { x: INN.tables[0].x - 0.1, z: INN.tables[0].z + INN.tables[0].benches - 0.06 }
 const SEAT = { down: 0.385, hip: 1.36, knee: 1.42, apart: 0.16 } as const
 
 /** Onto the stool: the hips go back and down, thighs come up level, and the shins stay upright. `k` is how far he is. */
-function sitDown(g: THREE.Group, bones: Record<string, THREE.Object3D>, k: number): void {
+function sitDown(g: THREE.Group, bones: Record<string, THREE.Object3D>, k: number, seat: { x: number; z: number }): void {
   const e = smoothstep(k, 0, 1)
   const [sin, cos] = [Math.sin(player.yaw), Math.cos(player.yaw)]
   // Over the middle of the seat: a hand's breadth to his right, and back.
-  g.position.x += (STOOL.x + cos * 0.1 + sin * 0.1 - player.x) * e
-  g.position.z += (STOOL.z - sin * 0.1 + cos * 0.1 - player.z) * e
+  g.position.x += (seat.x + cos * 0.1 + sin * 0.1 - player.x) * e
+  g.position.z += (seat.z - sin * 0.1 + cos * 0.1 - player.z) * e
   g.position.y = -SEAT.down * e
   g.updateMatrixWorld(true)
   // To his right, in the room.

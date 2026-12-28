@@ -1,7 +1,7 @@
 /** The tools that appear at the bottom of the screen while a station is in use. */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BALANCE, EXTRA_IDS, type ExtraId, FIRST_POTIONS, type FirstPotionId, type IngredientId, isTaught, type PotionId, type Window } from '../data/balance'
-import { BREW_COLOUR, brewRgb, cssRgb } from '../data/look'
+import { BREW_COLOUR, brewRgb, cssRgb, sedimentRgb } from '../data/look'
 import { t } from '../i18n'
 import { THINGS, TRADE, type WareId } from '../data/trade'
 import { bottlesOf, hoursFor } from '../sim/batch'
@@ -533,7 +533,7 @@ function BottlingBench() {
 
 /** The settling jar from the side: clear above, the sediment below, and how much has run into the flask beside it. */
 function JarGlass({ jar: { brew, settled, poured, drawn, tilt } }: { jar: JarState }) {
-  const [clear, murky] = [cssRgb(brewRgb(brew.ingredient, flaskLook(brew, 0))), cssRgb(brewRgb(brew.ingredient, flaskLook(brew, brew.cloud)))]
+  const [clear, murky] = [cssRgb(brewRgb(brew.ingredient, flaskLook(brew, 0))), cssRgb(sedimentRgb(brew.ingredient, flaskLook(brew, brew.cloud)))]
   const top = 12 + 66 * poured * 0.86
   // The sediment gathers at the bottom, and the line above it gets lower and sharper.
   const line = 12 + 66 * (0.12 + 0.72 * settled)

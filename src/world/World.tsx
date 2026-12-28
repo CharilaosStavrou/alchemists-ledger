@@ -23,6 +23,7 @@ import { Doorway } from './square/Doorway'
 import { Square } from './square/Square'
 import { Alembic } from './stations/Alembic'
 import { Bottling } from './stations/Bottling'
+import { SettlingJar } from './stations/ElsasTools'
 import { Cauldron } from './stations/Cauldron'
 import { Delivery } from './stations/Delivery'
 import { Desk } from './stations/Desk'
@@ -60,6 +61,7 @@ export function World() {
         <Cauldron />
         <Alembic />
         <Bottling />
+        <SettlingJar />
         <Delivery />
         <Things />
         {!bare && <Fireside />}
