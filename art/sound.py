@@ -111,6 +111,24 @@ def bloom(names):
     """The right brew: a small chord on the lute, from below, that rings out."""
     return tone(lute.play([(i * .085, n, .42 + .05 * i, 3.2) for i, n in enumerate(names)], 3, 1.0)[:int(4.2 * SR)], 90, 6000)
 
+def coins():
+    """A few silver pennies, counted into a hand: thin discs that ring high and not quite in tune, and stop when they lie on each other."""
+    n = int(.85 * SR); y = np.zeros(n); r = np.random.default_rng(81)
+    for i, at in enumerate((.004, .088, .150, .262, .318, .430)):
+        f0, m = r.uniform(3300, 4300), n - int(at * SR); t = np.arange(m) / SR; fade = r.uniform(26, 44) * (1 + .5 * (i % 2))
+        ping = sum(a * np.sin(2 * np.pi * f0 * k * t + r.uniform(0, 6)) * np.exp(-t * fade * (.7 + k * .5)) for k, a in ((1, 1), (1.58, .6), (2.31, .35), (.52, .3)))
+        tick = hiss(.006, 5200, .9, 82 + i) * np.exp(-np.arange(int(.006 * SR)) / 70); ping[:len(tick)] += tick * .5
+        y[int(at * SR):] += ping * r.uniform(.55, 1)
+    return ends(room(tone(y, 700, 9500), .16, .14, 6000)[:n], .0005, .12)
+
+def rise(names, apart, seconds):
+    """He has learned something: the lute goes up, each note a little surer than the one before, and small bells answer it."""
+    n = int(seconds * SR); y = np.zeros(n); x = lute.play([(i * apart, name, .40 + .05 * i, 3.4) for i, name in enumerate(names)], 9, 1.0)[:n]; y[:len(x)] += x
+    for i, f in enumerate((1174.7, 1480.0, 1760.0, 2349.3)):
+        at = int((.18 + i * apart * 1.5) * SR); t = np.arange(n - at) / SR
+        y[at:] += .035 * np.abs(x).max() * sum(a * np.sin(2 * np.pi * f * k * t) * np.exp(-t * d) for k, a, d in ((1, 1, 1.5), (2.76, .4, 3.4), (5.4, .15, 7))) * np.minimum(1, t / .004)
+    return ends(tone(y, 90, 7500), .002, 1.0)
+
 def drip(f, seed):
     n = int(.4 * SR); y = np.zeros(n); r = np.random.default_rng(seed)
     b = bubble(f, 1, .25); y[int(.018 * SR):int(.018 * SR) + len(b)] += b[:n - int(.018 * SR)]
@@ -234,6 +252,9 @@ SOUNDS = {
     **{f'drip-{i + 1}': ('shot', -10, (lambda f, s: lambda: drip(f, s))(f, i)) for i, f in enumerate((880, 1040, 760))},
     'bloom': ('shot', -9, lambda: bloom(('d4', 'a4', 'd5', 'f#5', 'a5'))),
     'poof': ('shot', -4, poof),
+    'coins': ('shot', -13, coins),
+    'rise': ('shot', -8, lambda: rise(('d4', 'f#4', 'a4', 'd5', 'f#5', 'a5', 'd6'), .13, 4.6)),
+    'peacock': ('shot', -8, lambda: rise(('d3', 'a3', 'd4', 'f#4', 'b4', 'c#5', 'e5', 'f#5', 'a5', 'd6'), .19, 6.0)),
     'mew': ('shot', -9, lambda: trim(tone(load('cat/cat_softmew.wav', .3, 1.25), 200, 7000), -40)),
     'chirrup': ('shot', -10, lambda: trim(tone(load('cat/cat_mewpurr.wav'), 150, 7000), -40)),
     # Music.
