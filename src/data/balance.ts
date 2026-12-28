@@ -318,7 +318,7 @@ export const BALANCE = {
         bitterActivation: 60_000,
         spoilAbove: 101,
         spoilRate: 0.05,
-        residue: 0.52,
+        residue: 0.66,
         settles: 0,
       },
       alembic: { carries: 1 },

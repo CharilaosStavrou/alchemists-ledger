@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BALANCE } from '../../src/data/balance'
 import { stepAlembic, takeBrew as takeStill } from '../../src/sim/alembic'
-import { takeBrew as takePot } from '../../src/sim/cauldron'
+import { stepCauldron, takeBrew as takePot } from '../../src/sim/cauldron'
 import { gradeOf, scoreBrew } from '../../src/sim/scoring'
 import type { Brew } from '../../src/sim/types'
 import { carefulFever, carefulRust, carefulTonic, portion, potWith, runPot, STEP, stillWith, tendPot } from './helpers'
@@ -109,5 +109,45 @@ describe('scoring', () => {
 
   it('accepts a request from "fair" upward', () => {
     expect(gradeOf(BALANCE.acceptFrom)).toBe('fair')
+  })
+
+  it('finds no use for what was brewed in the wrong vessel, however well, and says so', () => {
+    const pot = (ingredient: 'vinegar', measures: number, water: number) => {
+      let best = { quality: -1 } as ReturnType<typeof scoreBrew>
+      let s = potWith(portion(ingredient, measures), water)
+      const tend = tendPot(88, 96)
+      for (let t = 0; t < 240; t += STEP) {
+        s = stepCauldron(tend(s), STEP)
+        const report = scoreBrew(takePot(s).brew!)
+        if (report.quality > best.quality) best = report
+      }
+      return best
+    }
+    const still = (ingredient: 'willowBark' | 'woodAsh', measures: number, water: number, fineness: number) => {
+      let best = { quality: -1 } as ReturnType<typeof scoreBrew>
+      let s = stillWith(portion(ingredient, measures, fineness), water, 1)
+      for (let t = 0; t < 240; t += STEP) {
+        s = stepAlembic({ ...s, flame: s.temp < 90 ? 1 : 0.5 }, STEP)
+        const { brew } = takeStill(s)
+        if (brew && scoreBrew(brew).quality > best.quality) best = scoreBrew(brew)
+      }
+      return best
+    }
+    for (const lost of [pot('vinegar', 4, 1), still('willowBark', 3, 4, 0.86), still('woodAsh', 4, 3, 0.45)]) {
+      expect(lost.quality).toBeLessThan(BALANCE.acceptFrom)
+      expect(lost.notes.map((n) => n.reason)).toContain('vessel')
+    }
+  })
+  it('never loses a brew for one small fault', () => {
+    const good = carefulFever()
+    const quality = (over: Partial<Brew>) => scoreBrew({ ...good, ...over }).quality
+    expect(quality({ fineness: 1, cloud: 0.3 })).toBeGreaterThanOrEqual(50)
+    expect(quality({ scorched: 0.4 })).toBeGreaterThanOrEqual(BALANCE.acceptFrom)
+    expect(quality({ bitter: 0.4 })).toBeGreaterThanOrEqual(BALANCE.acceptFrom)
+    expect(quality({ measures: 2 })).toBeGreaterThanOrEqual(BALANCE.acceptFrom)
+    expect(quality({ measures: 4 })).toBeGreaterThanOrEqual(BALANCE.acceptFrom)
+    expect(quality({ extracted: 0.5 })).toBeGreaterThanOrEqual(BALANCE.acceptFrom)
+    // And what is burnt is burnt.
+    expect(quality({ scorched: 0.65 })).toBeLessThan(BALANCE.acceptFrom)
   })
 })
