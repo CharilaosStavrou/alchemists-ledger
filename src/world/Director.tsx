@@ -368,7 +368,7 @@ export function Director() {
     // On a tall screen, widen the lens so the sides are not cut off.
     const widest = s.station === 'shelf' ? 2.5 : 1.75
     // The close-ups were framed with a fifth of the screen under the tool panel. A taller panel lifts and shrinks the view.
-    const covered = s.station ? Math.max(0, onScreen.panel / size.height - 0.2) : 0
+    const covered = s.station || s.talk?.counter ? Math.max(0, onScreen.panel / size.height - 0.2) : 0
     const level = (Math.tan((fov * Math.PI) / 360) * (aspect < 1.25 ? Math.min(widest, 1.25 / aspect) : 1)) / (1 - covered * 0.55)
     const target = (Math.atan(level) * 360) / Math.PI
     const next = rig.length === 0 || lens.fov === 0 ? target : THREE.MathUtils.damp(lens.fov, target, 6, dt)

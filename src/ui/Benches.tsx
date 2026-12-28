@@ -1,5 +1,5 @@
 /** The tools that appear at the bottom of the screen while a station is in use. */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BALANCE, INGREDIENT_IDS, type IngredientId, type PotionId, type Window } from '../data/balance'
 import { BREW_COLOUR, brewRgb, cssRgb } from '../data/look'
 import { t } from '../i18n'
@@ -54,10 +54,11 @@ import {
 } from '../state/game'
 import { nextOpenRequest } from '../state/progress'
 import type { StationId } from '../world/layout'
-import { controls, onScreen } from '../world/runtime'
+import { controls } from '../world/runtime'
 import { BottlesIcon, GrainIcon, Key } from './icons'
 import { benchPotion } from './Ledger'
 import { orderOf } from './Orders'
+import { useRoomAbove } from './panel'
 import { Thermometer } from './Thermometer'
 
 const potionOf = (i: IngredientId): PotionId => BALANCE.ingredients[i].potion
@@ -110,15 +111,7 @@ function ToolButton({ tool }: { tool: Tool }) {
 function Bench({ says, tools, children, beside, back = t.station.back }: { says?: string | null; tools: Tool[]; children?: ReactNode; beside?: ReactNode; back?: string }) {
   useStationActions(tools)
   const panel = useRef<HTMLDivElement>(null)
-  // The camera makes room for the panel, whatever its height on this screen.
-  useLayoutEffect(() => {
-    const watcher = new ResizeObserver(([entry]) => void (onScreen.panel = entry?.borderBoxSize[0]?.blockSize ?? 0))
-    watcher.observe(panel.current!)
-    return () => {
-      watcher.disconnect()
-      onScreen.panel = 0
-    }
-  }, [])
+  useRoomAbove(panel)
   return (
     <div className={`bench${tools.length > 8 ? ' is-full' : tools.length > 7 ? ' is-fuller' : ''}`} ref={panel}>
       {beside}

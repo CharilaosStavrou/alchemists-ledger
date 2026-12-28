@@ -1,5 +1,4 @@
-import { THINGS } from '../data/trade'
-import { buyThing, canWalk, closeLedger, endTalk, finishRising, handOver, hurryLapse, leaveStation, lookAtCounter, nextLine, openLedger, setSettingsOpen, use, useGame } from '../state/game'
+import { canWalk, closeLedger, endTalk, finishRising, handOver, hurryLapse, leaveStation, lookAtCounter, nextLine, openLedger, setSettingsOpen, use, useGame } from '../state/game'
 import { controls, view } from '../world/runtime'
 import { actionFor, type StationAction } from './actions'
 
@@ -73,8 +72,10 @@ function onKeyDown(e: KeyboardEvent): void {
   if (s.ledger || s.passing) return
   if (s.risen?.rank) return
   if (s.talk?.counter) {
-    const thing = THINGS[Number(labelOf(e.code)) - 1]
-    if (thing && !e.repeat) buyThing(thing)
+    const label = e.code === 'Enter' ? 'E' : labelOf(e.code)
+    if (!label) return
+    e.preventDefault()
+    if (!e.repeat) actionFor(label)?.run?.()
     return
   }
   if (s.talk) {

@@ -26,7 +26,7 @@ function begin(hour: number, first = false): void {
   startNewGame()
   const progress = structuredClone(get().progress)
   if (!first) for (const r of Object.values(progress.requests)) Object.assign(r, { read: true, fulfilled: true })
-  set({ phase: 'play', progress, world: { ...newWorld(24 * 5 + hour, 7), begun: true, until: 1e6 }, trade: first ? newTrade(1) : { ...newMorning({ ...newTrade(1), points: 300 }, 5), open: [{ id: 'marta6', day: 5, wants: 2, sent: [] }] } })
+  set({ phase: 'play', progress, world: { ...newWorld(24 * 5 + hour, 7), begun: true, until: 24 * 6 + hour }, trade: first ? newTrade(1) : { ...newMorning({ ...newTrade(1), points: 300 }, 5), open: [{ id: 'marta6', day: 5, wants: 2, sent: [] }] } })
 }
 const fill = (bottles: number): void => {
   set({ station: 'bottling', hand: { kind: 'brew', brew: carefulFever(0.86, bottles) } })
