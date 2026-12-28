@@ -116,7 +116,7 @@ describe('a skirt', () => {
     for (let c = 0; c < COLUMNS; c++) for (let k = 1; k < 5; k++) if (s.at[(c * 5 + k) * 3 + 2]! < 0.1) expect(s.at[(c * 5 + k) * 3 + 1]!).toBeGreaterThan(0.455)
     expect(inLegs(s, sits)).toBeLessThan(0.02)
     // Over her knees and down in front of them.
-    const front = s.at[(0 * 5 + 4) * 3 + 2]!
+    const front = s.at[4 * 3 + 2]!
     expect(front).toBeGreaterThan(0.45)
   })
 

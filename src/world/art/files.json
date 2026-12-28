@@ -1,7 +1,7 @@
 {
  "first": {
   "room.glb.gz": 5914235,
-  "person.glb.gz": 643402,
+  "person.glb.gz": 725152,
   "cat.glb.gz": 261188,
   "probe.png": 163537,
   "tex/apron.colour.ktx2": 213162,
@@ -123,24 +123,24 @@
   "fine/wool.normal.ktx2": 259763
  },
  "village": {
-  "village/village.glb.gz": 4985753,
+  "village/village.glb.gz": 5066003,
   "village/smith.glb.gz": 1796031,
-  "village/elsa.glb.gz": 1512007,
-  "village/marta.glb.gz": 1502221,
-  "village/round.png": 299618,
+  "village/elsa.glb.gz": 1349801,
+  "village/marta.glb.gz": 1373991,
+  "village/round.png": 299464,
   "village/bleached.colour.ktx2": 67026,
   "village/cobble.colour.ktx2": 245185,
   "village/cobble.normal.ktx2": 1023004,
   "village/cobble.surface.ktx2": 276862,
   "village/elsaeye.colour.ktx2": 36521,
-  "village/elsaskin.colour.ktx2": 522694,
-  "village/elsaskin.normal.ktx2": 735410,
-  "village/elsaskin.surface.ktx2": 181570,
+  "village/elsaskin.colour.ktx2": 504243,
+  "village/elsaskin.normal.ktx2": 719690,
+  "village/elsaskin.surface.ktx2": 179473,
   "village/greens.colour.ktx2": 479713,
   "village/martaeye.colour.ktx2": 35215,
-  "village/martaskin.colour.ktx2": 558554,
-  "village/martaskin.normal.ktx2": 856237,
-  "village/martaskin.surface.ktx2": 182082,
+  "village/martaskin.colour.ktx2": 545074,
+  "village/martaskin.normal.ktx2": 836447,
+  "village/martaskin.surface.ktx2": 180120,
   "village/masonry.colour.ktx2": 236635,
   "village/masonry.normal.ktx2": 1246068,
   "village/masonry.surface.ktx2": 243310,
@@ -171,7 +171,7 @@
   "village/turf.colour.ktx2": 81031,
   "village/turf.normal.ktx2": 79320,
   "village/turf.surface.ktx2": 26834,
-  "village/village.light.ktx2": 3282559,
+  "village/village.light.ktx2": 3254199,
   "village/womanhair.colour.ktx2": 549926
  }
 }
