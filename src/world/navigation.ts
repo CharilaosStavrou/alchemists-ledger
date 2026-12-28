@@ -119,6 +119,7 @@ export function nearestStation(x: number, z: number): StationId | null {
   let best: StationId | null = null
   let bestGap = STATION_REACH
   for (const s of Object.values(STATIONS)) {
+    if (s.outside) continue
     // The working spot counts too, so stepping back and changing your mind is easy.
     const gap = Math.min(Math.hypot(x - s.zone.x, z - s.zone.z), Math.hypot(x - s.stand.x, z - s.stand.z))
     if (gap < bestGap) {

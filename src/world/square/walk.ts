@@ -1,7 +1,7 @@
 /** Where one can walk outside. Every number comes from the plan, so nobody runs into something that is not there. */
 import { DOOR, type Obstacle } from '../layout'
 import type { Area, Rail } from '../navigation'
-import { CART, FENCE, GATE, houseOf, LANTERNS, PARAPET, ROPE, SMITHY, WELL } from './plan'
+import { CART, FENCE, GATE, HERBS, houseOf, INN, LANTERNS, PARAPET, ROPES, SMITHY, TREES, WELL } from './plan'
 
 const box = (name: string, x0: number, x1: number, z0: number, z1: number, y1 = 2, y0 = 0): Obstacle => ({ name, x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, y0, y1 })
 const round = (x: number, z: number, r: number): Rail => ({ ax: x, az: z, bx: x, bz: z, r })
@@ -9,7 +9,8 @@ const rail = (ax: number, az: number, bx: number, bz: number, r: number): Rail =
 
 const round_ = (x: number, z: number, r: number, y1: number): Obstacle => box('barrel', x - r, x + r, z - r, z + r, y1)
 
-const [home, smithy, elsa] = [houseOf('home'), houseOf('smithy'), houseOf('herbalist')]
+const [home, smithy, elsa, inn] = [houseOf('home'), houseOf('smithy'), houseOf('herbalist'), houseOf('inn')]
+const { porch, table, seat, beds, butt } = HERBS
 const S = SMITHY
 const { shutters } = S
 /** How far a raised shutter reaches in under the roof. */
@@ -32,8 +33,25 @@ const solid: Obstacle[] = [
   box('iron goods', S.goods.x - S.goods.w - 0.05, S.goods.x + S.goods.w + 0.05, S.goods.z - S.goods.d, smithy.z1, S.goods.top),
   box('grindstone', S.grindstone.x - S.grindstone.w, S.grindstone.x + S.grindstone.w, S.grindstone.z - S.grindstone.d, S.grindstone.z + S.grindstone.d + 0.15, 1.05),
   ...S.posts.map(([x, z], i) => box(`post ${i}`, x - 0.14, x + 0.14, z - 0.14, z + 0.14, 3)),
+  // The lane is narrow, and the hay lies as far as Elsa's wall.
   box('hay cart', CART.x - 1.3, CART.x + 1.75, -0.3, CART.z + 1.75, 1.8),
   box('Elsa', elsa.x0, elsa.x1, elsa.z0, elsa.z1, elsa.ridge),
+  ...porch.posts.map(([x, z], i) => box(`post of the porch ${i}`, x - 0.1, x + 0.1, z - 0.1, z + 0.1, porch.low)),
+  box('table with herbs', table.x - table.w - 0.02, table.x + table.w + 0.02, table.z - table.d, table.z + table.d, table.top),
+  box('sacks', table.x + table.w, table.x + table.w + 0.46, table.z - 0.18, table.z + 0.2, 0.46),
+  box('small sack', table.x - table.w - 0.4, table.x - table.w, table.z, table.z + 0.34, 0.4),
+  box('bench of Elsa', seat.x - seat.w, seat.x + seat.w, elsa.z1, seat.z + 0.18, seat.top),
+  box('pots by the step', 10.1, 10.64, elsa.z1, 3.74, 0.4),
+  box('pots by the bench', 6.8, 7.36, elsa.z1, 4.15, 0.45),
+  ...beds.map((b, i) => box(`bed ${i}`, b.x0 - 0.03, b.x1 + 0.03, b.z0 - 0.03, b.z1 + 0.03, 0.5)),
+  box('Marta', inn.x0, inn.x1, inn.z0, inn.z1, inn.ridge),
+  ...INN.tables.flatMap((t, i) => [
+    box(`table of the inn ${i}`, t.x - t.w, t.x + t.w, t.z - t.d, t.z + t.d, t.top),
+    ...[-1, 1].map((s) => box(`bench of the inn ${i}`, t.x - INN.bench.w, t.x + INN.bench.w, t.z + s * t.benches - INN.bench.d, t.z + s * t.benches + INN.bench.d, INN.bench.top)),
+  ]),
+  box('honey', INN.wares.x - INN.wares.w, INN.wares.x + INN.wares.w, INN.wares.z - INN.wares.d, inn.z0, INN.wares.top),
+  box('barrels', INN.barrels.x - INN.barrels.w - 0.3, INN.barrels.x + INN.barrels.w + 0.08, INN.barrels.z - 0.52, inn.z0, 1.2),
+  box('broom and crates', 12.5, 14.1, 21.6, inn.z0, 0.8),
 ]
 
 const rails: Rail[] = [
@@ -47,7 +65,11 @@ const rails: Rail[] = [
   rail(GATE.x, GATE.z0 - 0.3, GATE.x, GATE.z1 + 0.9, 0.24),
   rail(PARAPET.x, PARAPET.z0, PARAPET.x, PARAPET.z1, 0.28),
   rail(FENCE.x0, FENCE.z, FENCE.x1, FENCE.z, 0.1),
-  ...ROPE.slice(1).map(([x, z], i) => rail(ROPE[i]![0], ROPE[i]![1], x, z, 0.24)),
+  ...ROPES.flatMap(({ line }) => line.slice(1).map(([x, z], i) => rail(line[i]![0], line[i]![1], x, z, 0.24))),
+  round(TREES[0]!.x, TREES[0]!.z, INN.trunk),
+  round(butt.x, butt.z, butt.r),
+  round(8.62, 6.62, 0.1),
+  round(8.62, 7.02, 0.17),
 ]
 
 /** The roof of the smithy, as steps: under it the camera stays low, and above it nobody looks in. */
@@ -74,20 +96,25 @@ const near: Obstacle[] = [
   box('shutters, up', shutters.north.x0, shutters.north.x1, shutters.north.z, shutters.north.z + hangs, 2.75, 2.4),
   ...[-1.14, 1.14].map((x) => box('post of the well', WELL.x + x - 0.14, WELL.x + x + 0.14, WELL.z - 0.14, WELL.z + 0.14, 2.9)),
   box('roof of the well', WELL.x - 1.4, WELL.x + 1.4, WELL.z - 0.98, WELL.z + 0.98, 3.3, 2.2),
-  ...[0, 1, 2, 4].map(lantern),
+  ...[0, 1, 2, 3, 4, 5, 6].map(lantern),
+  box('edge of the porch', porch.x0 - 0.12, porch.x1 + 0.1, porch.z1 - 0.2, porch.z1 + 0.1, porch.low + 0.12, porch.low - 0.16),
+  box('herbs', HERBS.rack.x0, HERBS.rack.x1, HERBS.rack.z - 0.16, HERBS.rack.z + 0.16, HERBS.rack.y, 1.66),
+  box('garlic', 10.2, 10.4, 4.65, 4.85, 2.2, 1.42),
+  box('sign of Elsa', 10.34, 10.5, elsa.z1 + 0.35, elsa.z1 + 1.1, 3.1, 2.34),
+  box('sign of the inn', 8.47, 8.63, 20.6, 21.35, 2.85, 2.04),
   round_(3.92, home.z1 + 0.44, 0.4, 1.0),
 ]
 
 /** By day. The shutters hang under the roof, and the camera stays below them. */
 export const OUTSIDE: Area = {
-  bounds: { minX: -10.6, maxX: 8.2, minZ: -1.2, maxZ: 17.6 },
+  bounds: { minX: -10.6, maxX: 13.4, minZ: -1.2, maxZ: 22.2 },
   solid,
   rails,
   camera: {
     minX: -12,
-    maxX: 13,
+    maxX: 17,
     minZ: -4,
-    maxZ: 21,
+    maxZ: 26,
     low: 0.22,
     high: 7,
     near,
@@ -101,6 +128,12 @@ export const OUTSIDE: Area = {
       box('well roof', WELL.x - 1.4, WELL.x + 1.4, WELL.z - 0.95, WELL.z + 0.95, 3.3, 2.25),
       box('north shutters, up', shutters.north.x0, shutters.north.x1, shutters.north.z, shutters.north.z + hangs, 2.75, 2.34),
       box('east shutters, up', shutters.east.x - hangs, shutters.east.x, shutters.east.z0, shutters.east.z1, 2.75, 2.34),
+      box('porch of Elsa', porch.x0 - 0.1, porch.x1 + 0.1, elsa.z1, porch.z1 + 0.06, 3.1, porch.low - 0.06),
+      box('thatch of Elsa', elsa.x0 - 0.4, elsa.x1 + 0.4, elsa.z1, elsa.z1 + 0.6, elsa.ridge, 3.9),
+      box('upper floor of the inn', inn.x0 - 0.3, inn.x1 + 0.3, inn.z0 - INN.jetty, inn.z0, inn.ridge, 2.84),
+      box('eaves of the inn', inn.x0 - 0.3, inn.x1 + 0.3, inn.z0 - INN.jetty - 0.5, inn.z0, inn.ridge, 5.2),
+      ...(['glassblower', 'tailor', 'library'] as const).map((id) => houseOf(id)).map((h) => box(h.id, h.x0 - 0.1, h.x1 + 0.1, h.z0 - 0.1, h.z1 + 0.1, h.ridge)),
+      box('trunk', TREES[0]!.x - 0.34, TREES[0]!.x + 0.34, TREES[0]!.z - 0.34, TREES[0]!.z + 0.34, 3),
       box('beam north', -7.2, -3.4, smithy.z0 + 0.05, smithy.z0 + 0.4, 3.2, 2.72),
       box('beam east', -3.85, -3.45, smithy.z0, smithy.z1, 3.2, 2.72),
     ],
@@ -122,15 +155,16 @@ export const OUTSIDE_AT_NIGHT: Area = {
 export const holdsShutters = (x: number, z: number): boolean => x < shutters.east.x + 0.45 && z > shutters.north.z - 0.45 && z < smithy.z1
 
 /** Which obstacle keeps him from going on, if he stands at one of the ends of the way. */
-export type Edge = 'paving' | 'gate' | 'cart' | 'wall'
+export type Edge = 'paving' | 'doors' | 'gate' | 'cart' | 'wall'
 export function edgeAt(x: number, z: number): Edge | null {
   if (x < GATE.x + 0.85 && z > GATE.z0 && z < GATE.z1) return 'gate'
   if (x < PARAPET.x + 0.85 && z < PARAPET.z1) return 'wall'
   if (x > CART.x - 1.5 && x < 7.2 && z < CART.z + 2.35) return 'cart'
-  for (let i = 1; i < ROPE.length; i++) {
-    const [[ax, az], [bx, bz]] = [ROPE[i - 1]!, ROPE[i]!]
-    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)))
-    if (Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t) < 0.85) return 'paving'
-  }
+  for (const { why, line } of ROPES)
+    for (let i = 1; i < line.length; i++) {
+      const [[ax, az], [bx, bz]] = [line[i - 1]!, line[i]!]
+      const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)))
+      if (Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t) < 0.85) return why
+    }
   return null
 }

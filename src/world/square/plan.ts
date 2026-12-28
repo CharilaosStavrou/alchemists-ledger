@@ -70,7 +70,7 @@ export const TREES: readonly { x: number; z: number; r: number }[] = [
   { x: 23, z: 18.4, r: 2.4 },
 ]
 
-/* The corner that is finished now: his front door, the well, and Bram. */
+/* What is finished: his front door, the well, Bram, Elsa and Marta. */
 
 /** Everything in the smithy that Bram works at. He stands between the forge and the anvil, and looks out into the square. */
 export const SMITHY = {
@@ -94,11 +94,51 @@ export const SMITHY = {
   shutters: { east: { x: -3.65, z0: 9.35, z1: 13.4 }, north: { z: 9.2, x0: -6.95, x1: -3.8 }, y: 2.52, low: 0.28 },
 } as const
 
-/** How much of the sky one sees from a place: all of it in the square, little under the roof of the smithy. */
+/**
+ * Elsa's corner. To the right of her door a roof on two posts, with her table below it and herbs that dry under the beams.
+ * To the left her bench below the window, and in front of that the garden: two beds behind low hurdles.
+ */
+export const HERBS = {
+  /** The roof over her table: how far it reaches, how high its edge and the wall end are. */
+  porch: { x0: 9.98, x1: 13.35, z1: 5.55, low: 2.34, high: 2.92, posts: [[10.16, 5.36], [13.16, 5.36]] },
+  /** She stands behind it, with the house at her back. */
+  table: { x: 11.72, z: 4.78, w: 0.98, d: 0.34, top: 0.86 },
+  /** Bundles hang from this beam. */
+  rack: { x0: 10.35, x1: 13.0, z: 4.16, y: 2.2 },
+  seat: { x: 8.12, z: 3.66, w: 0.72, top: 0.45 },
+  /** Two beds, and the narrow way between them. */
+  beds: [
+    { x0: 6.75, x1: 8.35, z0: 4.55, z1: 5.55 },
+    { x0: 6.75, x1: 8.35, z0: 6.2, z1: 7.2 },
+  ],
+  butt: { x: 13.0, z: 3.78, r: 0.3 },
+} as const
+
+/** Marta's inn from outside: tables under the linden and by the wall, barrels, and a small table with honey and wax beside the door. */
+export const INN = {
+  wares: { x: 11.42, z: 21.76, w: 0.56, d: 0.26, top: 0.84 },
+  /** The one he may sit at, and the other. Each with a bench on both sides. */
+  tables: [
+    { x: 11.25, z: 19.75, w: 0.98, d: 0.36, top: 0.76, benches: 0.66 },
+    { x: 6.55, z: 19.55, w: 0.9, d: 0.34, top: 0.76, benches: 0.66 },
+  ],
+  bench: { w: 0.92, d: 0.15, top: 0.45 },
+  /** Barrels on a rack against the wall, with taps. */
+  barrels: { x: 7.25, z: 21.76, w: 0.78, d: 0.38 },
+  /** How far the upper floor stands out over the door. */
+  jetty: 0.62,
+  trunk: 0.36,
+} as const
+
+/** How much of the sky one sees from a place: all of it in the square, little under the roof of the smithy, half of it under a porch. */
 export function skyAbove(x: number, z: number): number {
   const { x0, x1, z0, z1 } = houseOf('smithy')
   const deep = Math.min(x1 + 0.7 - x, x - x0, z - z0 + 0.5, z1 - z)
-  return 1 - 0.58 * Math.max(0, Math.min(1, deep / 1.9))
+  const { porch } = HERBS
+  const elsa = Math.min(x - porch.x0 + 0.5, porch.x1 + 0.5 - x, porch.z1 + 0.35 - z) * (z > 3.2 ? 1 : 0)
+  const inn = houseOf('inn')
+  const marta = Math.min(x - inn.x0 + 0.6, inn.x1 + 0.6 - x, z - (inn.z0 - INN.jetty) + 0.55)
+  return 1 - Math.max(0.58 * Math.max(0, Math.min(1, deep / 1.9)), 0.5 * Math.max(0, Math.min(1, elsa / 1.3)), 0.4 * Math.max(0, Math.min(1, marta / 0.9)))
 }
 
 /** Lamps outdoors, lit from dusk on. */
@@ -106,8 +146,10 @@ export const LANTERNS: readonly (readonly [number, number, number])[] = [
   [0.62, 2.12, 3.86],
   [-3.32, 2.2, 9.02],
   [4.4, 2.02, 12.02],
-  [8.2, 2.5, 22.0],
+  [8.42, 2.12, 21.28],
   [-6.9, 2.3, 14.9],
+  [10.3, 2.02, 5.28],
+  [10.72, 2.12, 21.3],
 ]
 
 /** The chimneys that smoke: where, how high, and whose. */
@@ -119,8 +161,14 @@ export const CHIMNEYS: readonly { x: number; y: number; z: number; of: HouseId }
   { x: 14.0, y: 11.4, z: 27.0, of: 'inn' },
 ]
 
-/** Where the way ends, and why: the square is being paved, a cart lies in the lane, and a gate keeps the sheep on the valley road. */
-export const ROPE: readonly (readonly [number, number])[] = [[7.5, 3.75], [7.75, 7.2], [7.9, 10.6], [7.6, 14], [5.6, 16.6], [2.2, 17.4], [-1.2, 17.2], [-3.3, 16.5]]
+/**
+ * Where the way ends, and why. The old stones are out before the doors of Tobias and Rowan, and before the library and the church:
+ * there the paviours have stretched their ropes. A cart lies in the lane, and a gate keeps the sheep on the valley road.
+ */
+export const ROPES: readonly { why: 'doors' | 'paving'; line: readonly (readonly [number, number])[] }[] = [
+  { why: 'doors', line: [[13.2, 6.35], [12.55, 8.0], [12.35, 10.6], [12.35, 13.4], [12.45, 16.2], [12.8, 18.9], [13.35, 21.75]] },
+  { why: 'paving', line: [[6.0, 21.95], [3.9, 21.0], [1.6, 19.9], [-0.7, 18.6], [-2.4, 17.4], [-3.3, 16.5]] },
+]
 export const CART = { x: 5.7, z: 1.9 } as const
 export const GATE = { x: -9.2, z0: 4.5, z1: 8.4 } as const
 /** The low wall above the valley, and the fence that closes the yard under the big window. */

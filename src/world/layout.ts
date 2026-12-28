@@ -50,10 +50,12 @@ export const HANGING: readonly Obstacle[] = [
   box('bottles', 3.6, 0.86, 0.3, 1.8, 2.34, 1.4),
 ]
 
-export type StationId = 'desk' | 'shelf' | 'mortar' | 'cauldron' | 'alembic' | 'bottling' | 'delivery' | 'fireside'
+export type StationId = 'desk' | 'shelf' | 'mortar' | 'cauldron' | 'alembic' | 'bottling' | 'delivery' | 'fireside' | 'table'
 
 export interface Station {
   id: StationId
+  /** Outside. All others are in the workshop. */
+  outside?: true
   /** Be near this spot and the prompt appears. */
   zone: { x: number; z: number }
   /** Where the alchemist steps to while using it, out of the camera's way, and which way they face. */
@@ -145,12 +147,23 @@ export const STATIONS: Readonly<Record<StationId, Station>> = {
     prompt: [1.5, 1.02, -0.15],
     camera: { from: [2.4, 1.52, 1.4], to: [0.34, 0.80, -1.7] },
   },
+  /** The bench at Marta's table, see INN in src/world/square/plan.ts. He looks out into the square. */
+  table: {
+    id: 'table',
+    outside: true,
+    zone: { x: 11.25, z: 20.1 },
+    stand: { x: 11.25, z: 20.42, yaw: NORTH },
+    prompt: [11.25, 1.32, 19.75],
+    camera: { from: [9.35, 1.62, 17.55], to: [11.35, 1.06, 20.7] },
+  },
 }
+/** How near one has to come to Marta's table: it is long. */
+export const TABLE_REACH = 1.55
 
 /** Which of the two places he is in. */
 export type Place = 'workshop' | 'square'
-/** What one uses without working at it: the door, from inside and from outside, and Bram. */
-export type SpotId = 'door' | 'home' | 'bram'
+/** What one uses without working at it: the door, from inside and from outside, and the people. */
+export type SpotId = 'door' | 'home' | 'bram' | 'elsa' | 'marta'
 export type Nearby = StationId | SpotId
 export const isStation = (id: Nearby): id is StationId => id in STATIONS
 

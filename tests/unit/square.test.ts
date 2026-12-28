@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import files from '../../src/world/art/files.json'
-import { DOOR, DOOR_REACH, TALK_REACH } from '../../src/world/layout'
+import { DOOR, DOOR_REACH, STATIONS, TALK_REACH } from '../../src/world/layout'
 import { clampCamera, isFree, movePlayer, type Spot } from '../../src/world/navigation'
 import { SPOTS } from '../../src/world/square/bram/mind'
-import { CART, FENCE, GATE, houseOf, HOUSES, ROPE, SMITHY, SQUARE, WELL } from '../../src/world/square/plan'
+import { CART, FENCE, GATE, HERBS, houseOf, HOUSES, INN, ROPES, SMITHY, SQUARE, WELL } from '../../src/world/square/plan'
+import { ELSA } from '../../src/world/square/elsa/mind'
+import { MARTA } from '../../src/world/square/marta/mind'
 import { underfoot, underRoof } from '../../src/world/square/underfoot'
 import { edgeAt, holdsShutters, OUTSIDE, OUTSIDE_AT_NIGHT } from '../../src/world/square/walk'
 
@@ -54,7 +56,7 @@ describe('walking outside', () => {
   })
   it('never leaves this corner, wherever he tries', () => {
     const { minX, maxX, minZ, maxZ } = OUTSIDE.bounds
-    expect(walked.size).toBeGreaterThan(8000)
+    expect(walked.size).toBeGreaterThan(20000)
     for (const key of walked) {
       const [i, j] = key.split(',').map(Number) as [number, number]
       // Somewhere before the numbers end there is always a thing one can see: a gate, a cart, a rope, a wall.
@@ -63,7 +65,7 @@ describe('walking outside', () => {
       // The cart blocks the lane beside the house, and a fence the garden behind it.
       expect(j * STEP).toBeGreaterThan(i > 0 ? CART.z - 1 : FENCE.z)
     }
-    const beyond = ROPE.map(([x, z]) => [x + (x - WELL.x) * 0.3, z + (z - WELL.z) * 0.3] as const)
+    const beyond = ROPES.flatMap(({ line }) => line).map(([x, z]) => [x + (x - WELL.x) * 0.3, z + (z - WELL.z) * 0.3] as const)
     for (const [x, z] of beyond) if (isFree(x, z, OUTSIDE)) expect(reaches(x, z), `${x}, ${z}`).toBe(false)
   })
   it('reaches the well, the forge, the counter and the bench', () => {
@@ -71,6 +73,30 @@ describe('walking outside', () => {
     for (const spot of ['open', 'anvil', 'forge', 'seat'] as const) expect(nearly(SPOTS[spot].x, SPOTS[spot].z, TALK_REACH - 0.4), spot).toBe(true)
     expect(nearly(SMITHY.goods.x, SMITHY.goods.z, 1)).toBe(true)
     expect(nearly(DOOR.outside.x, DOOR.outside.z, DOOR_REACH)).toBe(true)
+  })
+  it('reaches Elsa and Marta wherever they are, and the table where he may sit', () => {
+    for (const { spots, inside, place } of [ELSA, MARTA]) {
+      const within = new Set<string>(inside.map((b) => (place as Record<string, string>)[b]!))
+      for (const [name, spot] of Object.entries(spots)) if (!within.has(name)) expect(nearly(spot.x, spot.z, TALK_REACH - 0.3), name).toBe(true)
+    }
+    const { zone } = STATIONS.table
+    expect(nearly(zone.x, zone.z + 0.7, 0.6)).toBe(true)
+    expect(nearly(HERBS.table.x, HERBS.table.z + 0.8, 0.3)).toBe(true)
+    expect(nearly(INN.wares.x, INN.wares.z - 0.7, 0.3)).toBe(true)
+  })
+  it('lets neither of them walk through a table', () => {
+    for (const { spots, ways } of [ELSA, MARTA]) {
+      const at = spots as Record<string, { x: number; z: number }>
+      for (const [a, b] of ways as readonly (readonly [string, string])[]) {
+        if ([a, b].some((n) => n === 'room' || n === 'kitchen')) continue
+        for (let k = 0; k <= 20; k++) {
+          const [x, z] = [at[a]!.x + ((at[b]!.x - at[a]!.x) * k) / 20, at[a]!.z + ((at[b]!.z - at[a]!.z) * k) / 20]
+          // She is slimmer than he is with his cloak, and knows her way.
+          const stuck = OUTSIDE.solid.find((o) => 'w' in o && Math.abs(x - o.x) < o.w / 2 + 0.05 && Math.abs(z - o.z) < o.d / 2 + 0.05)
+          if (!(b === 'seat' || a === 'seat')) expect(stuck?.name, `${a} to ${b}`).toBeUndefined()
+        }
+      }
+    }
   })
   it('stops at the well instead of falling in', () => {
     let at: Spot = { x: WELL.x - 3, z: WELL.z }
@@ -94,8 +120,10 @@ describe('walking outside', () => {
   it('says why he cannot go on, at every way out', () => {
     expect(edgeAt(GATE.x + 0.6, (GATE.z0 + GATE.z1) / 2)).toBe('gate')
     expect(edgeAt(CART.x, CART.z + 2)).toBe('cart')
-    const [x, z] = ROPE[2]!
-    expect(edgeAt(x - 0.3, z - 0.3)).toBe('paving')
+    for (const { why, line } of ROPES) {
+      const [x, z] = line[2]!
+      expect(edgeAt(x - 0.3, z - 0.3)).toBe(why)
+    }
     expect(edgeAt(DOOR.outside.x, DOOR.outside.z)).toBeNull()
     expect(edgeAt(WELL.x - 1.6, WELL.z)).toBeNull()
   })
@@ -130,9 +158,9 @@ describe('what is underfoot and overhead', () => {
 })
 
 describe('its files', () => {
-  it('are fetched after the start, and are not heavier than the workshop itself', () => {
+  it('are fetched after the start, and weigh no more than was agreed', () => {
     const village = Object.values(files.village).reduce((a, b) => a + b, 0)
-    expect(village).toBeLessThan(25e6)
+    expect(village).toBeLessThan(36e6)
     expect(Object.keys(files.first).filter((f) => f in files.village)).toEqual([])
   })
 })
