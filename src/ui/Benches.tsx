@@ -8,7 +8,7 @@ import { useStationActions, type StationAction } from '../input/actions'
 import { dampShare } from '../sim/cauldron'
 import { type Gear, gearOf } from '../sim/gear'
 import { partOf } from '../sim/day'
-import { cleanRate } from '../sim/alembic'
+import { cleanRate, contents as inStill } from '../sim/alembic'
 import { grindWord, GRIND_WORDS } from '../sim/mortar'
 import { headedPot, headedStill, potLook, stillLook } from '../sim/readings'
 import { gradeOf } from '../sim/scoring'
@@ -269,7 +269,7 @@ function CauldronBench() {
     : s.water > 0
       ? text.onlyWater(t.water(s.water))
       : text.emptyPot
-  const done = charge !== null && s.extracted >= BALANCE.scoring.potStrength[1]
+  const done = charge !== null && s.extracted >= BALANCE.scoring.potReady
   return (
       <Bench
         beside={
@@ -333,12 +333,12 @@ function AlembicBench() {
     : s.water > 0
       ? t.station.cauldron.onlyWater(t.water(s.water))
       : text.emptyStill
-  const done = s.collected >= BALANCE.scoring.stillStrength[1]
+  const done = s.collected >= BALANCE.scoring.stillReady
   return (
       <Bench
         beside={
           <>
-            <Thermometer temp={s.temp} ahead={gear.marks ? headedStill(s, gear) : null} edges={BALANCE.alembic.zones} words={t.station.thermometer.still} wanted={potion && BALANCE.potions[potion].vessel === 'alembic' ? stillHeat(potion, gear) : null} />
+            <Thermometer temp={s.temp} ahead={gear.marks ? headedStill(s, gear) : null} edges={BALANCE.alembic.zones} words={t.station.thermometer.still} wanted={potion && BALANCE.potions[potion].vessel === 'alembic' ? stillHeat(potion, gear, inStill(s)) : null} />
             {potion && <Slip potion={potion} {...(s.collected > 0.01 && charge?.ingredient === 'vinegar' ? { now: cssRgb(brewRgb('vinegar', stillLook(s))) } : {})} />}
           </>
         }
@@ -357,10 +357,10 @@ function AlembicBench() {
   )
 }
 
-/** The right heat for the still. With the long coil it may be a little hotter, because more vapour comes over clean. */
-const stillHeat = (potion: PotionId, gear: Gear): Window => {
+/** The right heat for the still. With the long coil it may be a little hotter, because more vapour comes over clean. A full still wants it cooler. */
+const stillHeat = (potion: PotionId, gear: Gear, volume: number): Window => {
   const [low, high] = BALANCE.potions[potion].idealTemp
-  return [low, high + BALANCE.alembic.vapourScale * Math.log(cleanRate(gear))]
+  return [low, high + BALANCE.alembic.vapourScale * Math.log(cleanRate(gear, volume))]
 }
 
 /** How high the flame is set: ten small flames, lit from the left. */

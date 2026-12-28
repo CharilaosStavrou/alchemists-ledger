@@ -11,25 +11,35 @@ describe('thirty days', () => {
 
   it('make a Journeyman in about an hour of normal play', () => {
     const minutes = middle(lives.average.map((l) => l.reached[4]!))
-    expect(minutes).toBeGreaterThan(40)
-    expect(minutes).toBeLessThan(70)
+    expect(minutes).toBeGreaterThan(48)
+    expect(minutes).toBeLessThan(75)
     // Weak hands need longer, and get there as well.
-    for (const l of lives.weak) expect(l.reached[4]).toBeLessThan(120)
+    for (const l of lives.weak) expect(l.reached[4]).toBeLessThan(150)
   })
-  it('have no dead end: everybody learns something and earns something every few days', () => {
+  it('are full: three or four brews, and the evening has come when they are done', () => {
+    for (const l of [...lives.average, ...lives.good]) {
+      const days = l.days.slice(1)
+      const mean = (f: (d: (typeof days)[number]) => number) => days.reduce((n, d) => n + f(d), 0) / days.length
+      expect(mean((d) => d.brews)).toBeGreaterThan(2.8)
+      expect(mean((d) => d.brews)).toBeLessThan(4.5)
+      expect(mean((d) => d.until)).toBeGreaterThan(17)
+    }
+  })
+  it('have no dead end: everybody learns something in a few days, and earns something in a week', () => {
     for (const all of Object.values(lives))
       for (const { days } of all)
-        for (let i = 4; i < days.length; i++) {
+        for (let i = 7; i < days.length; i++) {
           const [then, now] = [days[i - 4]!, days[i]!]
           expect(now.points).toBeGreaterThan(then.points)
-          expect(days.slice(i - 3, i + 1).some((d) => d.orders > 0), `day ${i + 1}`).toBe(true)
+          expect(days.slice(i - 6, i + 1).some((d) => d.orders > 0), `day ${i + 1}`).toBe(true)
         }
   })
-  it('sell everything on the counter to everybody, and not all of it at once', () => {
+  it('sell everything on the counter, but not all of it at once, and nearly everything even to weak hands', () => {
     for (const [key, all] of Object.entries(lives))
       for (const { days } of all) {
         const when = days.flatMap((d) => d.bought.map((id) => ({ id, day: d.day })))
-        expect(when.map((w) => w.id).sort(), key).toEqual([...THINGS].sort())
+        if (key === 'weak') expect(when.length).toBeGreaterThanOrEqual(3)
+        else expect(when.map((w) => w.id).sort(), key).toEqual([...THINGS].sort())
         expect(when[0]!.day).toBeLessThanOrEqual(3)
         expect(when.at(-1)!.day).toBeGreaterThanOrEqual(14)
       }

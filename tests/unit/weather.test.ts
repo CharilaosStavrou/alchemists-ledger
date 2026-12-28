@@ -105,21 +105,26 @@ describe('the weather', () => {
 const RAIN: Outside = { damp: 1, gust: 0 }
 
 /** Plays a brew the careful way, in any weather. */
-function brewIn(kind: 'fever' | 'tonic', outside: (t: number) => Outside, more: { dried?: boolean; damper?: boolean; hold?: readonly [number, number] } = {}) {
+function brewIn(kind: 'fever' | 'tonic', outside: (t: number) => Outside, more: { dried?: boolean; damper?: boolean; hold?: readonly [number, number]; grain?: number } = {}) {
   const fever = kind === 'fever'
-  let b: Brewery = { ...newBrewery(), cauldron: fever ? potWith(portion('willowBark', 3, 0.78), 4) : potWith(portion('woodAsh', 4, 0.45), 3) }
+  let b: Brewery = { ...newBrewery(), cauldron: fever ? potWith(portion('willowBark', 3, more.grain ?? 0.82), 4) : potWith(portion('woodAsh', 4, more.grain ?? 0.45), 3) }
   if (more.damper) b = { ...b, cauldron: cauldron.turnDamper(b.cauldron) }
   if (more.dried) b = { ...b, drying: { logs: 3, damp: 0 } }
   const tend = tendPot(...(more.hold ?? (fever ? [78, 86] : [100, 102])))
   let seconds = 0
-  for (; seconds < 400 && b.cauldron.extracted < 0.8; seconds += STEP) {
+  /** The best that anybody could have had by taking it off at the right moment. */
+  let finest = 0
+  for (; seconds < 400 && b.cauldron.extracted < 0.87; seconds += STEP) {
     const now = outside(seconds)
+    // The bellows until it is hot, because in lukewarm water it only gets bitter.
+    if (more.grain && b.cauldron.temp < more.hold![0] - 18 && b.cauldron.air < 0.35) b = { ...b, cauldron: cauldron.pumpBellows(b.cauldron) }
     const wanted = tend(b.cauldron)
     if (wanted.fuel > b.cauldron.fuel) b = feedFire(b, now)
     else b = { ...b, cauldron: wanted }
     b = stepBrewery(b, 0, STEP, now)
+    if (b.cauldron.extracted > 0.8) finest = Math.max(finest, scoreBrew(cauldron.takeBrew(b.cauldron).brew!).quality)
   }
-  return { seconds, report: scoreBrew(cauldron.takeBrew(b.cauldron).brew!), brewery: b }
+  return { seconds, finest, report: scoreBrew(cauldron.takeBrew(b.cauldron).brew!), brewery: b }
 }
 
 const inWind = (strength: number, damp = 0) => (t: number): Outside => ({ damp, gust: gustAt(t + 3, strength) })
@@ -206,20 +211,22 @@ describe('brewing in the wind', () => {
   })
 })
 
-/** The best of a few ways to keep the heat, a little lower or a little higher. The sky does not forbid 100. */
+/** The best of a few ways to grind and to keep the heat, taken off at the best moment. A hundred is rare. */
 function best(kind: 'fever' | 'tonic', outside: (t: number) => Outside, more: { dried?: boolean; damper?: boolean } = {}): number {
-  const holds = kind === 'fever' ? ([[76, 84], [78, 86], [80, 88]] as const) : ([[99.5, 101.5], [100, 102], [100.5, 102], [101, 102.4]] as const)
-  return Math.max(...holds.map((hold) => brewIn(kind, outside, { ...more, hold }).report.quality))
+  const holds = kind === 'fever' ? ([[70, 76], [74, 80]] as const) : ([[99.5, 101.5], [100, 102], [101, 102.4], [101.6, 102.6]] as const)
+  const grains = kind === 'fever' ? [0.88, 0.9] : [0.45, 0.49]
+  return Math.max(...holds.flatMap((hold) => grains.map((grain) => brewIn(kind, outside, { ...more, hold, grain }).finest)))
 }
 
 describe('a careful alchemist', () => {
-  it.each(['fever', 'tonic'] as const)('can reach 100 in every weather: %s', (kind) => {
+  it.each(['fever', 'tonic'] as const)('can be perfect under a clear sky, masterful in rain or wind, and still good in a storm: %s', (kind) => {
+    const { masterful } = BALANCE.grades
     expect(best(kind, () => CALM), 'clear').toBe(100)
-    expect(best(kind, () => RAIN), 'rain').toBe(100)
-    expect(best(kind, inWind(0.85)), 'wind').toBe(100)
-    expect(best(kind, inWind(0.85), { damper: true }), 'wind, damper').toBe(100)
-    expect(best(kind, inWind(1, 1)), 'storm').toBe(100)
-    expect(best(kind, inWind(1, 1), { damper: true, dried: true }), 'storm, damper, dry logs').toBe(100)
+    expect(best(kind, () => RAIN), 'rain').toBeGreaterThanOrEqual(masterful)
+    expect(best(kind, inWind(0.85)), 'wind').toBeGreaterThanOrEqual(masterful)
+    expect(best(kind, inWind(0.85), { damper: true }), 'wind, damper').toBeGreaterThanOrEqual(masterful)
+    expect(best(kind, inWind(1, 1)), 'storm').toBeGreaterThanOrEqual(BALANCE.grades.fine)
+    expect(best(kind, inWind(1, 1), { damper: true, dried: true }), 'storm, damper, dry logs').toBeGreaterThanOrEqual(90)
   })
 
   it('is rewarded for dry logs with time', () => {

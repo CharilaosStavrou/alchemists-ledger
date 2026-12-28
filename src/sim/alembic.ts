@@ -19,7 +19,7 @@ export const emptyAlembic = (): AlembicState => ({
   record: emptyRecord(),
 })
 
-const contents = (s: AlembicState): number => s.water + (s.charge?.measures ?? 0)
+export const contents = (s: AlembicState): number => s.water + (s.charge?.measures ?? 0)
 
 export function addWater(s: AlembicState): AlembicState {
   if (s.water >= BALANCE.limits.water || s.collected > 0) return s
@@ -39,8 +39,8 @@ export function emptyStill(s: AlembicState): AlembicState {
   return { ...emptyAlembic(), temp: s.temp, heat: s.heat }
 }
 
-/** The fastest drip that is still clean. The long coil cools more vapour. */
-export const cleanRate = (gear: Gear): number => (gear.coil ? TRADE.things.coil.clean : 1)
+/** The fastest drip that is still clean. The long coil cools more vapour, and a full still has less room for it. `volume` is what is in it, jugs and ladles together. */
+export const cleanRate = (gear: Gear, volume = 0): number => (gear.coil ? TRADE.things.coil.clean : 1) * Math.max(1, volume / BALANCE.batch.from) ** -BALANCE.batch.froth
 /** From here on it runs too fast. */
 export const RUSHED = 1.35
 
@@ -57,12 +57,15 @@ export function stepAlembic(s: AlembicState, dt: number, gear: Gear = BARE): Ale
   const next: AlembicState = { ...s, heat, vapour, temp: Math.min(130, s.temp + flow * dt) }
   if (!s.charge) return next
 
-  const gained = Math.min(level, ((B.distilRate * 5) / volume) * vapour * dt)
-  const carried = B.carryOver * (gear.coil ? TRADE.things.coil.dirt : 1) * Math.max(0, vapour - cleanRate(gear)) ** B.carryPower
+  // Three times as much does not take three times as long, but nearly twice.
+  const rate = volume <= BALANCE.batch.from ? 5 / volume : (5 / BALANCE.batch.from) * (BALANCE.batch.from / volume) ** BALANCE.batch.still
+  const gained = Math.min(level, B.distilRate * rate * vapour * dt)
+  const spits = Math.max(1, volume / BALANCE.batch.from) ** BALANCE.batch.spits
+  const carried = spits * B.carryOver * (gear.coil ? TRADE.things.coil.dirt : 1) * Math.max(0, vapour - cleanRate(gear, volume)) ** B.carryPower
   const tails = B.tailsStrength * Math.max(0, s.collected - B.tailsAfter)
   next.collected = s.collected + gained
   next.impurity = s.impurity + gained * clamp(0.01 + carried + tails, 0, 0.95)
-  next.record = addToRecord(s.record, next.temp, vapour > RUSHED * cleanRate(gear), dt)
+  next.record = addToRecord(s.record, next.temp, vapour > RUSHED * cleanRate(gear, volume), dt)
   return next
 }
 

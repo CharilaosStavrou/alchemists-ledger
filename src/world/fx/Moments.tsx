@@ -33,7 +33,7 @@ function begin(kind: Kind, at: readonly [number, number, number], rgb: THREE.Col
 const colour = new THREE.Color()
 const screen = ([r, g, b]: readonly [number, number, number]) => colour.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace)
 
-const { potStrength, stillStrength, spoiledFrom } = BALANCE.scoring
+const { potReady, stillReady, spoiledFrom } = BALANCE.scoring
 const spoiled = (s: GameState['brewery']['cauldron']) => 1 - (1 - s.scorched) * (1 - s.bitter)
 const dirty = (s: GameState['brewery']['alembic']) => s.collected > 0.15 && s.impurity > spoiledFrom * s.collected
 
@@ -45,13 +45,13 @@ function watch(s: GameState, before: GameState): void {
   if (pot.charge && was.charge && pot !== was) {
     const at = [POT.x, 0.72 + (pot.water / BALANCE.limits.water) * 0.2, POT.z] as const
     if (spoiled(pot) > spoiledFrom && spoiled(was) <= spoiledFrom) begin('poof', at, screen([40, 32, 26]), 1)
-    else if (pot.extracted >= potStrength[1] && was.extracted < potStrength[1] && spoiled(pot) < spoiledFrom * 0.6) begin('bloom', at, screen(brewRgb(pot.charge.ingredient, potLook(pot))), 1)
+    else if (pot.extracted >= potReady && was.extracted < potReady && spoiled(pot) < spoiledFrom * 0.6) begin('bloom', at, screen(brewRgb(pot.charge.ingredient, potLook(pot))), 1)
   }
   const [still, had] = [s.brewery.alembic, before.brewery.alembic]
   if (still.charge && had.charge && still !== had) {
     const at = [STILL[0] + 0.1, STILL[1] + 0.22, STILL[2] - 0.56] as const
     if (dirty(still) && !dirty(had)) begin('poof', at, screen([40, 32, 26]), 0.42)
-    else if (still.collected >= stillStrength[1] && had.collected < stillStrength[1] && !dirty(still)) begin('bloom', at, screen(brewRgb('vinegar', stillLook(still))), 0.42)
+    else if (still.collected >= stillReady && had.collected < stillReady && !dirty(still)) begin('bloom', at, screen(brewRgb('vinegar', stillLook(still))), 0.42)
   }
   // The last word is spoken over the bottle.
   if (s.result && !before.result && s.hand?.kind === 'bottle') {

@@ -10,7 +10,9 @@ export function grind(p: Portion, work: number, dt: number, gear: Gear = BARE): 
   if (rate === 0 || work <= 0) return p
   // The heavy one falls by its own weight. Once the grain is right there is little left for it to break.
   const weight = !gear.mortar ? 1 : p.fineness < idealGrind[0] ? TRADE.things.mortar.before : TRADE.things.mortar.within
-  const gain = rate * weight * clamp(work) * (1 - BALANCE.mortar.slowdown * p.fineness) * dt
+  // More than a few handfuls lie on top of each other, and the pestle reaches only some of them.
+  const heap = Math.max(1, p.measures / BALANCE.batch.from) ** -BALANCE.batch.grind
+  const gain = rate * weight * heap * clamp(work) * (1 - BALANCE.mortar.slowdown * p.fineness) * dt
   return { ...p, fineness: clamp(p.fineness + gain) }
 }
 

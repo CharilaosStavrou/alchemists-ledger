@@ -277,9 +277,9 @@
   {
    "potion": "feverDraught",
    "ingredient": "willowBark",
-   "quality": 97,
+   "quality": 90,
    "strength": 100,
-   "purity": 93,
+   "purity": 77,
    "proportions": 100,
    "notes": [
     {
@@ -289,8 +289,8 @@
     },
     {
      "about": "purity",
-     "good": true,
-     "reason": "right"
+     "good": false,
+     "reason": "long"
     },
     {
      "about": "proportions",
@@ -302,8 +302,8 @@
   {
    "potion": "feverDraught",
    "ingredient": "willowBark",
-   "quality": 84,
-   "strength": 64,
+   "quality": 56,
+   "strength": 23,
    "purity": 100,
    "proportions": 100,
    "notes": [
@@ -327,15 +327,15 @@
   {
    "potion": "fieldTonic",
    "ingredient": "woodAsh",
-   "quality": 95,
-   "strength": 88,
+   "quality": 75,
+   "strength": 48,
    "purity": 100,
    "proportions": 100,
    "notes": [
     {
      "about": "strength",
-     "good": true,
-     "reason": "right"
+     "good": false,
+     "reason": "short"
     },
     {
      "about": "purity",
@@ -352,15 +352,15 @@
   {
    "potion": "fieldTonic",
    "ingredient": "woodAsh",
-   "quality": 80,
-   "strength": 100,
-   "purity": 57,
+   "quality": 37,
+   "strength": 86,
+   "purity": 10,
    "proportions": 100,
    "notes": [
     {
      "about": "strength",
-     "good": true,
-     "reason": "right"
+     "good": false,
+     "reason": "short"
     },
     {
      "about": "purity",
@@ -377,20 +377,21 @@
   {
    "potion": "rustRemover",
    "ingredient": "vinegar",
-   "quality": 100,
-   "strength": 100,
-   "purity": 100,
+   "quality": 75,
+   "strength": 50,
+   "purity": 98,
    "proportions": 100,
    "notes": [
     {
      "about": "strength",
-     "good": true,
-     "reason": "right"
+     "good": false,
+     "reason": "short"
     },
     {
      "about": "purity",
      "good": true,
-     "reason": "right"
+     "reason": "right",
+     "nearly": "rushed"
     },
     {
      "about": "proportions",
@@ -402,8 +403,8 @@
   {
    "potion": "fieldTonic",
    "ingredient": "woodAsh",
-   "quality": 91,
-   "strength": 80,
+   "quality": 68,
+   "strength": 38,
    "purity": 100,
    "proportions": 100,
    "notes": [

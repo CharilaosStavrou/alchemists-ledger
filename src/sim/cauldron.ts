@@ -78,6 +78,15 @@ const contentsGone = (s: CauldronState): CauldronState => ({
 
 export const emptyPot = contentsGone
 
+/** How many bottles this pot holds beyond the first, 0 to 2. A ladle too many does not make a batch: that begins where the second bottle is nearly there. */
+const beyondOne = ({ water, charge }: Pick<CauldronState, 'water' | 'charge'>): number => {
+  const more = water / (charge ? Math.max(3, BALANCE.potions[BALANCE.ingredients[charge.ingredient].potion].water) : 4) - 1
+  return more >= 1 ? more : Math.max(0, more * 2 - 1)
+}
+/** How much hotter the bottom is than the glass shows. A single bottle can be stirred, a large batch cannot, and a big fire makes it worse. */
+export const bottomHeat = (s: Pick<CauldronState, 'water' | 'charge' | 'ironTemp' | 'temp'>): number =>
+  s.charge ? BALANCE.ingredients[s.charge.ingredient].cauldron.settles * beyondOne(s) * Math.max(0, s.ironTemp - s.temp) : 0
+
 /** `gust` is what the wind does to the fire at this moment, -1 to 1. */
 export function stepCauldron(s: CauldronState, dt: number, gust = 0, gear: Gear = BARE): CauldronState {
   const { rack, bellows, cauldron } = TRADE.things
@@ -89,10 +98,13 @@ export function stepCauldron(s: CauldronState, dt: number, gust = 0, gear: Gear 
   const catches = B.fireRiseSeconds * (1 + B.dampSlows * dampShare(s))
   const fire = relax(s.fire, wanted, (wanted > s.fire ? catches : B.fireFallSeconds) * (gear.rack ? rack.answers : 1), dt)
 
-  const toLiquid = B.ironContact * (gear.bellows ? 1 + bellows.through * air : 1) * (s.ironTemp - s.temp)
+  const beyond = beyondOne(s)
+  const toLiquid = (B.ironContact / (1 + BALANCE.batch.lag * beyond)) * (gear.bellows ? 1 + bellows.through * air : 1) * (s.ironTemp - s.temp)
   const ironTemp = s.ironTemp + ((fire * B.heatPower - toLiquid) / B.ironHeat) * dt
   const boilLoss = s.temp > B.boilFrom ? B.boilLoss * (s.temp - B.boilFrom) ** B.boilPower : 0
-  const gains = toLiquid - (s.temp - B.ambient) - boilLoss
+  // A fuller pot loses more, at its sides and at its larger surface. So it needs more wood to stay as hot.
+  const larger = 1 + BALANCE.batch.loss * beyond
+  const gains = toLiquid - (s.temp - B.ambient) * larger - boilLoss
   // The thick one keeps good heat as it is. Heat that would spoil the brew it lets go as before.
   const good = s.charge ? BALANCE.ingredients[s.charge.ingredient].cauldron.spoilAbove : B.boilFrom
   const keeps = gear.cauldron && s.temp < good && (gains < 0 || s.temp > good - cauldron.near) ? cauldron.changes : 1
@@ -107,7 +119,8 @@ export function stepCauldron(s: CauldronState, dt: number, gust = 0, gear: Gear 
   const surface = lerp(c.wholeShare, 1, s.charge.fineness ** c.finenessPower)
   const k = c.rate * surface * arrhenius(temp, c.refTemp, c.activation)
   const kBitter = c.bitterRate * s.extracted ** 2 * arrhenius(temp, c.refTemp, c.bitterActivation)
-  const over = Math.max(0, temp - c.spoilAbove)
+  // In a large batch the bottom spoils first, where the iron is.
+  const over = Math.max(0, temp + bottomHeat(next) - c.spoilAbove)
   const dust = cloudMax * ramp(s.charge.fineness, cloudAbove, 1)
 
   next.extracted = 1 - (1 - s.extracted) * Math.exp(-k * dt)

@@ -37,9 +37,9 @@ describe('orders', () => {
   it('take only the right potion, and only when it is good enough', () => {
     const t = with_('marta3')
     expect(sendTo(t, 'marta3', { potion: 'fieldTonic', quality: 90 }, noon)).toBeNull()
-    expect(sendTo(t, 'marta3', { potion: 'feverDraught', quality: 59 }, noon)).toBeNull()
-    expect(tooGoodFor(t, { potion: 'feverDraught', quality: 59 }).map((o) => o.id)).toEqual(['marta3'])
-    expect(sendTo(t, 'marta3', { potion: 'feverDraught', quality: 60 }, noon)?.answer.kind).toBe('done')
+    expect(sendTo(t, 'marta3', { potion: 'feverDraught', quality: TRADE.letters.marta3.least - 1 }, noon)).toBeNull()
+    expect(tooGoodFor(t, { potion: 'feverDraught', quality: TRADE.letters.marta3.least - 1 }).map((o) => o.id)).toEqual(['marta3'])
+    expect(sendTo(t, 'marta3', { potion: 'feverDraught', quality: TRADE.letters.marta3.least }, noon)?.answer.kind).toBe('done')
   })
   it('wait in the strongbox until the last bottle is there, and then pay for all of them', () => {
     const one = sendTo(with_('marta6'), 'marta6', { potion: 'rustRemover', quality: 70 }, noon)!
@@ -50,6 +50,16 @@ describe('orders', () => {
     expect(two.trade).toMatchObject({ points: 160, open: [], past: ['marta6'] })
     expect(two.trade.coins).toBeGreaterThan(TRADE.letters.marta6.price * 2)
     expect(two.trade.book[0]).toMatchObject({ what: 'marta6', pennies: two.trade.coins })
+  })
+  it('take a whole batch at once, but never more than they asked for', () => {
+    const batch = { potion: 'rustRemover', quality: 82, count: 3 } as const
+    const all = sendTo(with_('marta6'), 'marta6', batch, noon)!
+    expect(all.used).toBe(2)
+    expect(all.answer).toMatchObject({ kind: 'done', sent: [82, 82], points: 164 })
+    // It pays exactly what the same two bottles would have brought one after the other.
+    const one = sendTo(with_('marta6'), 'marta6', { potion: 'rustRemover', quality: 82 }, noon)!
+    expect(sendTo(one.trade, 'marta6', { potion: 'rustRemover', quality: 82 }, noon)!.trade).toMatchObject({ coins: all.trade.coins, points: all.trade.points })
+    expect(giveAway(with_(), batch, noon)).toMatchObject({ used: 3, trade: { points: 246 } })
   })
   it('pay more at the hour that was wished for', () => {
     const paid = (part: Now['part']) => sendTo(with_('marta3'), 'marta3', { potion: 'feverDraught', quality: 80 }, { part, storm: false })!.trade.coins
@@ -201,9 +211,9 @@ describe('masterpieces', () => {
   it('cost nothing when they fail: what was good stays, and what he learned as well', () => {
     let t = asked()
     const before = t.points
-    for (const bottle of [{ potion: 'feverDraught', quality: 90 }, { potion: 'fieldTonic', quality: 60 }, { potion: 'rustRemover', quality: 95 }] as const) t = sendWork(t, bottle, noon)!.trade
+    for (const bottle of [{ potion: 'feverDraught', quality: 90 }, { potion: 'fieldTonic', quality: 55 }, { potion: 'rustRemover', quality: 95 }] as const) t = sendWork(t, bottle, noon)!.trade
     expect(t.work).toEqual({ good: ['feverDraught', 'rustRemover'], waits: {}, tries: 1 })
-    expect([levelNow(t), t.coins, t.points]).toEqual([3, 0, before + 245])
+    expect([levelNow(t), t.coins, t.points]).toEqual([3, 0, before + 240])
     expect(sendWork(t, { potion: 'feverDraught', quality: 99 }, noon)).toBeNull()
     const again = sendWork(t, { potion: 'fieldTonic', quality: 80 }, noon)!
     expect(again.answer).toMatchObject({ kind: 'judged', accepted: true, verdicts: [{ who: 'elsa', good: true }] })

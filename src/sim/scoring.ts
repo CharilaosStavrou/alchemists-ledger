@@ -9,9 +9,10 @@ export type StrengthReason = 'right' | 'short' | 'cool' | 'coarse' | 'vessel'
 export type PurityReason = 'right' | 'hot' | 'cloudy' | 'long' | 'rushed' | 'dregs' | 'vessel'
 export type ProportionReason = 'right' | 'thin' | 'thick'
 
+/** `nearly` is there when a part is good, but not yet perfect: it says what the last points are missing. */
 export type BrewNote =
-  | { about: 'strength'; good: boolean; reason: StrengthReason }
-  | { about: 'purity'; good: boolean; reason: PurityReason }
+  | { about: 'strength'; good: boolean; reason: StrengthReason; nearly?: StrengthReason }
+  | { about: 'purity'; good: boolean; reason: PurityReason; nearly?: PurityReason }
   | { about: 'proportions'; good: boolean; reason: ProportionReason }
 
 export interface BrewReport {
@@ -63,14 +64,20 @@ function purityReason(b: Brew): PurityReason {
   return causes.reduce((worst, c) => (c[1] > worst[1] ? c : worst))[0]
 }
 
+/**
+ * From what share of the possible was reached to a score. The last points are the hardest: the nearer to perfect, the more every step
+ * of the way counts. How much more is what `strict` says.
+ */
+const strictly = (share: number, strict: number): number => share / (1 + (1 - share) / strict)
+
 export function scoreBrew(b: Brew): BrewReport {
-  const { cauldron, potion } = BALANCE.ingredients[b.ingredient]
+  const { cauldron, potion, cleanest, strict } = BALANCE.ingredients[b.ingredient]
   const window = b.vessel === 'cauldron' ? S.potStrength : S.stillStrength
-  const strength = ramp(b.extracted, window[0], window[1])
+  const strength = strictly(ramp(b.extracted, window[0], window[1]), S.strict)
 
   const residue = b.vessel === 'cauldron' ? cauldron.residue : 0
   const clean = (1 - b.bitter) * (1 - b.scorched) * (1 - b.cloud) * (1 - b.carried) * (1 - residue)
-  const purity = ramp(clean, S.purity[0], S.purity[1])
+  const purity = strictly(ramp(clean, S.purityFrom, cleanest), strict)
 
   const error = ratioError(b)
   const beyond = Math.max(0, Math.abs(error) - S.ratioFree)
@@ -80,7 +87,8 @@ export function scoreBrew(b: Brew): BrewReport {
   const { weights: w } = S
   const quality = strength ** w.strength * purity ** w.purity * proportions ** w.proportions
 
-  const whole = (x: number): number => Math.round(clamp(x) * 100)
+  // Not rounded up: a hundred is only for what has nothing missing.
+  const whole = (x: number): number => Math.floor(clamp(x) * 100 + 0.3)
   const praised = (x: number): boolean => whole(x) >= S.praiseFrom
   return {
     potion,
@@ -90,8 +98,8 @@ export function scoreBrew(b: Brew): BrewReport {
     purity: whole(purity),
     proportions: whole(proportions),
     notes: [
-      { about: 'strength', good: praised(strength), reason: praised(strength) ? 'right' : strengthReason(b) },
-      { about: 'purity', good: praised(purity), reason: praised(purity) ? 'right' : purityReason(b) },
+      { about: 'strength', good: praised(strength), reason: praised(strength) ? 'right' : strengthReason(b), ...(praised(strength) && whole(strength) < 100 ? { nearly: strengthReason(b) } : {}) },
+      { about: 'purity', good: praised(purity), reason: praised(purity) ? 'right' : purityReason(b), ...(praised(purity) && whole(purity) < 100 ? { nearly: purityReason(b) } : {}) },
       { about: 'proportions', good: praised(proportions), reason: praised(proportions) ? 'right' : error > 0 ? 'thick' : 'thin' },
     ],
   }

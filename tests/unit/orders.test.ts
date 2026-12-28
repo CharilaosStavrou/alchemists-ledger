@@ -62,7 +62,7 @@ describe('a day with orders', () => {
 
   it('offers a bottle to whoever would take it, to the judges, and to the chapel', () => {
     const trade: Trade = { ...newTrade(4), day: 1, points: pointsFor(4), open: [order('marta3'), order('elsa9')], work: { good: [], waits: {}, tries: 0 } }
-    set({ trade, hand: bottle('feverDraught', 70) })
+    set({ trade, hand: bottle('feverDraught', TRADE.letters.elsa9.least - 5) })
     expect(goalsFor(get())).toEqual([{ to: 'order', id: 'marta3' }, { to: 'work' }, { to: 'chapel' }])
     set({ hand: bottle('feverDraught', 30) })
     expect(goalsFor(get())).toEqual([{ to: 'work' }])
@@ -144,7 +144,7 @@ describe('Bram', () => {
     expect(get()).toMatchObject({ talk: null, folk: { bram: { talks: 1 } } })
   })
   it('does not ask for a bottle that he did not order, or that is not good enough', () => {
-    for (const hand of [bottle('feverDraught', 95), bottle('rustRemover', 60)]) {
+    for (const hand of [bottle('feverDraught', 95), bottle('rustRemover', TRADE.letters.bram5.least - 1)]) {
       set({ hand, talk: null })
       greetBram()
       expect(get().talk!.lines).not.toContain('rustCarried')

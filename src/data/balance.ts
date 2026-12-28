@@ -34,6 +34,11 @@ export interface CauldronProfile {
   spoilRate: number
   /** Dirt that a pot can never remove (vinegar needs a still). */
   residue: number
+  /**
+   * Nobody can stir a large batch well enough, and what sinks to the bottom is hotter than the glass shows: by this share of what
+   * the iron is hotter, for each further bottle.
+   */
+  settles: number
 }
 
 export interface AlembicProfile {
@@ -47,6 +52,10 @@ export interface IngredientProfile {
   /** Fineness gained per second of full work. */
   grindRate: number
   idealGrind: Window
+  /** The share that is clean in the best brew one can make of it. That is a purity of 100. */
+  cleanest: number
+  /** How much the last points of purity are held back, see `strictly` in scoring.ts. Smaller is stricter: what hardly spoils must be cleaner. */
+  strict: number
   /** Finer than this and the dust stays in the brew. */
   cloudAbove: number
   cloudMax: number
@@ -62,6 +71,8 @@ export interface PotionProfile {
   water: number
   /** Temperatures the recipe asks for. */
   idealTemp: Window
+  /** Hours on the clock that one bottle takes, from the first grain to the cork. */
+  hours: number
 }
 
 export const INGREDIENT_IDS: readonly IngredientId[] = ['willowBark', 'woodAsh', 'vinegar']
@@ -134,7 +145,31 @@ export const BALANCE = {
     chainSeconds: 45,
   },
 
-  limits: { measures: 6, water: 6 },
+  /** Room for three bottles in one batch. */
+  limits: { measures: 12, water: 12 },
+
+  /**
+   * A larger batch, with the same proportions. It behaves as a real scale-up does: there is more to heat and the same fire under it,
+   * the same pestle has more to break, and the still has little more surface for much more vinegar. Up to `from` nothing changes.
+   */
+  batch: {
+    most: 3,
+    /** So much of the next bottle may be missing, and it still counts. */
+    enough: 0.25,
+    /** Each further bottle takes this share of the hours of the first. */
+    moreHours: 0.35,
+    from: 6,
+    /** For each further bottle in the pot: how much more heat it loses, and how much later the heat of the iron arrives in it. */
+    loss: 0.12,
+    lag: 0.27,
+    /** More in the mortar is ground more slowly, and more in the still comes over more slowly, both by these powers of the amount. */
+    grind: 0.7,
+    still: 0.25,
+    /** A full still has little room above the liquid, and dirt comes over sooner, by this power of the amount. */
+    froth: 0.5,
+    /** When it runs too fast, a full still spits, and more dirt comes over with it, by this power of the amount. */
+    spits: 1.2,
+  },
 
   mortar: {
     /** Grinding slows a little as the grains get smaller. */
@@ -209,6 +244,8 @@ export const BALANCE = {
       liquid: false,
       grindRate: 0.135,
       idealGrind: [0.68, 0.88],
+      cleanest: 0.959,
+      strict: 0.45,
       cloudAbove: 0.9,
       cloudMax: 0.5,
       cauldron: {
@@ -222,6 +259,7 @@ export const BALANCE = {
         spoilAbove: 93,
         spoilRate: 0.1,
         residue: 0,
+        settles: 0.045,
       },
       alembic: { carries: 0.3 },
     },
@@ -230,6 +268,8 @@ export const BALANCE = {
       liquid: false,
       grindRate: 0.16,
       idealGrind: [0.18, 0.45],
+      cleanest: 0.9475,
+      strict: 0.09,
       cloudAbove: 0.5,
       cloudMax: 0.62,
       cauldron: {
@@ -243,6 +283,7 @@ export const BALANCE = {
         spoilAbove: 102.8,
         spoilRate: 0.12,
         residue: 0,
+        settles: 0.006,
       },
       alembic: { carries: 0.08 },
     },
@@ -251,6 +292,8 @@ export const BALANCE = {
       liquid: true,
       grindRate: 0,
       idealGrind: [0, 1],
+      cleanest: 0.9902,
+      strict: 0.75,
       cloudAbove: 1,
       cloudMax: 0,
       cauldron: {
@@ -264,24 +307,30 @@ export const BALANCE = {
         spoilAbove: 101,
         spoilRate: 0.05,
         residue: 0.52,
+        settles: 0,
       },
       alembic: { carries: 1 },
     },
   } satisfies Record<IngredientId, IngredientProfile> as Record<IngredientId, IngredientProfile>,
 
   potions: {
-    feverDraught: { ingredient: 'willowBark', vessel: 'cauldron', measures: 3, water: 4, idealTemp: [74, 91] },
-    fieldTonic: { ingredient: 'woodAsh', vessel: 'cauldron', measures: 4, water: 3, idealTemp: [97, 102.5] },
-    rustRemover: { ingredient: 'vinegar', vessel: 'alembic', measures: 4, water: 1, idealTemp: [90, 98.5] },
+    feverDraught: { ingredient: 'willowBark', vessel: 'cauldron', measures: 3, water: 4, idealTemp: [74, 91], hours: 2 },
+    fieldTonic: { ingredient: 'woodAsh', vessel: 'cauldron', measures: 4, water: 3, idealTemp: [97, 102.5], hours: 1.5 },
+    rustRemover: { ingredient: 'vinegar', vessel: 'alembic', measures: 4, water: 1, idealTemp: [90, 98.5], hours: 3 },
   } satisfies Record<PotionId, PotionProfile> as Record<PotionId, PotionProfile>,
 
   scoring: {
     weights: { strength: 0.4, purity: 0.4, proportions: 0.2 },
     /** Share extracted that scores 0 and 100. */
-    potStrength: [0.15, 0.8] as Window,
-    stillStrength: [0.08, 0.6] as Window,
-    /** Clean share that scores 0 and 100. */
-    purity: [0.38, 0.95] as Window,
+    potStrength: [0.15, 0.84] as Window,
+    stillStrength: [0.08, 0.8] as Window,
+    /** From here on it is good, and the game says so. The best moment comes a few breaths later, and that one has to be seen. */
+    potReady: 0.8,
+    stillReady: 0.75,
+    /** The same for the last points of strength. */
+    strict: 0.25,
+    /** Clean share that scores 0. What scores 100 is different for each ingredient, see `cleanest`. */
+    purityFrom: 0.38,
     /** Proportions: free error and falloff, both as a natural log of the ratio. */
     ratioFree: 0.12,
     ratioWidth: 0.45,

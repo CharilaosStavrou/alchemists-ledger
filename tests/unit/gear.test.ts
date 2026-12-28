@@ -7,7 +7,7 @@ import { grind } from '../../src/sim/mortar'
 import { headedPot } from '../../src/sim/readings'
 import type { CauldronState } from '../../src/sim/types'
 import { brewOne, dice, SKILLS, type Weather } from '../play/hands'
-import { portion, potWith, STEP } from './helpers'
+import { finest, portion, potWith, STEP } from './helpers'
 
 const run = (s: CauldronState, seconds: number, gear: Gear, each: (s: CauldronState) => CauldronState = (x) => x) => {
   for (let t = 0; t < seconds; t += STEP) s = stepCauldron(each(s), STEP, 0, gear)
@@ -25,10 +25,7 @@ function many(potion: PotionId, gear: Gear, weather?: Weather) {
 
 describe('what Bram makes', () => {
   it('is not needed: a hundred is possible with bare hands, for every potion', () => {
-    for (const potion of POTION_IDS) {
-      const d = dice(2)
-      expect(Math.max(...Array.from({ length: 60 }, () => brewOne(potion, SKILLS.good, d).quality)), potion).toBe(100)
-    }
+    for (const potion of POTION_IDS) expect(finest(potion), potion).toBe(100)
   })
   it('heavy mortar: the bark is fine in little more than half the time, and has longer until it is dust', () => {
     const until = (from: number, to: number, gear: Gear) => {
@@ -84,7 +81,7 @@ describe('what Bram makes', () => {
     ['marks', 'feverDraught', 4, 0],
     ['marks', 'rustRemover', 4, 0],
     ['bellows', 'fieldTonic', 0, 4],
-    ['coil', 'rustRemover', 4, 7],
+    ['coil', 'rustRemover', 3, 7],
     ['cauldron', 'feverDraught', 2, 0],
   ] as [ThingId, PotionId, number, number, Weather?][])
     it(`${id} helps average hands with ${potion}${weather ? ' in the rain' : ''}`, () => {

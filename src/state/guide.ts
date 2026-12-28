@@ -1,7 +1,7 @@
 import { BALANCE, type IngredientId, type PotionId } from '../data/balance'
 import type { Brewery } from '../sim/brewery'
 import { BARE, gearOf } from '../sim/gear'
-import { cleanRate, RUSHED } from '../sim/alembic'
+import { cleanRate, contents, RUSHED } from '../sim/alembic'
 import { partOf } from '../sim/day'
 import type { World } from '../sim/weather'
 import type { Trade } from '../trade/trade'
@@ -85,7 +85,7 @@ export function nextHint(context: GuideContext): Hint | null {
     const recipe = BALANCE.potions[potion]
     if (recipe.vessel !== 'cauldron') return hint('wrongVessel', 'cauldron', potion)
     if (1 - (1 - pot.scorched) * (1 - pot.bitter) > BALANCE.scoring.spoiledFrom) return hint('potSpoiled', 'cauldron', potion)
-    if (pot.extracted >= BALANCE.scoring.potStrength[1]) return hint('potReady', 'cauldron', potion)
+    if (pot.extracted >= BALANCE.scoring.potReady) return hint('potReady', 'cauldron', potion)
     if (pot.water < recipe.water) return hint('addWater', 'cauldron', potion)
     if (pot.temp > BALANCE.ingredients[pot.charge.ingredient].cauldron.spoilAbove) return hint('potTooHot', 'cauldron', potion)
     if (pot.fuel < 0.6 && pot.temp < recipe.idealTemp[0]) return hint('lightFire', 'cauldron', potion)
@@ -97,9 +97,9 @@ export function nextHint(context: GuideContext): Hint | null {
     const recipe = BALANCE.potions[potion]
     if (recipe.vessel !== 'alembic') return hint('wrongVessel', 'alembic', potion)
     if (still.impurity > BALANCE.scoring.spoiledFrom * still.collected && still.collected > 0.15) return hint('stillSpoiled', 'alembic', potion)
-    if (still.collected >= BALANCE.scoring.stillStrength[1]) return hint('stillReady', 'alembic', potion)
+    if (still.collected >= BALANCE.scoring.stillReady) return hint('stillReady', 'alembic', potion)
     if (still.water < recipe.water && still.collected === 0) return hint('stillWater', 'alembic', potion)
-    if (still.vapour > RUSHED * cleanRate(gear)) return hint('stillTooFast', 'alembic', potion)
+    if (still.vapour > RUSHED * cleanRate(gear, contents(still))) return hint('stillTooFast', 'alembic', potion)
     if (still.flame === 0) return hint('lightFlame', 'alembic', potion)
     return hint('tendStill', 'alembic', potion)
   }
