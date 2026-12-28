@@ -208,6 +208,26 @@ export class Player {
     return quality
   }
 
+  /** Reads what lies on the desk and puts one of the orders on his bench. */
+  async chooseOrder(id: string) {
+    await this.goTo('desk')
+    const letter = this.page.locator(`[data-order="${id}"]`)
+    await letter.getByRole('button', { name: 'Do this one next' }).click()
+    await expect(letter.getByRole('button', { name: 'On my bench' })).toHaveAttribute('aria-pressed', 'true')
+    await this.key('Tab')
+  }
+
+  /** Puts the bottle into the strongbox for somebody, and returns the silver that came back. */
+  async sendTo(name: string): Promise<number> {
+    await this.goTo('delivery')
+    await this.tool(`For ${name}`).click()
+    const total = this.page.locator('.letter [data-total]')
+    await total.waitFor()
+    const pennies = Number(await total.getAttribute('data-total'))
+    await this.page.getByRole('button', { name: 'Put the letter away' }).click()
+    return pennies
+  }
+
   async deliver(signature: string) {
     await this.goTo('delivery')
     await this.tool(/Send it to/).waitFor()

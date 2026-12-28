@@ -5,13 +5,20 @@
  *  - `?place=smithy` stands outside at the forge, `?place=door` outside before his own door, `?place=well` and `?place=road` elsewhere in the square.
  *  - `?corner` stands in front of the lit hearth, `?stand=cauldron` at a station, and `?heavy` where the big window
  *    and the hearth are in view together, which is the most a graphics card gets to draw.
+ *  - `?level=5&coins=200&run=1` begins with that level and that much silver, on the morning after the letters came. `&things=all` puts everything
+ *    from the counter of Bram into the workshop, `&things=rack,coil` only these.
  *  - `?bare` leaves out everything that came with the clock and the weather, to see what it costs.
  */
-import { BALANCE } from './data/balance'
+import { BALANCE, POTION_IDS } from './data/balance'
 import type { DayPart } from './sim/day'
 import { newWorld, WEATHERS, type Weather } from './sim/weather'
+import { THINGS, TRADE } from './data/trade'
 import { useGame } from './state/game'
-import { readRequests } from './state/progress'
+import { pointsFor } from './trade/levels'
+import { newMorning } from './trade/mornings'
+import { mailDay } from './trade/today'
+import { newTrade, type Trade } from './trade/trade'
+import { type Progress, readRequests } from './state/progress'
 import { useLoading } from './world/art/progress'
 import { STATIONS, type StationId } from './world/layout'
 import { held, placePlayer, view } from './world/runtime'
@@ -47,6 +54,19 @@ held.speed = Number(asked.get('run')) || 0
 const { air } = BALANCE.weather
 const world = { ...newWorld(time, 7), begun: true, weather, before: weather, until: time + 6, damp: air[weather].rain > 0 ? 1 : 0 }
 
+/** Somebody who has come so far. */
+const level = Math.min(TRADE.levels.last, Math.max(0, Math.floor(Number(asked.get('level')) || 0)))
+function trained(): { trade: Trade; progress: Progress } {
+  const made = TRADE.levels.ranks.filter((r) => r.from > 1 && r.from <= level).length
+  const things = asked.get('things')
+  const owned = THINGS.filter((id) => things === 'all' || things?.split(',').includes(id))
+  const wrote = { marta: 0, elsa: 0, bram: 0 }
+  const trade = newMorning({ ...newTrade(7), points: pointsFor(level), made, coins: Math.max(0, Math.floor(Number(asked.get('coins')) || 0)), owned, wrote }, mailDay(world.time))
+  const progress = newProgress()
+  for (const id of POTION_IDS) progress.requests[id] = { read: true, fulfilled: true, sent: 85 }
+  return { trade, progress }
+}
+
 function light(): void {
   useGame.setState((s) => ({
     brewery: { ...s.brewery, cauldron: { ...s.brewery.cauldron, water: 4, charge: { ingredient: 'willowBark', measures: 3, fineness: 0.55 }, fuel: 3.4, fire: 0.85, temp: 91, ironTemp: 112, extracted: 0.7, record }, alembic: { ...s.brewery.alembic, water: 1, charge: { ingredient: 'vinegar', measures: 4, fineness: 0 }, flame: 0.5, heat: 0.5, temp: 97, vapour: 0.8, collected: 0.4, impurity: 0.004, record } },
@@ -59,7 +79,8 @@ const stop = useLoading.subscribe(({ art }) => {
   useGame.setState((s) => ({ phase: 'play', progress: readRequests(place ? newProgress() : s.progress), station: place ? null : station, world, ...(place ? { place: 'square' as const } : {}) }))
   placePlayer(place ? OUTSIDE[place] : station ? STATIONS[station].stand : asked.has('corner') ? spots.corner : spots.heavy)
   view.pitch = 0.16
-  if (place) return
+  if (level) useGame.setState(trained())
+  if (place || level) return
   light()
   setInterval(light, 15_000)
 })

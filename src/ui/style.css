@@ -663,6 +663,7 @@ input[type='range']::-moz-range-thumb { width: 1.35rem; height: 1.35rem; border:
 
 /* ---------- Orders, silver and ranks ---------- */
 
+.order .state { flex: 0 1 auto; }
 .coin { flex: none; width: 1.35rem; height: 1.35rem; vertical-align: -0.3rem; }
 .order .terms, .is-work .terms { display: flex; flex-wrap: wrap; gap: 0.1rem 0; margin-top: 0.45rem; color: var(--ink-soft); line-height: 1.32; }
 .terms li + li::before { content: ''; display: inline-block; width: 0.34rem; height: 0.34rem; margin: 0 0.6rem 0.16rem; rotate: 45deg; background: var(--rubric); opacity: 0.6; }
@@ -701,7 +702,8 @@ input[type='range']::-moz-range-thumb { width: 1.35rem; height: 1.35rem; border:
 .enclosed { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
 .bill { margin: 0.5rem 0 0; }
 .bill div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.08rem 0; }
-.bill dd { margin: 0; }
+.bill dd { margin: 0; white-space: nowrap; }
+.bill .total dt { white-space: nowrap; }
 .bill .total { margin-top: 0.25rem; padding-top: 0.3rem; border-top: 1px solid rgb(93 65 41 / 0.35); font-size: 1.15rem; color: var(--rubric); }
 .bill dt .coin { margin-right: 0.5rem; }
 .judges h2 { padding-right: 4rem; }
@@ -831,6 +833,8 @@ html[data-calm] .rise { animation: none; }
   /* Five tabs do not fit side by side. They stand in two rows, as in a book with many ribbons. */
   .ribbons.is-many { flex-wrap: wrap; }
   .ribbons.is-many .ribbon { flex: 1 0 30%; }
+  /* The longest word on a page is Journeyman, and it is not to be broken. */
+  .page h2 { font-size: min(1.75rem, 8.4vw); }
   .page .drawing { width: min(14rem, 100%); }
   .hint-wrap { position: absolute; inset: 101px 0.7rem auto; }
   .hint { position: static; max-width: none; }

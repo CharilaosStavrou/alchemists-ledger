@@ -6,7 +6,19 @@ const setGame = (page: Page, change: Record<string, unknown>) => page.evaluate((
 
 const brew = { vessel: 'cauldron', ingredient: 'willowBark', measures: 3, water: 4, fineness: 0.8, extracted: 0.92, bitter: 0.02, scorched: 0, cloud: 0, carried: 0, collected: 1, record: { seconds: 40, hotSeconds: 0, peak: 86, heatSum: 3200 } }
 const report = { potion: 'feverDraught', ingredient: 'willowBark', quality: 67, strength: 92, purity: 44, proportions: 100, notes: [{ about: 'strength', good: true, reason: 'right' }, { about: 'purity', good: false, reason: 'hot' }, { about: 'proportions', good: true, reason: 'right' }] }
-const quiet = { phase: 'play', station: null, near: null, ledger: null, settingsOpen: false, result: null, reply: null, closing: 'no', hand: null, talk: null, notice: null }
+const quiet = { phase: 'play', station: null, near: null, ledger: null, settingsOpen: false, result: null, reply: null, answer: null, closing: 'no', hand: null, talk: null, notice: null, rising: null, risen: null }
+/** Somebody who has been at it for a few days. */
+const order = (id: string, wants: number, sent: number[] = [], more: object = {}) => ({ id, day: 5, wants, sent, ...more })
+const trade = {
+  seed: 1, day: 5, points: 620, made: 1, coins: 147, owned: ['mortar', 'rack', 'marks'], chosen: 'tobias4', past: ['marta1', 'elsa1'], gone: ['bram2'], wrote: {}, unread: false,
+  open: [order('marta5', 2, [81]), order('tobias4', 1), order('lord1', 2, [], { whims: 1 })],
+  work: { good: ['feverDraught'], waits: { fieldTonic: 88 }, tries: 1 },
+  book: [{ day: 5, what: 'elsa3', pennies: 8 }, { day: 4, what: 'mortar', pennies: -18 }, { day: 0, what: 'feverDraught', pennies: 7 }],
+}
+const working = { ...trade, points: 900, made: 1 }
+const fulfilled = { requests: Object.fromEntries(['feverDraught', 'fieldTonic', 'rustRemover'].map((id) => [id, { read: true, fulfilled: true, sent: 88 }])), notes: Object.fromEntries(['feverDraught', 'fieldTonic', 'rustRemover'].map((id) => [id, { best: 88, brewed: 2 }])) }
+const thanks = { kind: 'done', id: 'marta5', sent: [81, 93], points: 93, lateDays: 1, kept: true, bill: { bottles: 12, better: 4, wish: 4, late: -3, total: 17 } }
+const judged = { kind: 'judged', rank: 'journeyman', points: 90, accepted: false, verdicts: [{ who: 'marta', potion: 'feverDraught', quality: 88, good: true }, { who: 'elsa', potion: 'fieldTonic', quality: 71, good: false }, { who: 'bram', potion: 'rustRemover', quality: 90, good: true }] }
 const screens: Record<string, Record<string, unknown>> = {
   title: { phase: 'title' },
   intro: { phase: 'intro' },
@@ -27,6 +39,17 @@ const screens: Record<string, Record<string, unknown>> = {
   result: { result: { best: true, report } },
   reply: { reply: { potion: 'feverDraught', grade: 'fine', quality: 88, accepted: true, extra: false } },
   closing: { closing: 'showing' },
+  orders: { ledger: 'requests', trade: working },
+  'no orders': { ledger: 'requests', trade: { ...trade, open: [], work: null } },
+  purse: { ledger: 'purse', trade },
+  rank: { ledger: 'rank', trade },
+  'order at the shelf': { station: 'shelf', trade, progress: fulfilled },
+  'order at the box': { station: 'delivery', trade: working, progress: fulfilled, hand: { kind: 'bottle', brew, report: { ...report, quality: 88 } } },
+  thanks: { answer: { answer: thanks, inPerson: false }, trade },
+  judges: { answer: { answer: judged, inPerson: false }, trade },
+  counter: { talk: { lines: ['day', 'counter', 'bye'], at: 1, counter: { sold: 'mortar' } }, trade },
+  'a new level': { risen: { from: 1, to: 2 }, trade },
+  'a new rank': { risen: { from: 3, to: 5, rank: 'journeyman' }, trade },
 }
 
 /** Everything on the page that holds words, with its real size on screen and its typeface. */
@@ -77,9 +100,12 @@ for (const [name, viewport] of sizes) {
       await player.open({ settings: { textSize: 'huge', reducedMotion: true } })
       await setGame(page, quiet)
       const close = page.getByRole('button', { name: 'Close the Ledger' })
-      for (const tab of ['Recipes', 'Requests', 'Notes']) {
+      // First the book of a new game, and then the same one with everything that came with the orders.
+      for (const [tab, tabs] of [...['Recipes', 'Requests', 'Notes'].map((t) => [t, 3] as const), ...['Recipes', 'Requests', 'Notes', 'Purse', 'Rank'].map((t) => [t, 5] as const)]) {
+        if (tabs === 5) await setGame(page, { trade: working })
         await setGame(page, { ledger: tab.toLowerCase() })
         await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true')
+        await expect(page.getByRole('tab')).toHaveCount(tabs)
         const bar = await page.evaluate(() => {
           const box = (e: Element) => e.getBoundingClientRect()
           const parts = [...document.querySelectorAll('.ribbon, .tome-close')].map(box)
@@ -94,12 +120,12 @@ for (const [name, viewport] of sizes) {
         // Scroll to the very end: the last line must come fully into view, with the tabs still in reach.
         await page.locator('.tome-veil').evaluate((v) => v.scrollTo(0, v.scrollHeight))
         const last = await page.evaluate(() => {
-          const lines = [...document.querySelectorAll('.page p, .page li, .page h3')].map((e) => e.getBoundingClientRect())
+          const lines = [...document.querySelectorAll('.page p, .page li, .page h3, .page button')].map((e) => e.getBoundingClientRect())
           return Math.max(...lines.map((r) => r.bottom)) <= innerHeight
         })
         expect(last, `${tab}: last line`).toBe(true)
         await expect(close).toBeInViewport({ ratio: 1 })
-        for (const t of ['Recipes', 'Requests', 'Notes']) await expect(page.getByRole('tab', { name: t })).toBeInViewport({ ratio: 1 })
+        for (const t of ['Recipes', 'Requests', 'Notes', 'Purse', 'Rank'].slice(0, tabs)) await expect(page.getByRole('tab', { name: t })).toBeInViewport({ ratio: 1 })
         await page.locator('.tome-veil').evaluate((v) => v.scrollTo(0, 0))
       }
       await page.getByRole('tab', { name: 'Notes' }).click()
