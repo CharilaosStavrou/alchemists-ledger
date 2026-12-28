@@ -20,10 +20,10 @@ interface Spot {
 }
 const S = SMITHY
 export const SPOTS: Readonly<Record<SpotName, Spot>> = {
-  forge: { x: S.forge.x + S.forge.w + 0.42, z: S.forge.z + 0.1, yaw: WEST },
-  lever: { x: S.bellows.lever.x + 0.35, z: S.bellows.lever.z + 0.25, yaw: WEST + 0.1 },
+  forge: { x: S.forge.x + S.forge.w + 0.36, z: S.forge.z - 0.12, yaw: WEST },
+  lever: { x: S.bellows.lever.x + 0.29, z: S.bellows.lever.z + 0.25, yaw: WEST + 0.1 },
   /** He strikes with the square before him, so that whoever comes sees his face. */
-  anvil: { x: S.anvil.x - 0.62, z: S.anvil.z + 0.02, yaw: EAST },
+  anvil: { x: S.anvil.x - 0.53, z: S.anvil.z + 0.02, yaw: EAST },
   trough: { x: S.trough.x + 0.1, z: S.trough.z + 0.66, yaw: NORTH },
   open: { x: -4.75, z: 11.35, yaw: EAST },
   boards: { x: -4.55, z: 11.9, yaw: EAST },

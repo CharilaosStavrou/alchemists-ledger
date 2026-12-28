@@ -3,6 +3,10 @@ import * as THREE from 'three'
 import type { Mind } from './mind'
 
 export const smith = {
+  /** How far each palm is from what it holds, in metres, or null for an empty hand. The tests watch it. */
+  miss: { l: null, r: null } as Record<'l' | 'r', number | null>,
+  /** How far each wrist is bent, in radians. */
+  bend: { l: null, r: null } as Record<'l' | 'r', number | null>,
   mind: null as Mind | null,
   /** How far the shutters are down, 0 to 1. `fresh` when nobody was there to see them move. */
   shut: 0,

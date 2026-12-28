@@ -12,7 +12,7 @@ import { meshesOf } from '../art/Room'
 import { useLoading } from '../art/progress'
 import { movingMaterial } from '../art/surfaces'
 import { turn } from '../character/arms'
-import { type Grip, HAND_BONES, type Hand, lay, readHand, ROUND } from '../character/hands'
+import { grasp, type Grip, HAND_BONES, type Hand, lay, readHand, ROUND } from '../character/hands'
 import { dot } from '../materials'
 import { type Level, useLevel } from '../quality'
 import { player, pulse } from '../runtime'
@@ -36,15 +36,17 @@ const PAINT: Record<string, [string, THREE.MeshStandardMaterialParameters?]> = {
   'body/arms': ['smithskin', { envMapIntensity: 0.8 }],
   'body/eyes': ['smitheye', { roughness: 0.07, envMapIntensity: 1.5 }],
   'body/teeth': ['clay', { roughness: 0.5, envMapIntensity: 0.3 }],
-  'body/beard': ['smithhair', { color: WARM, roughness: 0.78, envMapIntensity: 0.55, alphaTest: 0.3, alphaToCoverage: true, side: THREE.DoubleSide }],
+  'body/beard': ['smithhair', { color: WARM, roughness: 0.82, envMapIntensity: 0.5, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide }],
   'body/lashes': ['smithhair', { color: WARM, roughness: 1, envMapIntensity: 0.3, transparent: true, depthWrite: false, opacity: 0.85, side: THREE.DoubleSide }],
   'outfit/shirt': ['linen', { envMapIntensity: 0.4, side: THREE.DoubleSide }],
   'outfit/trousers': ['wool', { envMapIntensity: 0.4 }],
   'outfit/boots': ['leather', { roughness: 0.92, envMapIntensity: 0.6 }],
-  'outfit/apron': ['apron', { envMapIntensity: 0.45 }],
-  'outfit/belt': ['leather', { envMapIntensity: 0.55 }],
+  'outfit/apron': ['smithhide', { envMapIntensity: 0.6 }],
+  'outfit/belt': ['smithhide', { envMapIntensity: 0.6 }],
   'outfit/buckle': ['iron'],
 }
+/** Hair is drawn twice: first what is dense, sharp and in front of what lies behind it, then once more its thin ends, as faint as they are. */
+const FRINGE: THREE.MeshStandardMaterialParameters = { color: WARM, roughness: 0.82, envMapIntensity: 0.5, transparent: true, depthWrite: false, alphaTest: 0.02, side: THREE.DoubleSide }
 const SHAPES = ['blink', 'smile', 'frown', 'raise', 'open', 'round'] as const
 type Shape = (typeof SHAPES)[number]
 const FIST: Grip = { finger: [0.9, 1.15, 0.75], thumb: [0.45, 0.4, 0.45] }
@@ -99,13 +101,27 @@ function usePerson(level: Level) {
       Object.assign(mesh, { material: paints[i]!, visible: true, castShadow: false, receiveShadow: false, frustumCulled: false, renderOrder: name === 'body/lashes' ? 1 : -8 })
       mesh.layers.disable(BLOCKS)
     })
+    const beard = worn.find(({ name }) => name === 'body/beard')!.mesh
+    const fringe = level === 'low' ? null : new THREE.SkinnedMesh(beard.geometry, movingMaterial('smithhair', level, FRINGE, undefined, true, undefined, shelter))
+    if (fringe) {
+      fringe.bind(beard.skeleton, beard.bindMatrix)
+      fringe.position.copy(beard.position)
+      fringe.quaternion.copy(beard.quaternion)
+      fringe.scale.copy(beard.scale)
+      Object.assign(fringe, { frustumCulled: false, renderOrder: 2, morphTargetDictionary: beard.morphTargetDictionary, morphTargetInfluences: beard.morphTargetInfluences })
+      beard.parent!.add(fringe)
+    }
     if (level !== 'low')
       for (const { name, mesh } of meshesOf<THREE.SkinnedMesh>(gltf.scene, 'low')) {
         if (/lashes|eyes|teeth|buckle/.test(name)) continue
         Object.assign(mesh, { material: unseen, visible: true, castShadow: true, receiveShadow: false, frustumCulled: false, renderOrder: 9 })
         mesh.layers.enable(BLOCKS)
       }
-    return () => paints.forEach((p) => p.dispose())
+    return () => {
+      paints.forEach((p) => p.dispose())
+      fringe?.removeFromParent()
+      ;(fringe?.material as THREE.Material | undefined)?.dispose()
+    }
   }, [gltf, worn, paints, level])
   const faces = useMemo(() => worn.filter(({ mesh }) => mesh.morphTargetDictionary).map(({ mesh }) => mesh), [worn])
   return { body, faces }
@@ -206,7 +222,7 @@ export function Bram({ shown }: { shown: boolean }) {
     // The recorded talker stoops. He does not.
     now.lean = damp(now.lean, talking && !sitting ? -0.13 : strikes ? 0.30 : busy && m.busy === 'heat' ? 0.16 : busy && m.busy === 'cool' ? 0.34 : pumping ? 0.10 + stroke * 0.22 : 0, 7, dt)
     now.twist = damp(now.twist, strikes ? 1 : 0, 7, dt)
-    const bow = now.lean + now.twist * (0.10 - now.lift * 0.30)
+    const bow = now.lean + now.twist * (0.10 - now.lift * 0.18)
     bones.spine_01!.rotateX(bow * 0.45)
     bones.spine_02!.rotateX(bow * 0.40)
     bones.spine_03!.rotateX(bow * 0.25)
@@ -250,7 +266,8 @@ export function Bram({ shown }: { shown: boolean }) {
     const inHand = busy && (m.busy === 'heat' || m.busy === 'hammer' || m.busy === 'cool')
     const shift = strikes ? Math.floor((m.since - READY) / BEAT) : 0
     if (inHand && m.busy === 'hammer') {
-      const way = v[2]!.copy(forward).multiplyScalar(0.62).addScaledVector(right, 0.78).normalize()
+      // From his left hip, low, across to the iron: his hand stays where his arm hangs.
+      const way = v[2]!.copy(forward).multiplyScalar(0.79).addScaledVector(right, 0.61).addScaledVector(UP, -0.17).normalize()
       // Between two blows he turns the iron a little.
       aim(now.tongs.face, way, v[3]!.copy(UP).applyAxisAngle(way, (shift % 4 < 2 ? 0 : 1) * 1.5))
       now.tongs.goal.set(anvil.x, top + 0.012, anvil.z).addScaledVector(way, -0.29)
@@ -268,7 +285,7 @@ export function Bram({ shown }: { shown: boolean }) {
     place(now.tongs, inHand ? 12 : 7)
     // A mug, on his knee, and now and then on its way up.
     const sip = sitting && !talking ? smooth(t % 19, 1, 2.2) * (1 - smooth(t % 19, 4.2, 5.4)) : 0
-    local(now.mug.goal, lerp(0.33, 0.20, sip), lerp(0.20, 0.03, sip), lerp(0.73, 1.10, sip))
+    local(now.mug.goal, lerp(0.12, 0.09, sip), lerp(0.17, 0.03, sip), lerp(0.70, 1.05, sip))
     now.mug.face.setFromAxisAngle(right, sip * -0.62)
     place(now.mug, 9)
     now.first = false
@@ -282,17 +299,14 @@ export function Bram({ shown }: { shown: boolean }) {
     // ---------------------------------------------------------------- hands
     const spot = v[6]!
     const [fingers, palm, pole] = [v[7]!, v[8]!, v[9]!]
-    /** Closes a hand round a bar that runs along `way`. `from` is the side the arm comes from. */
-    const hold = (hand: Hand, at: THREE.Vector3, way: THREE.Vector3, from: THREE.Vector3, weight: number, grip = ROUND) => {
-      fingers.crossVectors(from, way).normalize()
-      palm.crossVectors(way, fingers).normalize()
-      if (palm.dot(from) > 0) {
-        palm.negate()
-        fingers.negate()
-      }
-      spot.copy(at).addScaledVector(palm, -0.018)
-      lay(hand, spot, fingers, palm, pole, grip, weight)
+    /** What the tests look at: how far each palm is off, and how far each wrist is bent. */
+    const note = (s: 'l' | 'r', off: number, weight: number) => {
+      if (weight < 0.97) return
+      smith.miss[s] = off
+      smith.bend[s] = hands[s].bend
     }
+    const hold = (s: 'l' | 'r', at: THREE.Vector3, way: THREE.Vector3, thick: number, weight: number, grip = ROUND) => note(s, grasp(hands[s], at, way, thick, pole, grip, weight), weight)
+    smith.miss.l = smith.miss.r = smith.bend.l = smith.bend.r = null
     const grips = busy ? 1 : 0
     now.right = damp(now.right, has ? 1 : pumping ? 1 : sitting ? 1 : busy && m.busy === 'heat' ? 1 : 0, 9, dt)
     now.left = damp(now.left, inHand && m.since > 0.2 ? grips : sitting ? 1 : 0, 9, dt)
@@ -300,28 +314,28 @@ export function Bram({ shown }: { shown: boolean }) {
     if (has || (strikes && now.right > 0.02)) {
       pole.copy(right).addScaledVector(UP, -0.35 + now.lift * 0.5).addScaledVector(forward, -0.6)
       along.set(0, 0, 1).applyQuaternion(now.hammer.turn)
-      hold(hands.r, now.hammer.at, along, v[11]!.copy(right).addScaledVector(UP, 0.8 - now.lift * 0.6).addScaledVector(forward, -now.lift * 0.6).normalize(), now.right, FIST)
+      hold('r', now.hammer.at, along, 0.018, now.right, FIST)
     } else if (pumping || (m.busy === 'pump' && now.right > 0.02)) {
       pole.copy(right).addScaledVector(UP, -0.8)
       along.copy(right).multiplyScalar(-1)
-      hold(hands.r, smith.handle, along, v[11]!.copy(UP).multiplyScalar(0.8).addScaledVector(forward, -0.4).normalize(), now.right, FIST)
+      hold('r', smith.handle, along, 0.018, now.right, FIST)
     } else if (sitting) {
       pole.copy(right).addScaledVector(UP, -0.7)
       along.copy(UP).applyQuaternion(now.mug.turn)
-      hold(hands.r, spot.copy(now.mug.at).addScaledVector(right, 0.045).addScaledVector(along, 0.055), along, right, now.right * now.sits, FIST)
+      hold('r', spot.copy(now.mug.at).addScaledVector(right, 0.045).addScaledVector(along, 0.055), along, 0.012, now.right * now.sits, FIST)
     } else if (busy && m.busy === 'heat') {
-      pole.copy(right).addScaledVector(UP, -0.9)
-      along.set(0, 0, 1).applyQuaternion(now.tongs.turn)
-      hold(hands.r, spot.copy(now.tongs.at).addScaledVector(along, -0.36).addScaledVector(right, 0.02), along, v[11]!.copy(right).addScaledVector(UP, 0.5).normalize(), now.right)
+      // Waiting for the iron, his free hand rests on his belt.
+      pole.copy(right).addScaledVector(forward, -0.5)
+      note('r', lay(hands.r, local(spot, 0.06, 0.215, 1.035), fingers.copy(forward).addScaledVector(UP, -0.35).addScaledVector(right, -0.25).normalize(), palm.copy(right).multiplyScalar(-1), pole, ON_KNEE, now.right), now.right)
     }
     if (now.left > 0.02) {
       pole.copy(right).multiplyScalar(-1).addScaledVector(UP, -0.8)
       if (sitting) {
-        local(spot, 0.36, -0.20, 0.605)
-        lay(hands.l, spot, fingers.copy(forward).addScaledVector(right, 0.25).normalize(), palm.set(0, -1, 0), pole, ON_KNEE, now.left * now.sits)
+        local(spot, 0.13, -0.20, 0.685)
+        note('l', lay(hands.l, spot, fingers.copy(forward).addScaledVector(right, 0.25).normalize(), palm.set(0, -1, 0), pole, ON_KNEE, now.left * now.sits), now.left * now.sits)
       } else {
         along.set(0, 0, 1).applyQuaternion(now.tongs.turn)
-        hold(hands.l, spot.copy(now.tongs.at).addScaledVector(along, m.busy === 'heat' ? -0.22 : -0.29), along, v[11]!.copy(right).multiplyScalar(-1).addScaledVector(UP, 0.6).normalize(), now.left)
+        hold('l', spot.copy(now.tongs.at).addScaledVector(along, m.busy === 'heat' ? -0.33 : -0.26), along, 0.018, now.left, FIST)
       }
     }
     if (busy && m.busy === 'boards') {

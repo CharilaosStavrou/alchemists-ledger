@@ -6,6 +6,7 @@ import type { Air, Weather } from '../../src/sim/weather'
 import { BEAT, type Busy, dutyAt, type Event, forgeAt, hammerAt, hardness, live, type Mind, PLACE_OF, placeMind, PUMP, READY, shutAt, type SpotName, SPOTS, wayTo } from '../../src/world/square/bram/mind'
 import { conversation, LINES, type LineId, type Moment, REMEMBERED } from '../../src/world/square/bram/words'
 import { isFree } from '../../src/world/navigation'
+import { SMITHY } from '../../src/world/square/plan'
 import { OUTSIDE } from '../../src/world/square/walk'
 
 const FINE: Air = { cloud: 0, rain: 0, wind: 0.1, mist: 0, thunder: 0 }
@@ -96,7 +97,10 @@ describe('the day of Bram', () => {
   it('stands only where there is room for him', () => {
     for (const busy of ['heat', 'pump', 'hammer', 'cool', 'watch', 'boards'] as const) {
       const { x, z } = SPOTS[PLACE_OF[busy]]
-      expect(isFree(x, z, OUTSIDE), busy).toBe(true)
+      // At the anvil he stands closer than a guest would: his arms are no longer than those of anybody else.
+      const around = busy === 'hammer' ? { ...OUTSIDE, rails: OUTSIDE.rails.filter((r) => r.ax !== SMITHY.anvil.x || r.az !== SMITHY.anvil.z) } : OUTSIDE
+      expect(isFree(x, z, around), busy).toBe(true)
+      expect(Math.hypot(x - SMITHY.anvil.x, z - SMITHY.anvil.z), busy).toBeGreaterThan(0.5)
     }
   })
   it('stops and turns to whoever talks to him', () => {
