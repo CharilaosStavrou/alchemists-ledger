@@ -76,7 +76,7 @@ for (const [name, scene] of Object.entries(scenes)) {
   await page.evaluate(
     ([start, scene]) => {
       const { useGame, player, view, closeUp, STATIONS } = window.ledger
-      const { at, stand, near, ...shown } = scene
+      const { at, stand, near: _near, work: _work, ...shown } = scene
       closeUp.at = at ? { eye: at[0], to: at[1], fov: at[2] } : null
       const clean = JSON.parse(start)
       for (const r of Object.values(clean.progress.requests)) r.read = true
