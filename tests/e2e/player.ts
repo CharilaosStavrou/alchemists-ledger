@@ -3,6 +3,8 @@ import { expect, type Page } from '@playwright/test'
 /** Plays the game the way a person does: real keys, and only what the screen shows. */
 export class Player {
   readonly page: Page
+  /** What stood on the last bottle. */
+  label = ''
   private readonly down = new Set<string>()
 
   constructor(page: Page) {
@@ -264,12 +266,16 @@ export class Player {
     await this.tool('settling jar').click()
     const jar = this.page.locator('.glass')
     await expect.poll(async () => Number(await jar.getAttribute('data-settled')), { timeout: 90_000 }).toBeGreaterThan(0.95)
-    for (let i = 0; i < 200 && Number(await jar.getAttribute('data-poured')) < 0.78; i++) {
-      await this.page.keyboard.down('Space')
-      await this.page.waitForTimeout(220)
-      await this.page.keyboard.up('Space')
-      await this.page.waitForTimeout(120)
+    // He watches how far the jar leans: well over at first, and less and less as it gets empty.
+    for (let i = 0; i < 900; i++) {
+      const [poured, leans] = await jar.evaluate((glass) => [Number(glass.getAttribute('data-poured')), Number(/rotate\(([\d.]+)/.exec(glass.querySelector('g')!.getAttribute('transform')!)![1])] as const)
+      if (poured > 0.84) break
+      const wanted = poured < 0.45 ? 14 : 14 - ((poured - 0.45) / 0.45) * 8
+      if (leans < wanted) await this.page.keyboard.down('Space')
+      else await this.page.keyboard.up('Space')
+      await this.page.waitForTimeout(40)
     }
+    await this.page.keyboard.up('Space')
     await this.key('e')
     await this.tool('Hold to pour').waitFor()
     await this.stepBack()
@@ -306,6 +312,7 @@ export class Player {
     await score.waitFor({ timeout: 60_000 })
     await this.page.keyboard.up('e')
     const quality = Number(await score.getAttribute('data-quality'))
+    this.label = (await this.page.getByRole('dialog').innerText()).replace(/\s+/g, ' ')
     await this.page.getByRole('button', { name: /^Keep the bottles?$/ }).click()
     const lapse = this.page.locator('.lapse')
     await expect(lapse).toContainText('gone by')

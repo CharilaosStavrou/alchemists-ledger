@@ -200,14 +200,14 @@ export function workHands(d: Doing, { m, busy, talking, sitting, t, dt, bones, h
     const lift = Math.max(0, Math.cos(s * 3.1)) * 0.03
     seen.broom = true
     here(m, broom.goal, 0.20, 0.13 - 0.05 * way, 1.10)
-    here(m, along, 0.92, -0.06 + 0.30 * way, 0.015 + lift).sub(broom.goal).normalize()
+    here(m, along, 0.90, -0.10 + 0.25 * way, 0.015 + lift).sub(broom.goal).normalize()
     aim(broom.face, along, right)
     glide(broom, 14, dt, d.first)
     along.set(0, 0, 1).applyQuaternion(broom.turn)
     out('r', 0.6, 0.3)
     hold('r', broom.at, v[5]!.copy(along).multiplyScalar(-1), 0.013, r, FIST)
     out('l', 0.7)
-    hold('l', spot.copy(broom.at).addScaledVector(along, 0.27), along, 0.013, l, FIST)
+    hold('l', spot.copy(broom.at).addScaledVector(along, 0.24), along, 0.013, l, FIST)
   } else if (act === 'wipe') {
     const { top } = INN.tables[0]
     const a = s * 4.2

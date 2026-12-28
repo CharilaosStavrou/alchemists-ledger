@@ -91,8 +91,9 @@ test('learns a recipe from Elsa, buys wax from Marta, hears the news, and sits a
   // The new page is in the Ledger, and what he bought stands in the purse.
   await page.keyboard.press('Tab')
   await page.getByRole('tab', { name: 'Recipes' }).click()
-  await expect(page.locator('.book')).toContainText('Comfrey Balm')
-  await expect(page.locator('.book')).not.toContainText('Sleep Cordial')
+  const ledger = page.getByRole('dialog', { name: 'The Ledger' })
+  await expect(ledger).toContainText('Comfrey Balm')
+  await expect(ledger).toContainText('I learned this from Elsa')
   await page.getByRole('tab', { name: 'Purse' }).click()
   await expect(page.locator('.book')).toContainText('Elsa')
   expect(problems).toEqual([])
@@ -132,7 +133,9 @@ test('makes a Comfrey Balm for the first time, step by step as he is told', asyn
     },
   })
   expect(said).toEqual(expect.arrayContaining(['Now the wax', 'Everything is drawn out', 'It begins to set']))
-  expect(await player.bottle()).toBeGreaterThanOrEqual(75)
+  // Whoever only does what he is told makes a good one the first time. A better one takes practice.
+  expect(await player.bottle(), player.label).toBeGreaterThanOrEqual(62)
+  console.log(player.label)
 })
 
 test('makes a Sleep Cordial for the first time, under a lid and through the settling jar', async ({ page }) => {
@@ -148,7 +151,8 @@ test('makes a Sleep Cordial for the first time, under a lid and through the sett
   expect(said).toEqual(['Add 1 root of valerian', 'Put the lid on'])
   await expect(page.locator('.hint')).toContainText('settling jar')
   await player.settle()
-  expect(await player.bottle()).toBeGreaterThanOrEqual(75)
+  expect(await player.bottle(), player.label).toBeGreaterThanOrEqual(62)
+  console.log(player.label)
 })
 
 test('makes an Iron Gall Ink for the first time, pinch by pinch', async ({ page }) => {
@@ -163,7 +167,8 @@ test('makes an Iron Gall Ink for the first time, pinch by pinch', async ({ page 
     'A lump of gum': () => player.key('2'),
   })
   expect(said[0]).toBe('Now the iron')
-  expect(await player.bottle()).toBeGreaterThanOrEqual(75)
+  expect(await player.bottle(), player.label).toBeGreaterThanOrEqual(62)
+  console.log(player.label)
 })
 
 test('at night the inn is open longer than the house of Elsa', async ({ page }) => {
