@@ -1,5 +1,7 @@
 /** Small ink drawings, made for this game. */
+import type { ReactNode } from 'react'
 import type { PotionId } from '../data/balance'
+import type { ThingId } from '../data/trade'
 import type { GrindWord } from '../sim/mortar'
 
 const line = { fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
@@ -138,3 +140,138 @@ export function RecipeDrawing({ potion }: { potion: PotionId }) {
     </svg>
   )
 }
+
+/** A silver penny, struck a little off the middle. */
+export const Coin = () => (
+  <svg className="coin" viewBox="0 0 40 40" aria-hidden="true">
+    <path d="M20 3c5 0 9 1.500 12 5s5 8 5 12-1.500 9-5 12.500S24 37 20 37 11 36 7.500 32 3 25 3 20s1-9 4.500-12.500S15 3 20 3z" fill="#c3c0b8" stroke="#5d564c" strokeWidth="1.800" />
+    <circle cx="20.500" cy="20" r="12.500" fill="#d9d6cd" stroke="#7d766a" strokeWidth="1.300" strokeDasharray="1.500 2" />
+    <path d="M20.500 11v18M12 20h17M16 15.500l9 9M25 15.500l-9 9" fill="none" stroke="#6c655a" strokeWidth="1.900" strokeLinecap="round" />
+  </svg>
+)
+
+/** What he has learned, as a sprig: each leaf is a tenth of the way to the next level. */
+export function Sprig({ share }: { share: number }) {
+  const grown = Math.round(Math.max(0, Math.min(1, share)) * 10)
+  return (
+    <svg className="sprig" viewBox="0 0 300 70" aria-hidden="true">
+      <path d="M6 48C60 30 110 58 160 40s90-14 134-6" {...line} stroke="#4a2d18" strokeWidth="2.400" />
+      {Array.from({ length: 10 }, (_, i) => {
+        const x = 22 + i * 28
+        const y = 45 + Math.sin(i * 1.15 + 0.4) * 5 - i * 0.7
+        const up = i % 2 === 0
+        return (
+          <path
+            key={i}
+            transform={`translate(${x} ${y}) scale(1 ${up ? 1 : -1}) rotate(${-32 + (i % 3) * 6})`}
+            d="M0 0C4-12 14-20 27-20 24-7 14 0 0 0z"
+            fill={i < grown ? '#5d7a3c' : 'none'}
+            fillOpacity="0.8"
+            {...{ stroke: i < grown ? '#39501f' : '#a68a5c' }}
+            strokeWidth="1.700"
+            strokeLinejoin="round"
+          />
+        )
+      })}
+    </svg>
+  )
+}
+
+/** A quill in its inkpot, for a page without letters. */
+export const Quill = () => (
+  <svg className="drawing" viewBox="0 0 260 190" aria-hidden="true">
+    <path d="M92 118c-8 22-10 40 4 50h52c14-10 12-28 4-50z" fill="#3b4a57" opacity="0.55" />
+    <path {...line} strokeWidth="2.600" d="M92 118c-8 22-10 40 4 50h52c14-10 12-28 4-50M86 118h72M98 108h48M98 108l-6 10M146 108l6 10" />
+    <path d="M128 110C132 70 158 30 206 12c2 34-22 66-58 78z" fill="#efe2bf" />
+    <path {...line} strokeWidth="2.200" d="M122 128C128 78 154 32 206 12c2 34-22 66-60 80M130 104C146 68 168 40 200 18" />
+    <path {...line} strokeWidth="1.500" opacity="0.7" d="M150 74l18 4M160 60l18 2M172 46l14 1M144 84l12 5" />
+    <path {...line} strokeWidth="1.500" opacity="0.6" d="M44 172c20-6 34-2 44 2M170 174c16-4 34-4 50 0" />
+  </svg>
+)
+
+/** What lies on the counter of Bram. */
+export function ThingDrawing({ thing }: { thing: ThingId }) {
+  const thick = { ...line, stroke: '#4a2d18', strokeWidth: 2.600 }
+  const thin = { ...line, stroke: '#4a2d18', strokeWidth: 1.500 }
+  const [iron, copper, wood, stone] = ['#6d6a66', '#bf6f3e', '#a9713f', '#a8a196']
+  const drawings: Record<ThingId, ReactNode> = {
+    mortar: (
+      <>
+        <path d="M16 38c1 22 10 32 34 32s33-10 34-32z" fill={stone} opacity="0.75" />
+        <path d="M17 44h66l-2 9H19z" fill={iron} />
+        <path {...thick} d="M12 38h76M16 38c1 22 10 32 34 32s33-10 34-32M38 70l-6 12h36l-6-12M17 45h66M19 54h62" />
+        <path d="M52 40 70 8c3-5 11-1 9 5L62 42z" fill={stone} />
+        <path {...thick} d="M52 38 70 8c3-5 11-1 9 5L64 38" />
+        <path {...thin} d="M26 49.500h.1M50 49.500h.1M74 49.500h.1" strokeWidth="4" />
+      </>
+    ),
+    rack: (
+      <>
+        {[[24, 58], [42, 58], [60, 58], [33, 43], [51, 43]].map(([x, y]) => (
+          <g key={`${x}${y}`}>
+            <circle cx={x} cy={y} r="8.500" fill={wood} opacity="0.8" />
+            <circle {...thin} cx={x} cy={y} r="8.500" strokeWidth="2.200" />
+            <circle {...thin} cx={x} cy={y} r="4" opacity="0.7" />
+          </g>
+        ))}
+        <path {...thick} stroke={iron} strokeWidth="4" d="M8 14v58h70V30M8 72l-2 10M78 72l2 10" />
+        <path {...thin} d="M90 70c-6-8 4-12-2-20s4-12-1-20" opacity="0.6" />
+      </>
+    ),
+    marks: (
+      <>
+        <rect x="30" y="6" width="40" height="80" rx="5" fill={wood} opacity="0.7" />
+        <rect {...thick} x="30" y="6" width="40" height="80" rx="5" />
+        <path d="M47 16h6v50h-6z" fill="#e9e2d0" />
+        <circle cx="50" cy="71" r="7.500" fill="#b3261c" />
+        <path d="M50 70V42" stroke="#b3261c" strokeWidth="4" />
+        <path {...thin} d="M47 66V18a3 3 0 0 1 6 0v48" strokeWidth="2" />
+        <path {...thin} d="M36 20h6M36 30h6M36 40h6M36 50h6M36 60h6" />
+        <path d="M56 28l18-7v14z" fill="#e0a93c" stroke="#4a2d18" strokeWidth="2" strokeLinejoin="round" />
+      </>
+    ),
+    bellows: (
+      <>
+        <path d="M12 60C8 34 28 16 52 26l24 18-20 26C40 84 16 80 12 60z" fill={wood} opacity="0.75" />
+        <path {...thick} d="M12 60C8 34 28 16 52 26l24 18-20 26C40 84 16 80 12 60z" />
+        <path {...thin} d="M20 62c-2-20 12-32 30-26M28 66c0-14 10-22 26-20M36 70c2-10 10-14 24-12" />
+        <path {...thick} stroke={iron} strokeWidth="6" d="M68 50l20 14" />
+        <path {...thick} d="M14 34 4 24M22 78l-6 10" strokeWidth="5" stroke={wood} />
+        <circle cx="34" cy="52" r="4" fill="#e0a93c" stroke="#4a2d18" strokeWidth="1.500" />
+      </>
+    ),
+    coil: (
+      <>
+        <path {...line} stroke={copper} strokeWidth="6" d="M14 10h22c30 0 46 4 46 10S20 24 20 32s62 4 62 12-62 4-62 12 62 4 62 12-40 6-46 6v12" />
+        <path {...thin} d="M14 7h22c30 0 49 5 49 13M20 29c4-5 60-4 64-2M20 41c-6-8 60-5 64 0M20 53c-6-8 60-5 64 0M20 65c-6-8 60-5 64 0" opacity="0.75" />
+        <path d="M36 88c2 3 3 4 3 6a3 3 0 0 1-6 0c0-2 1-3 3-6z" fill="#4c8a78" />
+      </>
+    ),
+    cauldron: (
+      <>
+        <path d="M14 32c-8 26 6 46 36 46s44-20 36-46z" fill={iron} opacity="0.8" />
+        <path {...thick} d="M10 26h80M14 32c-8 26 6 46 36 46s44-20 36-46M12 26l2 6h72l2-6M26 74l-6 14M74 74l6 14" strokeWidth="3.400" />
+        <path {...thick} d="M12 34c-9 2-9 14 0 14M88 34c9 2 9 14 0 14" />
+        <path {...thin} d="M12 46h76M14 58h72" strokeWidth="2.600" />
+        <path {...thin} d="M24 40h.1M40 40h.1M60 40h.1M76 40h.1" strokeWidth="4" />
+        <path {...thin} d="M36 18c-5-6 3-8-1-14M52 18c-5-6 3-8-1-14M68 18c-5-6 3-8-1-14" opacity="0.6" />
+      </>
+    ),
+  }
+  return (
+    <svg className="thing" viewBox="0 0 100 100" aria-hidden="true">
+      {drawings[thing]}
+    </svg>
+  )
+}
+
+/** An eye from the peacock's tail. It is stamped on the label of a bottle that could not be better. */
+export const Plume = () => (
+  <svg className="plume" viewBox="0 0 42 52" aria-hidden="true">
+    <path d="M21 51C20 40 20 34 21 28" {...line} stroke="#7a5a22" strokeWidth="1.800" />
+    <path d="M21 2c11 3 17 12 14 21-2 7-8 11-14 12-6-1-12-5-14-12C4 14 10 5 21 2z" fill="#3f7a3c" />
+    <path d="M21 6c8 3 12 9 10 16-2 5-6 8-10 9-4-1-8-4-10-9-2-7 2-13 10-16z" fill="#c9772a" />
+    <path d="M21 10c6 2 8 7 7 11s-4 6-7 7c-3-1-6-3-7-7s1-9 7-11z" fill="#1f8a92" />
+    <path d="M21 15c3 1 4 3 4 6 0 2-2 4-4 4s-4-2-4-4c0-3 1-5 4-6z" fill="#1c2060" />
+  </svg>
+)

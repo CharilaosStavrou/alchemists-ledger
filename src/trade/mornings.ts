@@ -4,7 +4,7 @@
  */
 import { LETTER_IDS, PEOPLE, TRADE, type LetterId, type PersonId } from '../data/trade'
 import { dueOf, levelOf } from './levels'
-import { newWork, type Order, type Trade } from './trade'
+import { laid, newWork, type Order, type Trade } from './trade'
 
 const M = TRADE.mornings
 const letter = (id: LetterId) => TRADE.letters[id]
@@ -44,7 +44,7 @@ const isEasy = (id: LetterId): boolean => letter(id).least <= M.easy
 export function newMorning(t: Trade, day: number): Trade {
   const gone = t.open.filter((o) => o.sent.length === 0 && lateDays(o, day) > M.patience)
   const open = t.open.filter((o) => !gone.includes(o))
-  const past = [...t.past, ...gone.map((o) => o.id)]
+  const past = laid(t.past, ...gone.map((o) => o.id))
   const wrote = { ...t.wrote }
   const level = levelOf(t.points, t.made)
   const larger = Object.entries(TRADE.levels.rewards).some(([from, reward]) => reward === 'larger' && level >= Number(from))

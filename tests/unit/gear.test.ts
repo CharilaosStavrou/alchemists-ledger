@@ -4,8 +4,9 @@ import { THINGS, type ThingId } from '../../src/data/trade'
 import { addLog, pumpBellows, removeLog, stepCauldron } from '../../src/sim/cauldron'
 import { gearOf, type Gear } from '../../src/sim/gear'
 import { grind } from '../../src/sim/mortar'
+import { headedPot } from '../../src/sim/readings'
 import type { CauldronState } from '../../src/sim/types'
-import { brewOne, dice, headed, SKILLS, type Weather } from '../play/hands'
+import { brewOne, dice, SKILLS, type Weather } from '../play/hands'
 import { portion, potWith, STEP } from './helpers'
 
 const run = (s: CauldronState, seconds: number, gear: Gear, each: (s: CauldronState) => CauldronState = (x) => x) => {
@@ -51,7 +52,7 @@ describe('what Bram makes', () => {
     const now = run(potWith(portion('willowBark', 3, 0.8), 4, 5), 15, {})
     const later = run(now, 5, {}).temp
     expect(later - now.temp).toBeGreaterThan(5)
-    expect(Math.abs(headed(now, own('marks')) - later)).toBeLessThan(1)
+    expect(Math.abs(headedPot(now, own('marks')) - later)).toBeLessThan(1)
   })
   it('great bellows: one push does the work of three, and the pot is hot sooner', () => {
     expect(pumpBellows(potWith(null, 4), own('bellows')).air).toBe(1)

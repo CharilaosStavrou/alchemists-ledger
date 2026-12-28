@@ -77,6 +77,9 @@ export const newTrade = (seed = 1): Trade => ({
   book: [],
 })
 
+/** Lays a letter on the pile of those that are done with. A short note that came again lies there only once. */
+export const laid = (past: readonly LetterId[], ...ids: LetterId[]): LetterId[] => [...past.filter((id) => !ids.includes(id)), ...ids]
+
 const LINES = 9
 const note = (t: Trade, what: Entry['what'], pennies: number): readonly Entry[] => [{ day: t.day ?? 0, what, pennies }, ...t.book].slice(0, LINES)
 
@@ -175,7 +178,7 @@ export function sendTo(t: Trade, id: LetterId, bottle: Bottle, now: Now): Sent |
   const bill = billFor(TRADE.letters[id], sent, kept, late)
   return learned(
     t,
-    { ...after, open: t.open.filter((o) => o !== order), past: [...t.past, id], chosen: t.chosen === id ? null : t.chosen, coins: t.coins + bill.total, book: note(t, id, bill.total) },
+    { ...after, open: t.open.filter((o) => o !== order), past: laid(t.past, id), chosen: t.chosen === id ? null : t.chosen, coins: t.coins + bill.total, book: note(t, id, bill.total) },
     { kind: 'done', id, sent, bill, lateDays: late, kept, points },
   )
 }
@@ -229,7 +232,7 @@ export const mayDecline = (o: Order): boolean => o.sent.length === 0
 export function decline(t: Trade, id: LetterId): Trade {
   const order = t.open.find((o) => o.id === id)
   if (!order || !mayDecline(order)) return t
-  return { ...t, open: t.open.filter((o) => o !== order), past: [...t.past, id], chosen: t.chosen === id ? null : t.chosen }
+  return { ...t, open: t.open.filter((o) => o !== order), past: laid(t.past, id), chosen: t.chosen === id ? null : t.chosen }
 }
 
 export const mayBuy = (t: Trade, id: ThingId): boolean => !t.owned.includes(id) && t.coins >= TRADE.things[id].price

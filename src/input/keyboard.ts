@@ -1,4 +1,5 @@
-import { canWalk, closeLedger, endTalk, leaveStation, nextLine, openLedger, setSettingsOpen, use, useGame } from '../state/game'
+import { THINGS } from '../data/trade'
+import { buyThing, canWalk, closeLedger, endTalk, finishRising, handOver, leaveStation, lookAtCounter, nextLine, openLedger, setSettingsOpen, use, useGame } from '../state/game'
 import { controls, view } from '../world/runtime'
 import { actionFor, type StationAction } from './actions'
 
@@ -39,12 +40,14 @@ export function letGo(): void {
 function onKeyDown(e: KeyboardEvent): void {
   const s = useGame.getState()
   if (e.ctrlKey || e.metaKey || e.altKey || s.phase !== 'play') return
-  const covered = s.settingsOpen || s.result !== null || s.reply !== null || s.closing === 'showing'
+  const covered = s.settingsOpen || s.result !== null || s.reply !== null || s.answer !== null || s.closing === 'showing'
 
   if (e.code === 'Escape') {
     if (s.settingsOpen) setSettingsOpen(false)
     else if (s.ledger) closeLedger()
-    else if (s.talk) endTalk()
+    else if (s.risen?.rank) finishRising()
+    else if (s.talk?.counter) lookAtCounter(false)
+    else if (s.talk && !covered) endTalk()
     else if (s.station) leaveStation()
     else if (!covered) setSettingsOpen(true)
     return
@@ -59,7 +62,16 @@ function onKeyDown(e: KeyboardEvent): void {
     return
   }
   if (s.ledger || s.passing) return
+  if (s.risen?.rank) return
+  if (s.talk?.counter) {
+    const thing = THINGS[Number(labelOf(e.code)) - 1]
+    if (thing && !e.repeat) buyThing(thing)
+    return
+  }
   if (s.talk) {
+    if (e.repeat) return
+    if (e.code === 'KeyC') return lookAtCounter(true)
+    if (e.code === 'KeyG') return handOver()
     // A button that has the focus answers to Enter and Space by itself.
     if (e.code === 'KeyE' || (['Enter', 'Space'].includes(e.code) && !(document.activeElement instanceof HTMLButtonElement))) {
       e.preventDefault()

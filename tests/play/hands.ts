@@ -3,14 +3,14 @@
  * He uses the real brewing simulation, step by step, so whatever helps him would help a person as well.
  */
 import { BALANCE, type PotionId } from '../../src/data/balance'
-import { TRADE } from '../../src/data/trade'
 import * as alembic from '../../src/sim/alembic'
 import * as cauldron from '../../src/sim/cauldron'
 import { BARE, type Gear } from '../../src/sim/gear'
 import { clamp } from '../../src/sim/maths'
 import { grind } from '../../src/sim/mortar'
+import { headedPot } from '../../src/sim/readings'
 import { scoreBrew } from '../../src/sim/scoring'
-import type { CauldronState, Portion } from '../../src/sim/types'
+import type { Portion } from '../../src/sim/types'
 import { gustAt } from '../../src/sim/weather'
 
 export interface Skill {
@@ -79,13 +79,6 @@ function ground(potion: PotionId, skill: Skill, gear: Gear, d: Dice): { portion:
   return { portion, seconds: seconds + 4 }
 }
 
-/** Where the heat will be if nothing is touched: that is what the second hand on the thermometer shows. */
-export function headed(s: CauldronState, gear: Gear, seconds: number = TRADE.things.marks.ahead): number {
-  let next = s
-  for (let t = 0; t < seconds; t += 0.1) next = cauldron.stepCauldron(next, 0.1, 0, gear)
-  return next.temp
-}
-
 function boiled(potion: PotionId, portion: Portion, skill: Skill, gear: Gear, weather: Weather, d: Dice) {
   const { idealTemp: [low, high], water } = BALANCE.potions[potion]
   const { ambient, boilFrom, boilLoss, boilPower, heatPower, firePerLog, maxLogs } = BALANCE.cauldron
@@ -103,7 +96,7 @@ function boiled(potion: PotionId, portion: Portion, skill: Skill, gear: Gear, we
     if ((look -= DT) <= 0) {
       look = nextLook(skill, d)
       // With the second hand he sees where it is going. Without it he guesses, or does not.
-      const at = gear.marks ? headed(s, gear) : s.temp + (s.ironTemp - s.temp) * (skill.foresees > 5 ? 0.2 : 0)
+      const at = gear.marks ? headedPot(s, gear) : s.temp + (s.ironTemp - s.temp) * (skill.foresees > 5 ? 0.2 : 0)
       const margin = gear.marks ? 0 : Math.max(0, skill.foresees)
       if (at > low - margin + Math.max(0, -skill.foresees)) warm = true
       const wanted = !warm ? maxLogs : at > high ? holding - 1 : at < low ? holding + 1.2 : holding

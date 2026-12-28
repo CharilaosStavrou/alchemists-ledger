@@ -12,9 +12,11 @@ import type { ProportionReason, PurityReason, StrengthReason } from '../sim/scor
 import type { Weather } from '../sim/weather'
 import type { Notice } from '../state/game'
 import type { HintId } from '../state/guide'
+import type { PersonId, RankId, RewardId, ThingId } from '../data/trade'
 import type { SpotId, StationId } from '../world/layout'
 import type { LineId } from '../world/square/bram/words'
 import type { Edge } from '../world/square/walk'
+import { letters, manners, masterpieces, whims, wishes } from './letters'
 
 type PerPotion = Record<PotionId, string>
 const same = (text: string): PerPotion => ({ feverDraught: text, fieldTonic: text, rustRemover: text })
@@ -176,6 +178,11 @@ export const en = {
     brewLeft: 'You lifted the pot off the fire and turned the flame down. Your brew waits for you, just as you left it.',
     brewBack: 'Your brew is just as you left it. The fire and the flame are on again.',
     doorStuck: 'The door sticks a little. Give it a moment, and try again.',
+    oneMore: 'It lies in the strongbox. One more bottle, and the boy can take them.',
+    twoMore: 'It lies in the strongbox. Two more bottles, and the boy can take them.',
+    chapel: 'The chapel sends its thanks. Tonight somebody will sleep better, and will not know why.',
+    workWaits: 'It lies on the table of the judges, under a cloth. They have promised not to look before everything is there.',
+    ready: 'You have learned enough for the next rank. In the morning the village will ask you for a masterpiece.',
   } satisfies Record<Notice, string>,
   /** Said at the door while something is brewing. */
   brewAtDoor: 'You can go. Nothing burns while you are out: your brew will wait for you.',
@@ -194,6 +201,9 @@ export const en = {
     next: 'Go on',
     end: 'Farewell',
     leave: 'Leave',
+    counter: 'See the counter',
+    give: 'Give the bottle',
+    back: 'Back to the talk',
   },
 
   /** What Bram says, and when, is decided in src/world/square/bram/words.ts. */
@@ -222,7 +232,7 @@ export const en = {
 
     rustWaits: 'My good tools are still red with rust. I told them that help is coming. They do not believe me.',
     rustPatience: 'Vinegar and patience, that is what takes off rust, they say. I have vinegar.',
-    rustCarried: 'Is that bottle for me? Put it in your strongbox, by the door. The boy fetches it, and I owe him the walk.',
+    rustCarried: 'Is that bottle for me? Then give it here. It saves the boy a walk, and he has already complained about the stones.',
     rustPoor: 'That first bottle took off the rust, the handle, and a bit of the bench. Try again. I have more bench.',
     rustFair: 'Your Rust Remover did the work, and my arms did the rest. Between us we are one good bottle.',
     rustGood: 'The hammers are clean. I read my own mark on them and thought: who was that careful young man?',
@@ -240,6 +250,11 @@ export const en = {
     cat: 'Is that your cat? It came in once and sat down on the warm anvil, like a duke. I worked on the floor that day.',
     luck: 'A horseshoe over the door brings luck. The other way up, it lets the luck out again. I sell both kinds.',
     bell: 'When the bell rings six, I put the hammer down. The church calls it prayer. I call it supper.',
+
+    counter: 'I have put something on the counter that you could use. Look at it by daylight. I sell nothing that I would not lift myself.',
+    counterWaits: 'It is still lying there, the thing on the counter. I have dusted it. I do not dust for everybody.',
+    hat: 'So that is the hat. Now you look like somebody who gives the wrong advice on purpose. It suits you.',
+    hatBrim: 'A Journeyman, then. In my day we got a kick and a sausage. The hat is better. The sausage was good, though.',
 
     bye: 'Off with you now. The iron gets cold when I talk.',
     byeNews: 'Come by again. Bring news, or at least a bucket of water.',
@@ -299,6 +314,8 @@ export const en = {
     },
     goBottle: same('Carry it to the bottling table, under the shelves of glass flasks.'),
     goDeliver: same('Put the bottle in the delivery box by the door.'),
+    readOrders: same('New letters have come. They are on the desk.'),
+    restForLetters: same('Everything is answered. New letters come in the morning. Until then, there is a stool by the fire.'),
   } satisfies Record<HintId, PerPotion>,
 
   day: { dawn: 'Dawn', day: 'Day', evening: 'Evening', dusk: 'Dusk', night: 'Night' } satisfies Record<DayPart, string>,
@@ -404,6 +421,16 @@ export const en = {
     },
 
     delivery: {
+      /** Once the letters come every morning. */
+      forWho: (who: string) => `For ${who}`,
+      forWork: 'For the masterpiece',
+      forChapel: 'For the chapel',
+      asked: (who: string, what: string, least: number, there: number) => `${who} asked for ${what}, ${least} or better.${there > 0 ? ` ${there === 1 ? 'One is' : 'Two are'} in the box already.` : ''}`,
+      tooWeak: (who: string, least: number, quality: number) => `${who} asked for ${least} or better. This one is ${quality}.`,
+      nobody: (potion: string) => `Nobody has asked for ${potion} today.`,
+      chapel: 'The chapel takes it for those who cannot pay.',
+      poor: 'It would help nobody. The shelf is a good place to pour it away.',
+      work: (least: number) => `The judges are waiting for this one. They want ${least} or better.`,
       empty: 'Bring a bottled potion here, and it will find its way.',
       send: (name: string) => `Send it to ${name}`,
       wants: (from: string, potion: string) => `${from} asked for ${potion}.`,
@@ -453,6 +480,8 @@ export const en = {
     recipes: 'Recipes',
     requests: 'Requests',
     notes: 'Notes',
+    purse: 'Purse',
+    rank: 'Rank',
     close: 'Close the Ledger',
     recipeMix: (measure: string, name: string, water: string) => `${measure} of ${name.toLowerCase()} to ${water}`,
     open: 'Waiting',
@@ -467,11 +496,142 @@ export const en = {
     next: 'Next page',
   },
 
+  letters,
+  manners,
+  masterpieces,
+  whims,
+  wishes,
+
+  people: {
+    marta: { name: 'Marta', role: 'innkeeper' },
+    elsa: { name: 'Elsa', role: 'herbalist' },
+    bram: { name: 'Bram', role: 'blacksmith' },
+    tobias: { name: 'Tobias', role: 'glassblower' },
+    rowan: { name: 'Rowan', role: 'tailor' },
+    aldous: { name: 'Brother Aldous', role: 'librarian' },
+    lord: { name: 'Lord Percival', role: 'of Highmoor' },
+  } satisfies Record<PersonId, { name: string; role: string }>,
+
+  orders: {
+    /** "Fever Draught", "2 bottles of Fever Draught" */
+    what: (n: number, potion: string) => (n === 1 ? potion : `${n} bottles of ${potion}`),
+    least: (least: number) => `${least} or better`,
+    due: (days: number) => (days === 1 ? 'by tonight' : days === 2 ? 'by tomorrow' : `in ${days} days`),
+    late: (days: number) => (days === 1 ? 'a day late' : `${days} days late`),
+    price: (pennies: number, n: number) => (n === 1 ? `${pennies} pennies, more for fine work` : `${pennies} pennies each, more for fine work`),
+    inBox: (there: number, wants: number) => `${there} of ${wants} in the strongbox`,
+    choose: 'Do this one next',
+    chosen: 'On my bench',
+    decline: 'Write that I cannot',
+    none: 'No letter is waiting.',
+    morning: 'New ones come in the morning. The stool by the fire is a good place to wait for them.',
+    /** Said at the shelf about the order on his bench. */
+    bench: (who: string, what: string, least: number) => `For ${who}: ${what}, ${least} or better.`,
+    work: 'A masterpiece',
+    workBench: (what: string, least: number) => `For the masterpiece: ${what}, ${least} or better.`,
+    workLeast: (least: number) => `each ${least} or better`,
+    workTime: 'whenever you are ready',
+    accepted: 'accepted',
+    waits: 'with the judges',
+    missing: 'still to come',
+  },
+
+  /** The bill below a letter of thanks. */
+  bill: {
+    pennies: (n: number) => (n === 1 ? '1 penny' : `${n} pennies`),
+    silver: (n: number) => (n === 1 ? '1 silver penny' : `${n} silver pennies`),
+    bottles: (n: number) => (n === 1 ? 'One bottle' : n === 2 ? 'Two bottles' : 'Three bottles'),
+    better: 'For fine work',
+    wish: 'At the right hour',
+    late: 'Late',
+    total: 'In all',
+    quality: (list: readonly number[]) => `${list.join(' and ')} out of 100`,
+    enclosed: (n: number) => (n === 1 ? 'A silver penny lies in the letter.' : `${n} silver pennies lie in the letter.`),
+  },
+
+  judges: {
+    title: 'The judges have spoken',
+    passed: 'accepted',
+    again: 'once more',
+  },
+
+  purse: {
+    title: 'My purse',
+    intro: 'Silver pennies. They are small, and they add up.',
+    empty: 'Nothing yet. The first letters will change that.',
+    came: 'What came and went',
+    owned: 'From the counter of Bram',
+    ownedNone: 'Nothing yet. He sells by daylight, while he works.',
+    more: (thing: string, price: number) => `Next on his counter: ${thing}, for ${price} pennies.`,
+    all: 'Everything he had on the counter now stands in my workshop.',
+    first: (potion: string) => `Thanks for the first ${potion}`,
+  },
+
+  ranks: { apprentice: 'Apprentice', journeyman: 'Journeyman', adept: 'Adept', master: 'Master', grand: 'Grand Alchemist' } satisfies Record<RankId, string>,
+
+  rank: {
+    level: (n: number) => `Level ${n}`,
+    points: (now: number, next: number) => `${now} of ${next} points`,
+    how: 'Every bottle that I deliver teaches me as much as it is good. A perfect one teaches more, and so does a storm.',
+    next: 'What comes next',
+    toNext: (points: number, level: number) => `${points} more points to level ${level}.`,
+    asks: (rank: string) => `I have learned enough for a ${rank}. Before that, the village wants to see a masterpiece. The letter is with the others.`,
+    soon: (rank: string) => `I have learned enough for a ${rank}. In the morning the village will ask for a masterpiece.`,
+    top: 'There is no higher rank. There is only the next bottle.',
+    so: 'So far',
+    /** What stands on the page before it comes, and after it has come. */
+    coming: {
+      tobias: 'Then the glassblower will have heard of me.',
+      rowan: 'Then the tailor will have heard of me.',
+      hat: 'With the next rank comes a hat. Rowan has already taken my measure, twice.',
+      aldous: 'Then the library will have heard of me.',
+      larger: 'Then people will trust me with larger orders.',
+      lord: 'Then it will be known as far as Highmoor.',
+    } satisfies Record<RewardId, string>,
+    came: {
+      tobias: 'Tobias, the glassblower, writes to me.',
+      rowan: 'Rowan, the tailor, writes to me.',
+      hat: 'I wear the hat of a Journeyman.',
+      aldous: 'Brother Aldous writes to me.',
+      larger: 'I am trusted with larger orders.',
+      lord: 'Lord Percival writes to me. Nobody could prevent it.',
+    } satisfies Record<RewardId, string>,
+  },
+
+  /** The words over a step up. */
+  rise: {
+    tobias: 'Tobias, the glassblower, has heard of you. He will write.',
+    rowan: 'Rowan, the tailor, has heard of you. There will be a letter.',
+    hat: 'Rowan has sewn you a hat. It fits.',
+    aldous: 'Brother Aldous has looked you up and found nothing bad. He will write.',
+    larger: 'People trust you with larger orders now.',
+    lord: 'Your name has reached Highmoor. It was only a matter of time.',
+    plain: ['Your hands know a little more than yesterday.', 'The fire answers you sooner. Or you ask it better.', 'You have stopped counting the ladles. They are right all the same.', 'The old alchemist would nod, and say nothing, and nod again.'],
+    go: 'Go on',
+  } satisfies Record<RewardId, string> & { plain: string[]; go: string },
+
+  counter: {
+    title: 'On the counter of Bram',
+    purse: 'In my purse',
+    buy: (price: number) => `Buy for ${price}`,
+    owned: 'Yours',
+    empty: 'The counter is empty. You have bought me out.',
+    /** What each thing is, and in plain words what changes. `sold` is what he says when it is bought, and `mine` stands in the purse book. */
+    things: {
+      mortar: { name: 'Heavy mortar', short: 'a heavy mortar', about: 'Grinds in half the time, and slows down once the grain is right.', sold: 'It falls by its own weight. You only have to be there. Mind your toes.' },
+      rack: { name: 'Drying rack', short: 'a drying rack', about: 'Dry logs in any weather. The fire does at once what you ask of it.', sold: 'The boy will nail it up beside your hearth. If it hangs crooked, it was the boy.' },
+      marks: { name: 'Second hand', short: 'a second hand', about: 'A pointer for both thermometers. It shows the heat of five seconds from now.', sold: 'It tells you what will happen soon. I wish I had one for my sister.' },
+      bellows: { name: 'Great bellows', short: 'great bellows', about: 'One push does the work of three, and the pot is hot sooner.', sold: 'They breathe deeper than I do. Do not point them at the cat.' },
+      coil: { name: 'Long coil', short: 'a long coil', about: 'The still may run nearly twice as fast, and stays clean.', sold: 'Eleven turns, and I counted every one of them aloud. My neighbours can confirm it.' },
+      cauldron: { name: 'Thick cauldron', short: 'a thick cauldron', about: 'Holds its heat. Take the wood away, and it simmers on.', sold: 'It took two men and a horse to lift it. The horse did not help much.' },
+    } satisfies Record<ThingId, { name: string; short: string; about: string; sold: string }>,
+  },
+
   closing: {
     /** The first line looks out of the window: by day, and when it is dark. */
     light: 'Smoke stands over the chimneys in the village.',
     dark: 'The lamps are going out in the village, one by one.',
-    lines: ['A carter is on his way home. The herb beds are green. A hammer rings clean on the anvil.', 'The fire is warm, and the Ledger has room for more.'],
+    lines: ['A carter is on his way home. The herb beds are green. A hammer rings clean on the anvil.', 'The fire is warm, and the Ledger has room for more. In the morning there will be new letters.'],
     keep: 'Keep brewing',
   },
 

@@ -69,7 +69,8 @@ function HintNote() {
 }
 
 function Prompt() {
-  const near = useGame((s) => (canWalk(s) ? s.near : null))
+  // While the words over a step up stand there, nothing stands behind them.
+  const near = useGame((s) => (canWalk(s) && !s.risen ? s.near : null))
   const tag = useRef<HTMLDivElement>(null)
   useEffect(() => {
     onScreen.prompt = tag.current
@@ -127,7 +128,7 @@ function Stick() {
 export function Hud() {
   const phase = useGame((s) => s.phase)
   const walking = useGame(canWalk)
-  const covered = useGame((s) => s.ledger !== null || s.settingsOpen || s.result !== null || s.reply !== null || s.closing === 'showing' || s.talk !== null)
+  const covered = useGame((s) => s.ledger !== null || s.settingsOpen || s.result !== null || s.reply !== null || s.answer !== null || s.closing === 'showing' || s.talk !== null || s.risen?.rank !== undefined)
   const near = useGame((s) => s.near)
   const hand = useGame((s) => s.hand)
   const saving = useGame((s) => s.saving)

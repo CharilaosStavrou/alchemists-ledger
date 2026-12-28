@@ -1,0 +1,106 @@
+{
+ "version": 1,
+ "progress": {
+  "requests": {
+   "feverDraught": {
+    "read": true,
+    "fulfilled": true,
+    "sent": 88
+   },
+   "fieldTonic": {
+    "read": true,
+    "fulfilled": true,
+    "sent": 79
+   },
+   "rustRemover": {
+    "read": true,
+    "fulfilled": true,
+    "sent": 93
+   }
+  },
+  "notes": {
+   "feverDraught": {
+    "best": 91,
+    "brewed": 4
+   },
+   "fieldTonic": {
+    "best": 79,
+    "brewed": 1
+   },
+   "rustRemover": {
+    "best": 93,
+    "brewed": 2
+   }
+  }
+ },
+ "hand": null,
+ "brewery": {
+  "mortar": null,
+  "cauldron": {
+   "water": 0,
+   "charge": null,
+   "fuel": 0.4,
+   "air": 0,
+   "fire": 0.1,
+   "ironTemp": 41,
+   "temp": 30,
+   "extracted": 0,
+   "bitter": 0,
+   "scorched": 0,
+   "cloud": 0,
+   "record": {
+    "seconds": 0,
+    "hotSeconds": 0,
+    "peak": 0,
+    "heatSum": 0
+   }
+  },
+  "alembic": {
+   "water": 0,
+   "charge": null,
+   "flame": 0,
+   "heat": 0,
+   "temp": 22,
+   "vapour": 0,
+   "collected": 0,
+   "impurity": 0,
+   "record": {
+    "seconds": 0,
+    "hotSeconds": 0,
+    "peak": 0,
+    "heatSum": 0
+   }
+  }
+ },
+ "world": {
+  "time": 133.2,
+  "seed": 812345678,
+  "spell": 14,
+  "weather": "cloudy",
+  "before": "clear",
+  "since": 131,
+  "until": 137.5,
+  "damp": 0,
+  "brewed": 910.4,
+  "begun": true,
+  "chain": 45
+ },
+ "player": {
+  "x": 0.4,
+  "z": 1.1,
+  "yaw": 0.62
+ },
+ "folk": {
+  "bram": {
+   "talks": 3,
+   "heard": [
+    "first",
+    "firstMore",
+    "bye",
+    "clear",
+    "rustFine",
+    "byeNews"
+   ]
+  }
+ }
+}

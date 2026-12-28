@@ -1,18 +1,27 @@
 /** The tools that appear at the bottom of the screen while a station is in use. */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { BALANCE, INGREDIENT_IDS, type IngredientId, type PotionId } from '../data/balance'
+import { BALANCE, INGREDIENT_IDS, type IngredientId, type PotionId, type Window } from '../data/balance'
 import { BREW_COLOUR, brewRgb, cssRgb } from '../data/look'
 import { t } from '../i18n'
+import { TRADE } from '../data/trade'
 import { useStationActions, type StationAction } from '../input/actions'
 import { dampShare } from '../sim/cauldron'
+import { type Gear, gearOf } from '../sim/gear'
 import { partOf } from '../sim/day'
+import { cleanRate } from '../sim/alembic'
 import { grindWord, GRIND_WORDS } from '../sim/mortar'
-import { potLook, stillLook } from '../sim/readings'
+import { headedPot, headedStill, potLook, stillLook } from '../sim/readings'
 import { gradeOf } from '../sim/scoring'
 import { airOf } from '../sim/weather'
+import { tooGoodFor, workNow } from '../trade/trade'
 import {
+  dampOf,
   dryLogs,
   emptyHands,
+  firstDays,
+  gearNow,
+  goalsFor,
+  type Goal,
   leaveStation,
   mayRest,
   potAddCharge,
@@ -27,6 +36,7 @@ import {
   restUntil,
   scoopFromMortar,
   sendBottle,
+  sendOff,
   stillAddCharge,
   stillAddWater,
   stillEmpty,
@@ -40,6 +50,8 @@ import { nextOpenRequest } from '../state/progress'
 import type { StationId } from '../world/layout'
 import { controls, onScreen } from '../world/runtime'
 import { GrainIcon, Key } from './icons'
+import { benchPotion } from './Ledger'
+import { orderOf } from './Orders'
 import { Thermometer } from './Thermometer'
 
 const potionOf = (i: IngredientId): PotionId => BALANCE.ingredients[i].potion
@@ -148,7 +160,8 @@ function Slip({ potion, now }: { potion: PotionId; now?: string }) {
 
 function ShelfBench() {
   const hand = useGame((s) => s.hand)
-  const open = useGame((s) => nextOpenRequest(s.progress))
+  const open = useGame((s) => nextOpenRequest(s.progress) ?? benchPotion(s.trade))
+  const order = useGame((s) => s.trade.open.find((o) => o.id === s.trade.chosen))
   const [picked, setPicked] = useState<IngredientId>(open ? BALANCE.potions[open].ingredient : 'willowBark')
   const [measures, setMeasures] = useState(3)
   const text = t.ingredients[picked]
@@ -160,6 +173,7 @@ function ShelfBench() {
   }
   return (
     <Bench
+      says={order ? t.orders.bench(t.people[TRADE.letters[order.id].who].name, orderOf({ id: order.id, wants: order.wants - order.sent.length }), TRADE.letters[order.id].least) : null}
       tools={[
         { key: '←', label: t.station.shelf.less, run: () => change(-1), disabled: measures <= 1 },
         { key: '→', label: t.station.shelf.more, run: () => change(1), disabled: measures >= BALANCE.limits.measures },
@@ -229,6 +243,8 @@ export function weatherNote(s: ReturnType<typeof useGame.getState>): string | nu
   if (cauldron.damper) return text.steadied
   if (pointsToChain(s)) return text.chain
   if (airOf(s.world).wind > BALANCE.weather.windy) return text.windy
+  // Logs from the rack are dry, whatever it does outside.
+  if (gearNow(s).rack) return null
   if (dampShare(cauldron) > 0.35) return drying ? text.dampNow : text.damp
   if (drying) return drying.damp > 0 ? text.drying : text.dried
   return s.world.damp > BALANCE.weather.damp ? text.damp : null
@@ -237,7 +253,9 @@ export function weatherNote(s: ReturnType<typeof useGame.getState>): string | nu
 function CauldronBench() {
   const pointed = useGame(pointsToChain)
   const windy = useGame((g) => airOf(g.world).wind > BALANCE.weather.windy)
-  const damp = useGame((g) => g.world.damp > BALANCE.weather.damp)
+  const damp = useGame((g) => dampOf(g) > BALANCE.weather.damp)
+  const owned = useGame((g) => g.trade.owned)
+  const gear = gearOf(owned)
   const drying = useGame((g) => g.brewery.drying?.logs ?? 0)
   const s = useGame((g) => g.brewery.cauldron)
   const hand = useGame((g) => g.hand)
@@ -255,7 +273,7 @@ function CauldronBench() {
       <Bench
         beside={
           <>
-            <Thermometer temp={s.temp} edges={BALANCE.cauldron.zones} words={t.station.thermometer.pot} wanted={potion && BALANCE.potions[potion].vessel === 'cauldron' ? BALANCE.potions[potion].idealTemp : null} />
+            <Thermometer temp={s.temp} ahead={gear.marks ? headedPot(s, gear) : null} edges={BALANCE.cauldron.zones} words={t.station.thermometer.pot} wanted={potion && BALANCE.potions[potion].vessel === 'cauldron' ? BALANCE.potions[potion].idealTemp : null} />
             {potion && <Slip potion={potion} {...(charge ? { now: cssRgb(brewRgb(charge.ingredient, potLook(s))) } : {})} />}
           </>
         }
@@ -303,6 +321,8 @@ function Logs({ fuel }: { fuel: number }) {
 function AlembicBench() {
   const s = useGame((g) => g.brewery.alembic)
   const hand = useGame((g) => g.hand)
+  const owned = useGame((g) => g.trade.owned)
+  const gear = gearOf(owned)
   const { charge } = s
   const holding = hand?.kind === 'ingredient' ? hand.portion : null
   const potion = charge ? potionOf(charge.ingredient) : holding ? potionOf(holding.ingredient) : null
@@ -317,7 +337,7 @@ function AlembicBench() {
       <Bench
         beside={
           <>
-            <Thermometer temp={s.temp} edges={BALANCE.alembic.zones} words={t.station.thermometer.still} wanted={potion && BALANCE.potions[potion].vessel === 'alembic' ? BALANCE.potions[potion].idealTemp : null} />
+            <Thermometer temp={s.temp} ahead={gear.marks ? headedStill(s, gear) : null} edges={BALANCE.alembic.zones} words={t.station.thermometer.still} wanted={potion && BALANCE.potions[potion].vessel === 'alembic' ? stillHeat(potion, gear) : null} />
             {potion && <Slip potion={potion} {...(s.collected > 0.01 && charge?.ingredient === 'vinegar' ? { now: cssRgb(brewRgb('vinegar', stillLook(s))) } : {})} />}
           </>
         }
@@ -334,6 +354,12 @@ function AlembicBench() {
         <Flame level={s.flame} />
       </Bench>
   )
+}
+
+/** The right heat for the still. With the long coil it may be a little hotter, because more vapour comes over clean. */
+const stillHeat = (potion: PotionId, gear: Gear): Window => {
+  const [low, high] = BALANCE.potions[potion].idealTemp
+  return [low, high + BALANCE.alembic.vapourScale * Math.log(cleanRate(gear))]
 }
 
 /** How high the flame is set: ten small flames, lit from the left. */
@@ -373,12 +399,37 @@ function FiresideBench() {
   return <Bench says={!may ? text.brewing : resting ? `${text.resting} ${t.day[part]}.` : lit ? text.invites : text.embers} tools={[{ key: 'E', ...first, main: true }, { key: '2', ...second }]} back={text.up} />
 }
 
+/** Once the letters come every morning: everybody who would take this bottle, the one that he has on his bench first. */
+function GoalsBench() {
+  const hand = useGame((s) => s.hand)
+  const trade = useGame((s) => s.trade)
+  const text = t.station.delivery
+  if (hand?.kind !== 'bottle') return null
+  const { potion, quality } = hand.report
+  const goals = goalsFor({ hand, trade })
+  const nameOf = (g: Goal): string => (g.to === 'order' ? text.forWho(t.people[TRADE.letters[g.id].who].name) : g.to === 'work' ? text.forWork : text.forChapel)
+  const [first] = goals
+  const weak = tooGoodFor(trade, { potion, quality })[0]
+  const says = (): string => {
+    if (first?.to === 'order') {
+      const order = trade.open.find((o) => o.id === first.id)!
+      return text.asked(t.people[TRADE.letters[first.id].who].name, orderOf(order), TRADE.letters[first.id].least, order.sent.length)
+    }
+    if (first?.to === 'work') return text.work(workNow(trade)!.least)
+    const why = weak ? text.tooWeak(t.people[TRADE.letters[weak.id].who].name, TRADE.letters[weak.id].least, quality) : text.nobody(t.potions[potion].name)
+    return `${why} ${first ? text.chapel : text.poor}`
+  }
+  return <Bench says={says()} tools={goals.map((g, i) => ({ key: i === 0 ? 'E' : String(i + 1), label: nameOf(g), run: () => sendOff(g), main: i === 0 }))} />
+}
+
 function DeliveryBench() {
   const hand = useGame((s) => s.hand)
+  const first = useGame(firstDays)
   if (hand?.kind !== 'bottle') return <Bench says={t.station.delivery.empty} tools={[]} />
+  if (!first) return <GoalsBench />
   const { potion } = hand.report
   const { from } = t.requests[potion]
-  return <Bench says={t.station.delivery.wants(from, t.potions[potion].name)} tools={[{ key: 'E', label: t.station.delivery.send(from), run: sendBottle, main: true }]} />
+  return <Bench says={t.station.delivery.wants(from, t.potions[potion].name)} tools={[{ key: 'E', label: t.station.delivery.send(from), run: () => sendBottle(), main: true }]} />
 }
 
 export function describeHand(hand: NonNullable<ReturnType<typeof useGame.getState>['hand']>): string {

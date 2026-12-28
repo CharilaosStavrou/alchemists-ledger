@@ -1,5 +1,10 @@
 import { BALANCE, type IngredientId, type PotionId } from '../data/balance'
 import type { Brewery } from '../sim/brewery'
+import { BARE, gearOf } from '../sim/gear'
+import { cleanRate, RUSHED } from '../sim/alembic'
+import { partOf } from '../sim/day'
+import type { World } from '../sim/weather'
+import type { Trade } from '../trade/trade'
 import type { StationId } from '../world/layout'
 import type { Hand } from './hand'
 import { nextOpenRequest, requestsRead, type Progress } from './progress'
@@ -28,6 +33,8 @@ export type HintId =
   | 'wrongVessel'
   | 'goBottle'
   | 'goDeliver'
+  | 'readOrders'
+  | 'restForLetters'
 
 export interface Hint {
   id: HintId
@@ -39,14 +46,32 @@ export interface GuideContext {
   progress: Progress
   hand: Hand
   brewery: Brewery
+  trade?: Trade
+  world?: World
 }
 
 const potionOf = (i: IngredientId): PotionId => BALANCE.ingredients[i].potion
 
+/**
+ * After the first three he knows how to brew. Only two things are still said: that letters have come, and that there will be
+ * new ones in the morning when everything is done. Nobody is told so while he is still busy with something.
+ */
+function letterHint({ hand, brewery, trade, world }: GuideContext): Hint | null {
+  if (!trade || !world) return null
+  const hint = (id: HintId, station: StationId): Hint => ({ id, station, potion: 'feverDraught' })
+  if (trade.unread) return hint('readOrders', 'desk')
+  const busy = hand !== null || brewery.mortar !== null || brewery.cauldron.charge !== null || brewery.alembic.charge !== null
+  if (busy || trade.open.length > 0 || trade.work) return null
+  // The closing has just said it. So before the very first letters it is only repeated once the day is nearly over.
+  return trade.day !== null || !['dawn', 'day'].includes(partOf(world.time)) ? hint('restForLetters', 'fireside') : null
+}
+
 /** The one next useful thing to do, or null when the player no longer needs help. */
-export function nextHint({ progress, hand, brewery }: GuideContext): Hint | null {
+export function nextHint(context: GuideContext): Hint | null {
+  const { progress, hand, brewery } = context
+  const gear = context.trade ? gearOf(context.trade.owned) : BARE
   const open = nextOpenRequest(progress)
-  if (!open) return null
+  if (!open) return letterHint(context)
   const hint = (id: HintId, station: StationId, potion: PotionId = open): Hint => ({ id, station, potion })
 
   if (!requestsRead(progress)) return hint('readRequests', 'desk')
@@ -74,7 +99,7 @@ export function nextHint({ progress, hand, brewery }: GuideContext): Hint | null
     if (still.impurity > BALANCE.scoring.spoiledFrom * still.collected && still.collected > 0.15) return hint('stillSpoiled', 'alembic', potion)
     if (still.collected >= BALANCE.scoring.stillStrength[1]) return hint('stillReady', 'alembic', potion)
     if (still.water < recipe.water && still.collected === 0) return hint('stillWater', 'alembic', potion)
-    if (still.vapour > 1.35) return hint('stillTooFast', 'alembic', potion)
+    if (still.vapour > RUSHED * cleanRate(gear)) return hint('stillTooFast', 'alembic', potion)
     if (still.flame === 0) return hint('lightFlame', 'alembic', potion)
     return hint('tendStill', 'alembic', potion)
   }

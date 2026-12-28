@@ -1,5 +1,9 @@
 /** What the player can see of a brew, worked out from the simulation. No graphics here. */
 import { BALANCE } from '../data/balance'
+import { TRADE } from '../data/trade'
+import { stepAlembic } from './alembic'
+import { stepCauldron } from './cauldron'
+import type { Gear } from './gear'
 import { clamp, ramp, smooth } from './maths'
 import type { AlembicState, CauldronState } from './types'
 
@@ -33,3 +37,17 @@ export function stillLook(s: AlembicState): BrewLook {
 export const bubbling = (temp: number): number => smooth(temp, 62, 101)
 /** 0 none, 1 thick. */
 export const steaming = (temp: number): number => ramp(temp, 45, 101)
+
+/** Where the heat will be soon if nobody touches anything. The second hand on the thermometer points there. */
+const { ahead } = TRADE.things.marks
+const LEAP = 0.1
+export function headedPot(s: CauldronState, gear: Gear): number {
+  let next = s
+  for (let t = 0; t < ahead; t += LEAP) next = stepCauldron(next, LEAP, 0, gear)
+  return next.temp
+}
+export function headedStill(s: AlembicState, gear: Gear): number {
+  let next = s
+  for (let t = 0; t < ahead; t += LEAP) next = stepAlembic(next, LEAP, gear)
+  return next.temp
+}

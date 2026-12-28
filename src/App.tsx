@@ -13,7 +13,9 @@ import { Ledger } from './ui/Ledger'
 import { makePaper } from './ui/paper'
 import { Passage } from './ui/Passage'
 import { SettingsSheet } from './ui/Settings'
-import { ReplySheet, ResultSheet } from './ui/Sheets'
+import { AnswerSheet, ReplySheet, ResultSheet } from './ui/Sheets'
+import { Counter } from './ui/Counter'
+import { Rise } from './ui/Rise'
 import { LoadingBar } from './ui/Loading'
 import { Talk } from './ui/Talk'
 import { TitleScreen, Words } from './ui/Title'
@@ -97,12 +99,15 @@ export function App() {
       <Passage />
       <StationBench />
       <Talk />
+      <Counter />
       <Hud />
       <TitleScreen />
       <Words />
       <Ledger />
       <ResultSheet />
       <ReplySheet />
+      <AnswerSheet />
+      <Rise />
       <SettingsSheet />
       <div className={`loading${ready && !failed ? ' is-done' : ''}`} aria-hidden={ready && !failed}>
         <p className="name">{t.title}</p>
