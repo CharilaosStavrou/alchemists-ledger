@@ -118,3 +118,13 @@ A hand is laid on a thing, never the other way round, and the thing must be wher
 - A bar must lie across the forearm, never along it: then the wrist stays straight. The tongs come from beside his hip, because there his arm hangs down.
 - `smith.miss` holds how far off each palm is, in metres, and `smith.bend` how far each wrist is bent. The browser test `tests/e2e/hands.spec.ts` goes through every step of the work and fails above 2.5 cm or 57 degrees. Bram has at most 0.5 cm and 39 degrees.
 - When a hand does not reach: first move the place where he stands (`SPOTS`), then the grip along the handle, then the tool. Never stretch the arm.
+- When the thing moves, the person moves with it. `leafAt()` in `bram/mind.ts` says where his hands meet the shutter, and he walks along as it swings.
+
+### Before the next one is finished
+
+1. `npx playwright test hands`: every step, both hands.
+2. A close picture of every step, at noon, in the evening and by the fire. `work` in `scripts/screenshots.mjs` holds the person at one moment.
+3. Raise the arm as high as the work needs it, and look below the armpit: there the upper arm comes through first.
+4. Sit down: knees, elbow, the edge of the apron.
+5. Stand under a roof at noon. `shelter` tells how much sky reaches the person. Without it a bald head turns violet.
+6. `node scripts/measure.mjs high '?place=door&time=noon'`. Bram has 149,000 triangles on High and 41,000 on Low, and 2.6 MB. Nobody needs more.
