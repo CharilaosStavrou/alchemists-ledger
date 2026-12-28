@@ -8,12 +8,16 @@ import { bubbling } from '../sim/readings'
 import { useGame } from '../state/game'
 import { cat } from '../world/Cat'
 import { FUNNEL, MORTAR, POT, STATIONS, STILL } from '../world/layout'
-import { grinding, onPulse, player, pouring, type Pulse } from '../world/runtime'
+import { bram, grinding, onPulse, player, pouring, type Pulse } from '../world/runtime'
 import { onThunder } from '../world/sky/lightning'
 import { light } from '../world/sky/sky'
 import { wind } from '../world/sky/wind'
+import { forgeAt } from '../world/square/bram/mind'
+import { smith } from '../world/square/bram/smith'
+import { SMITHY, TOWER, TREES, WELL } from '../world/square/plan'
+import { underfoot, underRoof } from '../world/square/underfoot'
 import { Chimney } from './chimney'
-import { type Desk, deskNow, forget, listenFrom, load, Loop, shot, type SoundName, whenSound } from './mixer'
+import { type Desk, deskNow, forget, listenFrom, load, Loop, setOutside, shot, type SoundName, whenSound } from './mixer'
 import files from './files.json'
 
 type Place = readonly [number, number, number]
@@ -25,6 +29,21 @@ const FLUE: Place = [0, 2.0, -1.9]
 /** The village lies beyond the big window, and is heard through it. */
 const VILLAGE: Place = [-5.2, 1.9, 1.97]
 const POT_AT: Place = [POT.x, 0.8, POT.z]
+/** And in the square, where everything has its real place. */
+const ANVIL: Place = [SMITHY.anvil.x, SMITHY.anvil.top, SMITHY.anvil.z]
+const COALS: Place = [SMITHY.coals.x, SMITHY.coals.y, SMITHY.coals.z]
+const HIDES: Place = [SMITHY.bellows.x, 1.1, SMITHY.bellows.z]
+const TROUGH: Place = [SMITHY.trough.x, SMITHY.trough.top, SMITHY.trough.z]
+const STAIR: Place = [SMITHY.stair.x, 1, SMITHY.stair.z]
+const SHUTTERS: Place = [SMITHY.shutters.east.x, 1.4, (SMITHY.shutters.east.z0 + SMITHY.shutters.east.z1) / 2]
+const SHAFT: Place = [WELL.x, 0.4, WELL.z]
+const BELLS: Place = [(TOWER.x0 + TOWER.x1) / 2, TOWER.top, TOWER.z0]
+const LINDEN: Place = [TREES[0]!.x, 5, TREES[0]!.z]
+const MEADOW: Place = [TREES[5]!.x, 2, TREES[5]!.z - 4]
+const DOWN_THERE: Place = [-17, 0, 16]
+
+/** Where the player is heard: 0 inside, 1 outside. */
+let out = 0
 
 const any = (r: number, ...names: SoundName[]): SoundName => names[Math.min(names.length - 1, Math.floor(r * names.length))]!
 /** The same sound twice in a row should not be the same sound. */
@@ -32,6 +51,19 @@ const around = (v: number, by = 0.07): number => v * (1 + (Math.random() - 0.5) 
 
 /** Loaded first, because they answer to what the player does. The rest is fetched when it is first wanted. */
 const SOON: readonly SoundName[] = ['fire', 'step-wood-1', 'step-wood-2', 'step-wood-3', 'step-wood-4', 'page-1', 'page-2', 'page-3', 'log', 'splash', 'tip', 'scoop', 'unlog', 'bellows', 'door-open', 'door-close', 'simmer', 'boil', 'grind', 'pour', 'cork', 'glass', 'chest', 'paper', 'drip-1', 'drip-2', 'drip-3', 'bloom', 'poof', 'birds', 'bell', 'anvil', 'step-stone-1', 'step-stone-2', 'step-stone-3', 'stack', 'damper', 'creak-1', 'creak-2', 'purr', 'chirrup']
+/** Fetched after those, so that nothing is missing when he opens the door. */
+const OUTDOORS: readonly SoundName[] = ['anvil-near', 'anvil-soft', 'step-mud-1', 'step-mud-2', 'step-mud-3', 'step-wet', 'bellows-big', 'quench', 'leaves', 'well-1', 'well-2', 'rain-stone', 'eaves']
+
+/** A step in the square: his own, or the heavier one of Bram. */
+function stepOutside(x: number, z: number, hard: number, rate: number): void {
+  const at: Place = [x, 0.05, z]
+  const wet = Math.max(light.numbers.rain, useGame.getState().world.damp) * (1 - underRoof(x, z))
+  if (underfoot(x, z) === 'mud') shot(any(Math.random(), 'step-mud-1', 'step-mud-2', 'step-mud-3'), { at, side: 'out', near: 2.7, gain: (0.38 + hard * 0.3) * (0.7 + wet * 0.6), rate: around(rate), ...(wet < 0.3 ? { dull: 1700 } : {}) })
+  else {
+    shot(any(Math.random(), 'step-stone-1', 'step-stone-2', 'step-stone-3'), { at, side: 'out', near: 2.7, gain: (0.6 + hard * 0.4) * (1 - wet * 0.25), rate: around(rate) })
+    if (wet > 0.25) shot('step-wet', { at, side: 'out', near: 2.7, gain: wet * (0.35 + hard * 0.35), rate: around(rate, 0.14) })
+  }
+}
 
 /** What each thing the player does sounds like. */
 function answer(what: Pulse): void {
@@ -39,6 +71,7 @@ function answer(what: Pulse): void {
   const here: Place = station ? STATIONS[station].camera.to : [player.x, 1, player.z]
   switch (what) {
     case 'step': {
+      if (useGame.getState().place === 'square') return stepOutside(player.x, player.z, smooth(player.speed, 0.4, 2.6), 1)
       const stone = Math.abs(player.x - DOOR[0]) < 0.75 && player.z > 2.35
       const rug = Math.abs(player.x) < 1.1 && Math.abs(player.z - 0.74) < 0.75
       const at: Place = [player.x, 0.05, player.z]
@@ -49,6 +82,24 @@ function answer(what: Pulse): void {
       if (!stone && Math.random() < 0.035) shot(any(Math.random(), 'creak-1', 'creak-2'), { at, gain: 0.34, rate: around(1, 0.12) })
       return
     }
+    // Bram. Across the fields and through a window it is the old sound of his anvil. Beside him one hears the edge of it, too.
+    case 'blow':
+    case 'blowSoft': {
+      const hard = what === 'blow'
+      const [name, near]: [SoundName, number] = hard ? ['anvil-near', 0.75] : ['anvil-soft', 0.8]
+      if (out > 0.5) shot(name, { at: ANVIL, side: 'out', near: 3, gain: near, rate: around(1, 0.012) })
+      else shot('anvil', { at: VILLAGE, near: 3, gain: (hard ? 0.3 : 0.18) * (1 - light.numbers.wind * 0.5), rate: around(hard ? 1 : 1.06, 0.012) })
+      return
+    }
+    case 'smithPump':
+      return void shot('bellows-big', { at: HIDES, side: 'out', near: 2.4, gain: 0.75, rate: around(1, 0.04) })
+    case 'smithHiss':
+      return void shot('quench', { at: TROUGH, side: 'out', near: 2.6, gain: 0.8, rate: around(1, 0.05) })
+    case 'smithDoor':
+      shot('door-open', { at: STAIR, side: 'out', gain: 0.5, rate: 1.12 })
+      return void shot('door-close', { at: STAIR, side: 'out', gain: 0.6, rate: 1.1, delay: 1.25 })
+    case 'smithStep':
+      return stepOutside(bram.x, bram.z, 0.55, 0.86)
     case 'pump':
       return void shot('bellows', { at: [0.9, 0.3, -1.4], gain: 0.7, rate: around(1) })
     case 'splash':
@@ -113,40 +164,47 @@ class Lute {
 export function Sounds() {
   const loops = useMemo(
     () => ({
-      fire: new Loop('fire', { at: FIRE, near: 1.7 }),
-      hiss: new Loop('hiss', { at: FIRE, near: 1.5 }),
-      sing: new Loop('hiss', { at: POT_AT, near: 1.3, dull: 3200 }),
-      simmer: new Loop('simmer', { at: POT_AT, near: 1.4 }),
-      boil: new Loop('boil', { at: POT_AT, near: 1.6 }),
-      still: new Loop('simmer', { at: [STILL[0], STILL[1] + 0.35, STILL[2]], near: 0.9 }),
-      trickle: new Loop('pour', { at: [STILL[0], STILL[1] + 0.1, STILL[2] - 0.5], near: 0.9 }),
-      pour: new Loop('pour', { at: FUNNEL, near: 1.4 }),
-      grind: new Loop('grind', { at: MORTAR, near: 1.4 }),
-      purr: new Loop('purr', { at: [0, 0.15, 0], near: 0.8 }),
-      glassWest: new Loop('rain-glass', { bus: 'weather', at: WEST, near: 2.2 }),
-      glassNorth: new Loop('rain-glass', { bus: 'weather', at: NORTH, near: 1.5 }),
+      fire: new Loop('fire', { side: 'in', at: FIRE, near: 1.7 }),
+      hiss: new Loop('hiss', { side: 'in', at: FIRE, near: 1.5 }),
+      sing: new Loop('hiss', { side: 'in', at: POT_AT, near: 1.3, dull: 3200 }),
+      simmer: new Loop('simmer', { side: 'in', at: POT_AT, near: 1.4 }),
+      boil: new Loop('boil', { side: 'in', at: POT_AT, near: 1.6 }),
+      still: new Loop('simmer', { side: 'in', at: [STILL[0], STILL[1] + 0.35, STILL[2]], near: 0.9 }),
+      trickle: new Loop('pour', { side: 'in', at: [STILL[0], STILL[1] + 0.1, STILL[2] - 0.5], near: 0.9 }),
+      pour: new Loop('pour', { side: 'in', at: FUNNEL, near: 1.4 }),
+      grind: new Loop('grind', { side: 'in', at: MORTAR, near: 1.4 }),
+      purr: new Loop('purr', { side: 'in', at: [0, 0.15, 0], near: 0.8 }),
+      glassWest: new Loop('rain-glass', { side: 'in', bus: 'weather', at: WEST, near: 2.2 }),
+      glassNorth: new Loop('rain-glass', { side: 'in', bus: 'weather', at: NORTH, near: 1.5 }),
       roof: new Loop('rain-roof', { bus: 'weather' }),
       wind: new Loop('wind', { bus: 'weather' }),
       birds: new Loop('birds', { at: VILLAGE, near: 3 }),
       crickets: new Loop('crickets', { at: VILLAGE, near: 3 }),
       voices: new Loop('voices', { at: VILLAGE, near: 3 }),
+      // The square.
+      forge: new Loop('fire', { at: COALS, side: 'out', near: 1.7, dull: 2600 }),
+      stones: new Loop('rain-stone', { bus: 'weather', side: 'out' }),
+      eavesHome: new Loop('eaves', { bus: 'weather', side: 'out', at: [-1.2, 0.1, 4.5], near: 1.5 }),
+      eavesSmithy: new Loop('eaves', { bus: 'weather', side: 'out', at: [-2.7, 0.1, 12.4], near: 1.5 }),
+      linden: new Loop('leaves', { bus: 'weather', side: 'out', at: LINDEN, near: 6 }),
+      birdsWest: new Loop('birds', { side: 'out', at: [TREES[5]!.x, 5, TREES[5]!.z], near: 5 }),
     }),
     [],
   )
-  const life = useMemo(() => ({ chimney: null as Chimney | null, lute: new Lute(), time: null as number | null, forge: 9, looks: false, greeted: -60, forward: new THREE.Vector3() }), [])
+  const life = useMemo(() => ({ chimney: null as Chimney | null, lute: new Lute(), time: null as number | null, drop: 3, creak: 6, shut: null as number | null, looks: false, greeted: -60, forward: new THREE.Vector3() }), [])
 
   useEffect(() => {
     let gone = false
     const stop = whenSound((d) => {
       void (async () => {
-        for (const name of SOON) if (!gone) await load(name, d.ctx)
+        for (const name of [...SOON, ...OUTDOORS]) if (!gone) await load(name, d.ctx)
       })()
     })
     const quiet = onPulse(answer)
     const thunder = onThunder(({ wait, far, x, z }) => {
       const loud = Math.min(1, 1.5 / (far + 0.6))
       // Near thunder cracks. Far thunder has lost everything but its rumble on the way.
-      shot(far < 2.4 ? 'thunder-near' : 'thunder-far', { bus: 'weather', at: [x * 3, 3, z * 3], near: 6, gain: far < 2.4 ? 0.55 + loud * 0.45 : 0.35 + loud * 0.65, rate: around(far < 2.4 ? 1 : 0.86, 0.06), dull: 6200 / (0.7 + far), delay: wait })
+      shot(far < 2.4 ? 'thunder-near' : 'thunder-far', { bus: 'weather', at: [x * 3, 3, z * 3], near: 6, gain: far < 2.4 ? 0.55 + loud * 0.45 : 0.35 + loud * 0.65, rate: around(far < 2.4 ? 1 : 0.86, 0.06), dull: (6200 * (1 + out * 1.4)) / (0.7 + far), delay: wait })
     })
     const pages = useGame.subscribe((s, before) => {
       if (s.ledger !== before.ledger) shot(any(Math.random(), 'page-1', 'page-2', 'page-3'), { gain: s.ledger ? 0.6 : 0.4, rate: around(s.ledger ? 1 : 0.85) })
@@ -158,6 +216,10 @@ export function Sounds() {
         shot('door-close', { at: DOOR, gain: 0.7, delay: 1.5 })
       }
       if (!s.reply && before.reply && s.phase === 'play') shot('door-close', { at: DOOR, gain: 0.5, delay: 0.4 })
+      // Out and in again. The latch falls when he is through.
+      if (s.passing && !before.passing) shot('door-open', { at: DOOR, gain: 0.6, rate: around(1, 0.04) })
+      if (!s.passing && before.passing && s.phase === 'play') shot('door-close', { at: DOOR, gain: 0.6, rate: around(1, 0.04) })
+      if (s.talk !== before.talk && s.talk) shot(before.talk ? any(Math.random(), 'page-1', 'page-2', 'page-3') : 'paper', { gain: before.talk ? 0.28 : 0.5, rate: around(1.1) })
     })
     return () => {
       gone = true
@@ -172,7 +234,15 @@ export function Sounds() {
     const dt = Math.min(frame, 0.2)
     camera.getWorldDirection(life.forward)
     listenFrom(d, camera.position, life.forward)
-    const { brewery, world, phase, rest, station } = useGame.getState()
+    const { brewery, world, phase, rest, station, place, passing } = useGame.getState()
+    // While the door stands open one hears a little of both.
+    const beyond = place === 'square' ? 1 : 0
+    const ears = passing && passing !== place ? 0.4 + beyond * 0.2 : beyond
+    out = life.time === null || Math.abs(ears - out) < 0.002 ? ears : out + (ears - out) * (1 - Math.exp(-7 * dt))
+    setOutside(d, out)
+    /** From how it is inside to how it is outside. */
+    const both = (inside: number, outside: number) => inside + (outside - inside) * out
+    const between3 = (inside: Place, outside: Place): Place => [both(inside[0], outside[0]), both(inside[1], outside[1]), both(inside[2], outside[2])]
     const { cauldron: pot, alembic: still } = brewery
     const { rain, thunder, wind: blows } = light.numbers
 
@@ -194,10 +264,18 @@ export function Sounds() {
 
     // The weather. Whoever bends over a pot listens to the pot, so it steps back a little.
     const far = station ? 0.62 : 1
+    const roofed = underRoof(player.x, player.z)
     loops.glassWest.set(d, rain * 0.9 * far, dt)
     loops.glassNorth.set(d, rain * 0.6 * far, dt)
-    loops.roof.set(d, rain ** 1.3 * 0.75 * far, dt)
-    loops.wind.set(d, blows ** 1.4 * (0.45 + wind.gust * 0.6) * far, dt)
+    loops.roof.set(d, both(rain ** 1.3 * 0.75 * far, rain ** 1.3 * 0.5 * roofed), dt)
+    loops.wind.set(d, both(blows ** 1.4 * (0.45 + wind.gust * 0.6) * far, blows ** 1.2 * (0.35 + wind.gust * 0.65)), dt)
+    const hushed = out > 0.01 ? 1 : 0
+    loops.stones.set(d, hushed * rain ** 0.9 * (1 - roofed * 0.45), dt)
+    // A roof goes on dripping for a while after the rain.
+    const runs = Math.max(rain, world.damp * 0.4)
+    loops.eavesHome.set(d, hushed * runs * 0.9, dt, { rate: 0.85 + runs * 0.2 })
+    loops.eavesSmithy.set(d, hushed * runs * 0.9, dt, { rate: 0.8 + runs * 0.2 })
+    loops.linden.set(d, hushed * (0.10 + blows * 0.95) * (0.55 + wind.gust * 0.75), dt)
     life.chimney ??= new Chimney(d, FLUE)
     life.chimney.set(wind.gust)
     if (thunder > 0.02) {
@@ -210,18 +288,35 @@ export function Sounds() {
     const outdoors = (1 - rain) * (1 - blows * 0.6)
     const between = (from: number, to: number, soft = 0.8) => smooth(hour, from - soft, from + soft) * (1 - smooth(hour, to - soft, to + soft))
     const heard = phase === 'title' ? 0 : 1
-    loops.birds.set(d, heard * outdoors * (between(5.4, 19.4) * 0.5 + between(4.9, 7.6) * 0.45), dt)
-    loops.crickets.set(d, heard * outdoors * Math.max(smooth(hour, 20.2, 21.8), 1 - smooth(hour, 3.6, 5)) * 0.85, dt)
-    loops.voices.set(d, heard * outdoors * between(8, 19) * 0.85, dt)
-    life.forge -= dt
-    if (life.forge < 0) {
-      life.forge = 11 + Math.random() * 22
-      // Bram strikes, turns the iron, and strikes again.
-      if (heard && !rest && hour > 7.6 && hour < 18.4) for (let i = 0, n = 3 + Math.floor(Math.random() * 5); i < n; i++) shot('anvil', { at: VILLAGE, near: 3, gain: (i % 2 ? 0.18 : 0.30) * (1 - blows * 0.5), rate: i % 2 ? 1.06 : 1, delay: i * 0.58 + Math.random() * 0.05 })
-    }
+    const sings = heard * outdoors * (between(5.4, 19.4) * 0.5 + between(4.9, 7.6) * 0.45)
+    loops.birds.set(d, sings * both(1, 4.4), dt, { at: between3(VILLAGE, LINDEN) })
+    loops.birdsWest.set(d, hushed * sings * 2, dt, { rate: 0.93 })
+    loops.crickets.set(d, heard * outdoors * Math.max(smooth(hour, 20.2, 21.8), 1 - smooth(hour, 3.6, 5)) * both(0.85, 3.6), dt, { at: between3(VILLAGE, MEADOW) })
+    loops.voices.set(d, heard * outdoors * between(8, 19) * both(0.85, 3.6), dt, { at: between3(VILLAGE, DOWN_THERE) })
+    // His fire: a low murmur, and a roar as long as the bellows blow.
+    loops.forge.set(d, hushed * forgeAt(hour) * (0.85 + smith.blown * 1.1), dt, { rate: 0.74 + smith.blown * 0.14, dull: 1500 + smith.blown * 2600 })
+    if (out > 0.5) {
+      // Far down in the well a drop falls. In the wind its rope and the signs over the doors complain.
+      if ((life.drop -= dt) < 0) {
+        life.drop = 2.5 + Math.random() * 6
+        shot(any(Math.random(), 'well-1', 'well-2'), { at: SHAFT, side: 'out', near: 1.3, gain: 0.6, rate: around(1, 0.06) })
+      }
+      if ((life.creak -= dt * (0.15 + wind.gust * 1.6)) < 0) {
+        life.creak = 5 + Math.random() * 9
+        shot(any(Math.random(), 'creak-1', 'creak-2'), { at: Math.random() < 0.5 ? SHAFT : [DOOR[0], 2.6, DOOR[2] + 1], side: 'out', gain: 0.2 + wind.gust * 0.25, rate: around(1.7, 0.15) })
+      }
+      // The shutters come down with a groan and close with a bang.
+      const shut = smith.shut
+      if (life.shut !== null && Math.abs(shut - life.shut) < 0.2) {
+        if (shut !== life.shut && (life.shut === 0 || life.shut === 1)) shot('creak-2', { at: SHUTTERS, side: 'out', gain: 0.8, rate: 0.55, near: 1.8 })
+        if (shut === 1 && life.shut < 1) shot('door-close', { at: SHUTTERS, side: 'out', gain: 0.95, rate: 0.72, near: 2 })
+        if (shut === 0 && life.shut > 0) shot('log', { at: SHUTTERS, side: 'out', gain: 0.7, rate: 0.7, near: 2 })
+      }
+      life.shut = shut
+    } else life.shut = null
     const n = life.time === null || rest || !heard ? 0 : strokes(life.time, world.time)
     life.time = world.time
-    for (let i = 0; i < n; i++) shot('bell', { at: VILLAGE, near: 3, gain: 0.6 * (1 - blows * 0.4), delay: i * 2.1 + Math.floor(i / 3) * 2 })
+    for (let i = 0; i < n; i++) shot('bell', { ...(out > 0.5 ? { at: BELLS, near: 15, gain: 0.8 * (1 - blows * 0.4) } : { at: VILLAGE, near: 3, gain: 0.6 * (1 - blows * 0.4) }), delay: i * 2.1 + Math.floor(i / 3) * 2 })
 
     // The cat.
     loops.purr.set(d, cat.purrs ? 0.95 : 0, dt, { at: [cat.x, cat.y, cat.z] })

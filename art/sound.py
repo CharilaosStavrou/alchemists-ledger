@@ -125,6 +125,54 @@ def bellows():
     creak = sum(np.sin(2 * np.pi * f * t * (1 + .05 * np.sin(t * 40))) for f in (310, 465, 702)) * np.exp(-((t - .05) / .035) ** 2) * .22
     return ends(y * .5 + creak, .004, .08)
 
+def leaves():
+    """Wind in a linden: thousands of leaves that touch. Broad and soft, it swells and sinks, and now and then a twig ticks."""
+    n = 14 * SR; r = np.random.default_rng(41); f = np.fft.rfftfreq(n, 1 / SR)
+    low, high = hiss(14, 1300, 1.3, 42, .22), hiss(14, 4200, .9, 43, .35)
+    swell = np.fft.irfft(np.fft.rfft(r.normal(0, 1, n)) * (f < .5), n); swell = np.clip(1 + .30 * swell / swell.std(), .35, 1.8)
+    return (low * .55 + high * .38 * swell) * swell
+
+def patter():
+    """Water that runs off a roof: single heavy drops on wet stones, each with its small splash."""
+    n = 11 * SR; r = np.random.default_rng(51); y = np.zeros(n)
+    for _ in range(11 * 26):
+        f, m = r.uniform(900, 2600), int(r.uniform(.02, .05) * SR); t = np.arange(m) / SR
+        k = r.normal(0, 1, m) * np.exp(-t * r.uniform(120, 260)); k = tone(np.concatenate([k, np.zeros(400)]), f * .6, f * 3.2)[:m]
+        b = bubble(r.uniform(700, 1900), .5, .2)[:m]; k[:len(b)] += b * r.uniform(0, .8)
+        i = (r.integers(n) + np.arange(m)) % n; y[i] += k * r.uniform(.2, 1) ** 1.5
+    return y + hiss(11, 3600, 1.0, 52, .2) * .035
+
+def well(f, seed):
+    """A drop that falls far down into the dark, and what the round wall makes of it."""
+    x = drip(f, seed); return ends(tone(room(np.concatenate([x, np.zeros(int(.3 * SR))]), .95, .75, 2600, seed + 3), 160, 5200)[:int(2.3 * SR)], .001, .7)
+
+def big_bellows():
+    """Two hides as tall as a man: the lever creaks, the air goes out in one long breath, and the coals roar with it."""
+    n = int(1.75 * SR); t = np.arange(n) / SR
+    out, back = np.exp(-np.abs((t - .62) / .38) ** 2.6), np.exp(-((t - 1.38) / .16) ** 2) * .30
+    y = hiss(1.75, 420, 1.3, 61, .30) * out + hiss(1.75, 1500, 1.0, 62, .3) * out * .28 + hiss(1.75, 1100, 1.0, 63, .3) * back + hiss(1.75, 130, .8, 64, .5) * out * .55
+    for at, loud, f0 in ((.10, .5, 205), (1.12, .35, 260)):
+        w = np.exp(-((t - at) / .075) ** 2) * loud; y += w * sum(np.sin(2 * np.pi * f0 * k * t * (1 + .03 * np.sin(t * 52))) / k ** .8 for k in (1, 1.52, 2.31, 3.4))
+    return ends(tone(y, 60, 4200), .01, .2)
+
+def quench():
+    """Hot iron goes into the trough: a gulp, a scream of steam, and bubbles until it is black."""
+    n = int(2.6 * SR); t = np.arange(n) / SR; y = np.zeros(n)
+    splash = load('water/water-splash-slime-sfx/splash_07.ogg')[:int(.6 * SR)]; y[:len(splash)] += splash * .55
+    y += hiss(2.6, 5200, 1.1, 71, .30, 26) * .16 * np.minimum(1, t / .03) * (np.exp(-t * 2.1) + .25 * np.exp(-t * .9)) + hiss(2.6, 900, 1.2, 72, .5) * .14 * np.exp(-t * 2.6)
+    b = bubbling(2.6, 70, 260, 1500, .10, 73); return ends(y + b * np.exp(-t * 1.5), .002, .5)
+
+def strike(rate, bright, seconds):
+    """The anvil from two steps away. The same blow that is heard across the fields, with the edge that the distance takes off, and the long ring of the horn."""
+    x = load('anvil/blacksmithhammer.wav'); at = np.arange(0, len(x) - 1, rate); x = np.interp(at, np.arange(len(x)), x)
+    ring = load('anvil/forger_0.ogg', .635, 2.4); at = np.arange(0, len(ring) - 1, rate); ring = np.interp(at, np.arange(len(ring)), ring)
+    n = int(seconds * SR); y = np.zeros(n); y[:min(n, len(x))] += x[:n] / np.abs(x).max(); ring = ring[:n]; y[:len(ring)] += ring / np.abs(ring).max() * bright
+    return ends(room(tone(y, 180, 9000), .22, .16, 3800)[:n], .0005, .4)
+
+def mud(n):
+    """A boot in wet earth: soft and low, and it lets go with a small smack."""
+    x = tone(load(f'mud/mud_{n}.ogg'), 70, 2600, ((180, 1.0, 5),)); return trim(x[:int(.42 * SR)], -38)
+
 stone = lambda *names: [load(f'steps/Fantozzi-footsteps/Fantozzi-footsteps/ogg/Fantozzi-Stone{n}.ogg') for n in names]
 W, M, R = 'misc/sfx_100_v2/sfx100v2', 'misc2/100-CC0-SFX_0', 'rpg2/rpg_sound_pack'
 V = 'various/sounds_8'
@@ -152,6 +200,17 @@ SOUNDS = {
     'voices': ('loop', -32, lambda: even(loop(tone(room(load('crowd/crowd_shouting_0.ogg', 1, 26), .8, .5, 900)[:25 * SR], 170, 620), 3), 2, .8)),
     'anvil': ('shot', -6, lambda: tone(room(load('anvil/blacksmithhammer.wav'), .5, .28, 2200)[:int(1.4 * SR)], 350, 3000)),
     'bell': ('shot', -6, bell),
+    # The square, heard from inside it.
+    'rain-stone': ('loop', -25, lambda: even(loop(tone(load('rain/Rain_OGG/1.ogg', .5, 26.5), 240, None, ((3200, 1.4, 4),)), 2), 3, .8)),
+    'eaves': ('loop', -28, patter),
+    'leaves': ('loop', -28, leaves),
+    'anvil-near': ('shot', -3, lambda: strike(1.0, .42, 1.7)),
+    'anvil-soft': ('shot', -7, lambda: strike(1.06, .26, 1.3)),
+    'bellows-big': ('shot', -7, big_bellows),
+    'quench': ('shot', -6, quench),
+    **{f'well-{i + 1}': ('shot', -10, (lambda f, s: lambda: well(f, s))(f, i + 7)) for i, f in enumerate((620, 780))},
+    **{f'step-mud-{i + 1}': ('shot', -10, (lambda n: lambda: mud(n))(n)) for i, n in enumerate(('06', '08', '02'))},
+    'step-wet': ('shot', -14, lambda: trim(tone(load('mud/mud_09.ogg'), 900, 7500)[:int(.4 * SR)], -38)),
     # Hands and feet.
     **{f'step-wood-{i}': ('shot', -10, (lambda i: lambda: trim(tone(load(f'{W}_footstep_wood_0{i}.ogg'), 60, 5500, ((110, .8, 3),)), -44))(i)) for i in (1, 2, 3, 4)},
     **{f'step-stone-{i + 1}': ('shot', -12, (lambda n: lambda: trim(tone(stone(n)[0], 80, 7000), -44))(n)) for i, n in enumerate(('L1', 'R1', 'L2'))},

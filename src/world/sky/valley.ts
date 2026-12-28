@@ -66,13 +66,18 @@ function paint(): Valley {
     const line = ridge(r, base, high, 0.5)
     const tops = ridge(r, 0, 0.05, 0.02)
     both(strip((a) => line(a) + Math.abs(Math.sin(a * 9.7)) * 0.10 + Math.abs(tops(a * 7)) * 0.7), rgb(colour), distance)
-    // Clumps of trees give the slopes a grain.
-    for (let i = 0; i < 1500; i++) {
-      const a = between(-180, 180)
-      const down = between(0.1, 1.5)
-      const size = between(0.06, 0.17)
-      const k = between(0.68, 1.14)
-      both((c) => { c.beginPath(); c.ellipse(xOf(a), yOf(line(a) - down), size * PX * 1.7, size * PY, 0, 0, 7); c.fill() }, rgb(colour, k), distance)
+    // Clumps of trees give the slopes a grain: each with a dark foot and a crown in the light. What lies higher is painted first.
+    const slope = ridge(r, 0, 1, 0.3)
+    const clumps = Array.from({ length: 2600 }, () => [between(-180, 180), between(-0.02, 1.5), between(0.05, 0.15)] as const).sort((a, b) => a[1] - b[1])
+    for (const [a, down, size] of clumps) {
+      const [x, y] = [xOf(a), yOf(line(a) - down)]
+      // Where the hill turns away from the light, the wood is darker.
+      const k = between(0.84, 1.12) * (1 + 0.16 * Math.tanh(slope(a * 1.7 + down * 6)))
+      both((c) => { c.beginPath(); c.ellipse(x, y, size * PX * 1.6, size * PY, 0, 0, 7); c.fill() }, rgb(colour, k * 0.70), distance)
+      land.fillStyle = rgb(colour, k * 1.08)
+      land.beginPath()
+      land.ellipse(x - size * PX * 0.25, y - size * PY * 0.34, size * PX * 1.15, size * PY * 0.62, 0, 0, 7)
+      land.fill()
     }
   }
 
@@ -90,16 +95,40 @@ function paint(): Valley {
       c.moveTo(xOf(a), yOf(up)); c.lineTo(xOf(a + wide), yOf(up + 0.03)); c.lineTo(xOf(a + wide + slant), yOf(up - tall)); c.lineTo(xOf(a + slant), yOf(up - tall - 0.03))
       c.fill()
     }, rgb(crops[Math.floor(r() * crops.length)]!, between(0.82, 1.08)), 0.32 - depth * 0.3)
+    // Furrows in some of them, and a hedge along the far side of most.
+    if (r() < 0.5) {
+      land.lineWidth = Math.max(0.5, 0.012 * PY * (1 + depth * 5))
+      land.strokeStyle = `rgb(60 52 28 / ${0.10 + depth * 0.14})`
+      land.beginPath()
+      for (let n = 1, rows = Math.round(wide * 2.2); n < rows; n++) {
+        land.moveTo(xOf(a + (wide * n) / rows), yOf(up + 0.02))
+        land.lineTo(xOf(a + (wide * n) / rows + slant), yOf(up - tall))
+      }
+      land.stroke()
+    }
+    for (let n = 0, bushes = r() < 0.75 ? Math.round(wide * 5) : 0; n < bushes; n++) {
+      const [x, s] = [xOf(a + (wide * (n + r())) / bushes), between(0.05, 0.10) * PY * (1 + depth * 3.2)]
+      const y = yOf(up + 0.02)
+      both((c) => { c.beginPath(); c.ellipse(x, y - s * 0.4, s * 1.3, s, 0, 0, 7); c.fill() }, rgb([58, 72, 36], between(0.8, 1.1)), 0.30 - depth * 0.28)
+      land.fillStyle = rgb([98, 112, 56], between(0.85, 1.1))
+      land.beginPath()
+      land.ellipse(x - s * 0.2, y - s * 0.8, s * 0.85, s * 0.5, 0, 0, 7)
+      land.fill()
+    }
   }
 
   const tree = (a: number, up: number, size: number, distance: number, pine = false) => {
     const [x, y, s] = [xOf(a), yOf(up), size * PY]
     both((c) => c.fillRect(x - s * 0.04, y - s * 0.4, s * 0.08, s * 0.42), rgb([70, 54, 38]), distance)
     const leaf: Paint = pine ? [52, 72, 48] : [84, 100, 50]
-    for (let i = 0; i < (pine ? 5 : 15); i++) {
-      const k = between(0.66, 1.2)
+    for (let i = 0; i < (pine ? 5 : 26); i++) {
       if (pine) both((c) => { c.beginPath(); c.moveTo(x, y - s * (0.45 + i * 0.13)); c.lineTo(x - s * (0.26 - i * 0.045), y - s * (0.12 + i * 0.14)); c.lineTo(x + s * (0.26 - i * 0.045), y - s * (0.12 + i * 0.14)); c.fill() }, rgb(leaf, 0.8 + i * 0.07), distance)
-      else both((c) => { c.beginPath(); c.arc(x + between(-0.27, 0.27) * s, y - s * between(0.42, 0.88), s * between(0.10, 0.19), 0, 7); c.fill() }, rgb(leaf, k), distance)
+      else {
+        // From below upward, and lighter the higher: so the crown is round.
+        const high = i / 25
+        const [bx, by, size] = [x + between(-0.30, 0.30) * s * (1 - high * 0.45), y - s * (0.38 + high * 0.52 + between(-0.04, 0.04)), s * between(0.09, 0.17)]
+        both((c) => { c.beginPath(); c.arc(bx, by, size, 0, 7); c.fill() }, rgb(leaf, 0.56 + high * 0.72 + between(-0.08, 0.08)), distance)
+      }
     }
   }
 
@@ -130,6 +159,13 @@ function paint(): Valley {
       c.lineTo(x + w / 2 + over, y - h + over)
       c.fill()
     }, rgb(straw, between(0.8, 1.08)), distance)
+    // The eaves throw a shadow on the wall, and the ridge catches the light.
+    land.fillStyle = 'rgb(30 24 20 / 0.34)'
+    land.fillRect(x - w / 2, y - h + over * 0.4, w, h * 0.16)
+    if (!gable) {
+      land.fillStyle = 'rgb(255 240 210 / 0.16)'
+      land.fillRect(x - w / 2 + s * 0.10, y - h - roof * 0.8, w - s * 0.2, roof * 0.16)
+    }
     both((c) => c.fillRect(x + w * between(-0.3, 0.3), y - h - roof * 1.12, s * 0.11, roof * 0.6), rgb([126, 116, 104]), distance)
     for (let i = 0; i < 2; i++) window_(x + (i - 0.5) * w * 0.46, y - h * 0.62, s * 0.13, s * 0.15, r() < lit ? between(0.65, 1) : 0)
   }
@@ -163,6 +199,27 @@ function paint(): Valley {
     land.lineWidth = w * PY
     land.stroke()
   }
+
+  // Nothing out there is one even colour. Fine grain, and larger patches that lie flat on the ground, the flatter the farther.
+  const picture = land.getImageData(0, 0, W, H)
+  const grain = (x: number, y: number) => {
+    const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
+    return v - Math.floor(v)
+  }
+  const patch = (x: number, y: number, n: number) => {
+    const [i, j] = [Math.floor(x), Math.floor(y)]
+    const [u, v] = [x - i, y - j].map((t) => t * t * (3 - 2 * t)) as [number, number]
+    const at = (p: number, q: number) => grain((((i + p) % n) + n) % n, j + q)
+    return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v
+  }
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4
+      if (!picture.data[i + 3]) continue
+      const k = 1 + (patch(x / 16, y / 5, W / 16) - 0.5) * 0.20 + (patch(x / 64, y / 14, W / 64) - 0.5) * 0.22 + (grain(x, y) - 0.5) * 0.10
+      for (let c = 0; c < 3; c++) picture.data[i + c] = picture.data[i + c]! * k
+    }
+  land.putImageData(picture, 0, 0)
 
   const read = (c: Pen) => c.getImageData(0, 0, W, H).data
   const [m, d, l] = [read(far), read(away), read(lights)]

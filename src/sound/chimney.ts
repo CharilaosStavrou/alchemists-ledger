@@ -20,7 +20,7 @@ export class Chimney {
     this.pipes = [new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 300, Q: 9 }), new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 470, Q: 14 })]
     const out = new PannerNode(ctx, { panningModel: 'equalpower', refDistance: 1.6, positionX: at[0], positionY: at[1], positionZ: at[2] })
     for (const p of this.pipes) this.source.connect(p).connect(this.gain)
-    this.gain.connect(out).connect(desk.buses.weather)
+    this.gain.connect(out).connect(desk.walls.in.weather.filter)
     this.source.start()
   }
 

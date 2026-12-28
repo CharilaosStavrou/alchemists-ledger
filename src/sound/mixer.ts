@@ -8,6 +8,8 @@ import files from './files.json'
 
 export type SoundName = keyof typeof files
 export type Bus = 'music' | 'effects' | 'weather'
+/** On which side of the front door a sound is made. The other side hears it through the wall. */
+export type Side = 'in' | 'out'
 interface File {
   bytes: number
   seconds: number
@@ -19,7 +21,12 @@ export interface Desk {
   ctx: BaseAudioContext
   buses: Record<Bus, GainNode>
   master: GainNode
+  walls: Record<Side, Record<'effects' | 'weather', { filter: BiquadFilterNode; gain: GainNode }>>
 }
+
+/** What the wall and a closed door leave of a sound: how much of its strength, and nothing above so many hertz. */
+export const THROUGH: Record<Side, { gain: number; dull: number }> = { in: { gain: 0.34, dull: 620 }, out: { gain: 0.5, dull: 1500 } }
+const OPEN = 20000
 
 /** Works with a real context and, for measuring, with one that only calculates. */
 export function makeDesk(ctx: BaseAudioContext): Desk {
@@ -35,8 +42,34 @@ export function makeDesk(ctx: BaseAudioContext): Desk {
     g.connect(master)
     return g
   }
-  return { ctx, master, buses: { music: bus(), effects: bus(), weather: bus() } }
+  const buses = { music: bus(), effects: bus(), weather: bus() }
+  const wall = (side: Side, to: 'effects' | 'weather') => {
+    const filter = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: side === 'in' ? OPEN : THROUGH.out.dull, Q: 0.3 })
+    const gain = new GainNode(ctx, { gain: side === 'in' ? 1 : THROUGH.out.gain })
+    filter.connect(gain).connect(buses[to])
+    return { filter, gain }
+  }
+  const side = (s: Side) => ({ effects: wall(s, 'effects'), weather: wall(s, 'weather') })
+  return { ctx, master, buses, walls: { in: side('in'), out: side('out') } }
 }
+
+/** Where the ears are: 0 in the workshop, 1 in the square, and between the two while the door stands open. */
+export function setOutside({ ctx, walls }: Desk, outside: number, now = false): void {
+  for (const side of ['in', 'out'] as const) {
+    const here = side === 'out' ? outside : 1 - outside
+    const { gain, dull } = THROUGH[side]
+    const [g, f] = [gain + (1 - gain) * here, dull * (OPEN / dull) ** here]
+    for (const w of Object.values(walls[side])) {
+      if (now) [w.gain.gain.value, w.filter.frequency.value] = [g, f]
+      else {
+        w.gain.gain.setTargetAtTime(g, ctx.currentTime, 0.05)
+        w.filter.frequency.setTargetAtTime(f, ctx.currentTime, 0.05)
+      }
+    }
+  }
+}
+/** Where a sound goes into the desk. Music has no side, and neither has what is meant to be heard the same everywhere. */
+const entry = (d: Desk, bus: Bus, side?: Side): AudioNode => (side && bus !== 'music' ? d.walls[side][bus].filter : d.buses[bus])
 
 /** What an ear hears as half is much less than half. */
 const heard = (v: number): number => v * v
@@ -117,6 +150,7 @@ const panner = (ctx: BaseAudioContext, [x, y, z]: Place, near: number): PannerNo
 
 export interface PlayOptions {
   bus?: Bus
+  side?: Side
   /** Where in the room it comes from. Without a place it is simply there. */
   at?: Place | null
   gain?: number
@@ -129,7 +163,7 @@ export interface PlayOptions {
 }
 
 /** Plays a sound once. */
-export function shot(name: SoundName, { bus = 'effects', at = null, gain = 1, rate = 1, near = 1.4, dull, delay = 0 }: PlayOptions = {}, d = desk): AudioBufferSourceNode | null {
+export function shot(name: SoundName, { bus = 'effects', side, at = null, gain = 1, rate = 1, near = 1.4, dull, delay = 0 }: PlayOptions = {}, d = desk): AudioBufferSourceNode | null {
   if (!d) return null
   const buffer = ready.get(name)
   if (!buffer) return void load(name, d.ctx), null
@@ -138,7 +172,7 @@ export function shot(name: SoundName, { bus = 'effects', at = null, gain = 1, ra
   let end: AudioNode = source.connect(new GainNode(ctx, { gain }))
   if (dull) end = end.connect(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: dull, Q: 0.3 }))
   if (at) end = end.connect(panner(ctx, at, near))
-  end.connect(d.buses[bus])
+  end.connect(entry(d, bus, side))
   source.start(ctx.currentTime + delay)
   return source
 }
@@ -174,7 +208,7 @@ export class Loop {
       let end: AudioNode = this.source.connect(this.gain).connect(this.filter)
       const spot = at ?? this.options.at
       if (spot) end = end.connect((this.place = panner(ctx, spot, this.options.near ?? 1.4)))
-      end.connect(d.buses[this.options.bus ?? 'effects'])
+      end.connect(entry(d, this.options.bus ?? 'effects', this.options.side))
       // Not all from the first sample, or two that belong together would walk in step.
       this.source.start(0, loopStart + Math.random() * (loopEnd - loopStart))
     }

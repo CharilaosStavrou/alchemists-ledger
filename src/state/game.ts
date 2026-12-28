@@ -4,19 +4,22 @@ import { BALANCE } from '../data/balance'
 import * as alembic from '../sim/alembic'
 import { feedFire, newBrewery, setToDry, stepBrewery, type Brewery } from '../sim/brewery'
 import * as cauldron from '../sim/cauldron'
-import { hoursIn, nextTime } from '../sim/day'
+import { hoursIn, nextTime, partOf } from '../sim/day'
 import { smooth } from '../sim/maths'
 import { scoreBrew, type BrewReport } from '../sim/scoring'
 import type { Outside } from '../sim/types'
-import { airOf, gustAt, letWeatherIn, newWorld, passTime, type World } from '../sim/weather'
-import { browserStorage, clearSave, loadSave, olderWorld, storeSave, type SaveData } from '../save/save'
-import { SPAWN, type StationId } from '../world/layout'
+import { airOf, gustAt, letWeatherIn, newWorld, passTime, type Weather, type World } from '../sim/weather'
+import { browserStorage, clearSave, loadSave, olderWorld, storeSave, strangers, type Folk, type SaveData } from '../save/save'
+import { DOOR, isStation, type Nearby, type Place, SPAWN, type StationId } from '../world/layout'
 import { placePlayer, player, pulse } from '../world/runtime'
+import { conversation, type LineId, type Moment, REMEMBERED } from '../world/square/bram/words'
 import type { Hand } from './hand'
-import { deliver, newProgress, noteBrew, readRequests, type Progress, type Reply } from './progress'
+import { deliver, newProgress, noteBrew, readRequests, received, type Progress, type Reply } from './progress'
 
 export type Phase = 'title' | 'intro' | 'play'
 export type LedgerPage = 'recipes' | 'requests' | 'notes'
+/** A line that stands on the screen for a few seconds, and then goes by itself. */
+export type Notice = 'brewLeft' | 'brewBack' | 'doorStuck'
 
 export interface GameState {
   phase: Phase
@@ -25,8 +28,14 @@ export interface GameState {
   /** False once the browser has refused to store the game. */
   saving: boolean
 
-  /** The station within reach, and the one in use. */
-  near: StationId | null
+  /** Where he is, and where he is going through the door. */
+  place: Place
+  passing: Place | null
+  /** The square has been fetched and can be shown. */
+  squareReady: boolean
+
+  /** The station, door or person within reach, and the station in use. */
+  near: Nearby | null
   station: StationId | null
 
   ledger: LedgerPage | null
@@ -40,6 +49,11 @@ export interface GameState {
   /** Sitting by the fire while the hours go by. `spent` counts real seconds. */
   rest: { from: number; until: number; spent: number } | null
 
+  /** What Bram is saying: three lines, and which of them is on the screen. */
+  talk: { lines: readonly LineId[]; at: number } | null
+  folk: Folk
+  notice: Notice | null
+
   /** Cards that wait for the player: the bottled result, the letter back, the closing. */
   result: { report: BrewReport; best: boolean } | null
   reply: Reply | null
@@ -48,7 +62,12 @@ export interface GameState {
 
 const store = browserStorage()
 
-const fresh = (): Pick<GameState, 'progress' | 'hand' | 'brewery' | 'world' | 'rest' | 'result' | 'reply' | 'closing' | 'near' | 'station' | 'ledger'> => ({
+const fresh = (): Pick<GameState, 'progress' | 'hand' | 'brewery' | 'world' | 'rest' | 'result' | 'reply' | 'closing' | 'near' | 'station' | 'ledger' | 'place' | 'passing' | 'talk' | 'folk' | 'notice'> => ({
+  place: 'workshop',
+  passing: null,
+  talk: null,
+  folk: strangers(),
+  notice: null,
   progress: newProgress(),
   hand: null,
   brewery: newBrewery(),
@@ -66,6 +85,7 @@ export const useGame = create<GameState>()(() => ({
   phase: 'title',
   canContinue: loadSave(store) !== null,
   saving: true,
+  squareReady: false,
   settingsOpen: false,
   ...fresh(),
 }))
@@ -74,7 +94,7 @@ const { getState: get, setState: set } = useGame
 
 /** Time stands still while the player is reading. */
 export const isPaused = (s: GameState): boolean =>
-  s.phase !== 'play' || s.ledger !== null || s.settingsOpen || s.result !== null || s.reply !== null || s.closing === 'showing'
+  s.phase !== 'play' || s.ledger !== null || s.settingsOpen || s.result !== null || s.reply !== null || s.closing === 'showing' || s.talk !== null || s.passing !== null || (s.place === 'square' && !s.squareReady)
 
 /** True when walking and looking around are allowed. */
 export const canWalk = (s: GameState): boolean => !isPaused(s) && s.station === null
@@ -95,7 +115,8 @@ const snapshot = (s: GameState): SaveData => ({
   hand: s.hand,
   brewery: s.brewery,
   world: s.world,
-  player: { x: player.x, z: player.z, yaw: player.yaw },
+  player: { x: player.x, z: player.z, yaw: player.yaw, ...(s.place === 'square' ? { place: s.place } : {}) },
+  ...(s.folk.bram.talks > 0 ? { folk: s.folk } : {}),
 })
 
 export function saveNow(): void {
@@ -123,12 +144,12 @@ export function continueGame(): void {
   const save = loadSave(store)
   if (!save) return set({ canContinue: false })
   placePlayer(save.player)
-  set({ ...fresh(), progress: save.progress, hand: save.hand, brewery: save.brewery, world: save.world ?? olderWorld(save.progress), phase: 'play' })
+  set({ ...fresh(), progress: save.progress, hand: save.hand, brewery: save.brewery, world: save.world ?? olderWorld(save.progress), place: save.player.place ?? 'workshop', folk: save.folk ?? strangers(), phase: 'play' })
 }
 
 export function returnToTitle(): void {
   saveNow()
-  set({ phase: 'title', station: null, rest: null, near: null, ledger: null, settingsOpen: false, result: null, reply: null, closing: 'no' })
+  set({ phase: 'title', station: null, rest: null, near: null, ledger: null, settingsOpen: false, result: null, reply: null, closing: 'no', talk: null, passing: null, notice: null, place: 'workshop' })
 }
 
 /* Moving between stations, the Ledger and the settings */
@@ -140,11 +161,19 @@ export function enterStation(id: StationId): void {
   set({ station: id })
 }
 
+/** Whatever is within reach: a station, the door, or Bram. */
+export function use(near: Nearby): void {
+  if (isStation(near)) return enterStation(near)
+  if (!canWalk(get())) return
+  if (near === 'bram') return greetBram()
+  goThrough(near === 'door' ? 'square' : 'workshop')
+}
+
 export const leaveStation = (): void => set({ station: null, rest: null })
 
 export function openLedger(page?: LedgerPage): void {
   const s = get()
-  if (s.phase !== 'play' || s.settingsOpen || s.result || s.reply || s.closing === 'showing') return
+  if (s.phase !== 'play' || s.settingsOpen || s.result || s.reply || s.closing === 'showing' || s.talk || s.passing) return
   set({ ledger: page ?? 'recipes' })
   if (page === 'requests') turnTo('requests')
 }
@@ -159,6 +188,93 @@ export function closeLedger(): void {
 }
 
 export const setSettingsOpen = (open: boolean): void => set({ settingsOpen: open })
+
+/* The door */
+
+/** Something is on the fire or in the still. */
+export const brewing = (s: Pick<GameState, 'brewery'>): boolean => s.brewery.cauldron.charge !== null || s.brewery.alembic.charge !== null
+
+/**
+ * Nobody can watch a pot from across the square. So whoever goes out lifts it off the fire first, and turns the flame of the still down:
+ * until he is back, everything stays exactly as he left it. A cold hearth with nothing in it just burns down, as fires do.
+ */
+export const brewWaits = (s: Pick<GameState, 'brewery' | 'place'>): boolean => s.place === 'square' && brewing(s)
+
+/** Begins the way through the door. The camera and the fade are up to the 3D side, which calls `arrive` in the dark. */
+export function goThrough(to: Place): void {
+  const s = get()
+  if (!canWalk(s) || s.place === to) return
+  if (to === 'square' && !s.squareReady) return set({ notice: 'doorStuck' })
+  set({ passing: to, near: null, notice: null })
+}
+
+export function arrive(): void {
+  const { passing, brewery } = get()
+  if (!passing) return
+  placePlayer(passing === 'square' ? DOOR.outside : DOOR.back)
+  set({ place: passing, notice: brewing({ brewery }) ? (passing === 'square' ? 'brewLeft' : 'brewBack') : null })
+}
+
+export function finishPassing(): void {
+  set({ passing: null })
+  saveNow()
+}
+
+/** The square could not be fetched, and he was last seen in it. He waits by his own fire instead of in the dark. */
+export function stayInside(): void {
+  const s = get()
+  if (s.phase !== 'play' || s.place !== 'square' || s.squareReady) return
+  placePlayer(DOOR.back)
+  set({ place: 'workshop', notice: 'doorStuck' })
+}
+
+export const clearNotice = (): void => set({ notice: null })
+
+/* Bram */
+
+/** What the sky looks like to somebody who stands under it. */
+export function skyNow(world: World): Weather {
+  const air = airOf(world)
+  if (air.thunder > 0.4) return 'storm'
+  if (air.rain > 0.3) return 'rain'
+  if (air.wind > 0.5) return 'wind'
+  if (air.mist > 0.5) return 'mist'
+  return air.cloud > 0.5 ? 'cloudy' : 'clear'
+}
+
+export const momentOf = ({ world, progress, hand, folk }: Pick<GameState, 'world' | 'progress' | 'hand' | 'folk'>): Moment => ({
+  part: partOf(world.time),
+  weather: skyNow(world),
+  wet: world.damp > 0.3,
+  rust: received(progress, 'rustRemover'),
+  carried: hand?.kind === 'bottle' && hand.report.potion === 'rustRemover',
+  fever: progress.requests.feverDraught.fulfilled,
+  tonic: progress.requests.fieldTonic.fulfilled,
+  talks: folk.bram.talks,
+})
+
+export function greetBram(): void {
+  const s = get()
+  if (!canWalk(s) || s.place !== 'square') return
+  set({ talk: { lines: conversation(momentOf(s), s.folk.bram.heard), at: 0 }, notice: null })
+}
+
+/** The next thing he says, or the end of it. */
+export function nextLine(): void {
+  const { talk, folk } = get()
+  if (!talk) return
+  if (talk.at + 1 < talk.lines.length) return set({ talk: { ...talk, at: talk.at + 1 } })
+  set({ talk: null, folk: { bram: { talks: folk.bram.talks + 1, heard: [...folk.bram.heard, ...talk.lines].slice(-REMEMBERED) } } })
+  saveNow()
+}
+
+/** Walks away in the middle of it. It still counts: he has been heard. */
+export function endTalk(): void {
+  const { talk, folk } = get()
+  if (!talk) return
+  set({ talk: null, folk: { bram: { talks: folk.bram.talks + 1, heard: [...folk.bram.heard, ...talk.lines.slice(0, talk.at + 1)].slice(-REMEMBERED) } } })
+  saveNow()
+}
 
 /* Ingredients */
 
@@ -228,8 +344,8 @@ export function potTurnDamper(): void {
 }
 
 /** The wind is at a burning fire for the first time, and nobody has pulled the chain yet: then it is pointed out. */
-export const pointsToChain = ({ world, brewery, station, phase }: GameState): boolean =>
-  phase === 'play' && (station === null || station === 'cauldron') && (world.chain ?? 0) < BALANCE.weather.chainSeconds && !brewery.cauldron.damper && brewery.cauldron.fire > 0.12 && airOf(world).wind > BALANCE.weather.windy
+export const pointsToChain = ({ world, brewery, station, phase, place }: GameState): boolean =>
+  phase === 'play' && place === 'workshop' && (station === null || station === 'cauldron') && (world.chain ?? 0) < BALANCE.weather.chainSeconds && !brewery.cauldron.damper && brewery.cauldron.fire > 0.12 && airOf(world).wind > BALANCE.weather.windy
 
 export function potRemoveLog(): void {
   pulse('unlog')
@@ -341,7 +457,7 @@ function brewed(s: GameState, steps: number, pestle: number): Pick<GameState, 'b
 }
 
 export function advanceBrewery(steps: number, pestle: number): void {
-  if (steps > 0) set((s) => brewed(s, steps, pestle))
+  if (steps > 0) set((s) => (brewWaits(s) ? s : brewed(s, steps, pestle)))
 }
 
 /** A damper that nobody needs any more is opened again. */

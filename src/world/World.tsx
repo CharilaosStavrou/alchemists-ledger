@@ -1,4 +1,6 @@
 import { useMemo } from 'react'
+import { useGame } from '../state/game'
+import { useLoading } from './art/progress'
 import * as THREE from 'three'
 import { Room } from './art/Room'
 import { Cat } from './Cat'
@@ -15,6 +17,9 @@ import { Picture } from './Picture'
 import { DETAIL, QualityControl, useLevel } from './quality'
 import { bare } from './runtime'
 import { Firmament } from './sky/Firmament'
+import { BramLife } from './square/bram/Life'
+import { Doorway } from './square/Doorway'
+import { Square } from './square/Square'
 import { Alembic } from './stations/Alembic'
 import { Bottling } from './stations/Bottling'
 import { Cauldron } from './stations/Cauldron'
@@ -28,6 +33,8 @@ const dark = new THREE.MeshBasicMaterial({ vertexColors: true })
 export function World() {
   const shell = useMemo(buildRoom, [])
   const { motes, picture } = DETAIL[useLevel()]
+  const indoors = useGame((s) => s.place === 'workshop')
+  const village = useLoading((s) => s.village)
   return (
     <>
       <color attach="background" args={['#050608']} />
@@ -36,21 +43,27 @@ export function World() {
       <Anchors />
       <QualityControl />
       <Lights />
-      <Room />
-      <mesh geometry={shell} material={dark} />
-      <WindowLight />
-      {motes > 0 && <DustMotes count={motes} />}
-      <CandleFlames />
-      <Desk />
-      <Mortar />
-      <Cauldron />
-      <Alembic />
-      <Bottling />
-      <Delivery />
-      {!bare && <Fireside />}
-      {!bare && <Cat />}
+      <Doorway />
+      <BramLife />
+      {/* Only one of the two places is drawn. The lamps stay outside both: if one came or went, every material would have to be made anew. */}
+      <group visible={indoors}>
+        <Room />
+        <mesh geometry={shell} material={dark} />
+        <WindowLight />
+        {motes > 0 && <DustMotes count={motes} />}
+        <CandleFlames />
+        <Desk />
+        <Mortar />
+        <Cauldron />
+        <Alembic />
+        <Bottling />
+        <Delivery />
+        {!bare && <Fireside />}
+        {!bare && <Cat />}
+        {!bare && <Moments />}
+      </group>
+      {village && <Square shown={!indoors} />}
       <Alchemist />
-      {!bare && <Moments />}
       {!bare && <Sounds />}
       <GuidingStar />
       {picture && <Picture />}

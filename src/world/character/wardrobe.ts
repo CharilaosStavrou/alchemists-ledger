@@ -35,6 +35,8 @@ const PAINT: Record<string, [name: string, more?: THREE.MeshStandardMaterialPara
   'outfit/pouch': ['leather', { envMapIntensity: 0.55 }],
 }
 
+/** How much of the sky arrives where he stands. Indoors that is part of the room's own light. */
+export const own = { value: 1 }
 /** Where he stands. */
 export const middle = { value: new THREE.Vector3() }
 /** His lap, in the room: where his thighs begin and end while he sits, and how far he has sat down. */
@@ -93,7 +95,7 @@ export function paint(name: string, level: Level): THREE.Material {
   if (name === 'body/lenses') return glassMaterial(false, level)
   const [pictures, more] = PAINT[name] ?? ['leather']
   // Arms and hands reach away from him, the rest hangs round him.
-  const m = movingMaterial(pictures, level, more, undefined, true, /^outfit|hat/.test(name) ? middle : undefined)
+  const m = movingMaterial(pictures, level, more, undefined, true, /^outfit|hat/.test(name) ? middle : undefined, name === 'body/hair' || name === 'body/brows' || name === 'body/lashes' ? undefined : own)
   if (name in OVER_THE_KNEES) drape(m, OVER_THE_KNEES[name]!)
   return m
 }

@@ -5,9 +5,13 @@ import { airOf } from '../../sim/weather'
 import { outsideNow, useGame } from '../../state/game'
 import { useSettings } from '../../state/settings'
 import { useLightning } from './lightning'
-import { setDaylight } from '../art/light'
+import { roomSeen, setDaylight } from '../art/light'
+import { inTheOpen, tinge } from '../art/surfaces'
 import { DETAIL, useLevel } from '../quality'
-import { bare } from '../runtime'
+import { bare, player } from '../runtime'
+import { airNow, getUsedTo, hasVillage, mirrorOf, setAir } from '../square/air'
+import { still } from '../square/Square'
+import { drawSun, forgetSun, setSunDetail } from '../square/sun'
 import { easeLight, emptyLight, lightAt } from './hours'
 import { light, skyNow } from './sky'
 import { blow } from './wind'
@@ -22,10 +26,15 @@ const CLEAR = BALANCE.weather.air.clear
  */
 export function Firmament() {
   const { gl, scene } = useThree()
-  const shadows = DETAIL[useLevel()].shadows > 0
+  const level = useLevel()
+  const shadows = DETAIL[level].shadows > 0
+  useEffect(() => setSunDetail(level === 'low' ? 1024 : 2048), [level])
   const wanted = useMemo(emptyLight, [])
   const strike = useLightning()
-  useMemo(() => prepareBeam(gl), [gl])
+  useMemo(() => {
+    prepareBeam(gl)
+    forgetSun(gl)
+  }, [gl])
   useEffect(() => {
     const { land, marks } = valley()
     skyNow.land.value = land
@@ -35,8 +44,8 @@ export function Firmament() {
     gl.initTexture(marks)
   }, [gl])
 
-  const seen = useMemo(() => ({ first: true }), [])
-  useFrame(({ clock }, frame) => {
+  const seen = useMemo(() => ({ first: true, out: false }), [])
+  useFrame(({ clock, camera }, frame) => {
     const dt = Math.min(frame, 0.1)
     const game = useGame.getState()
     const { phase, world } = game
@@ -53,6 +62,25 @@ export function Firmament() {
     skyNow.drift.value.y += dt * (0.0003 + wind * 0.0011)
     blow(dt, wind, outsideNow(game).gust, useSettings.getState().reducedMotion)
     skyNow.flash.value = strike(dt, thunder, skyNow.flashAt.value)
+    if (play && game.place === 'square' && hasVillage()) {
+      // Under the open sky: no window lets the light in, so sun, moon and shadows are another matter.
+      drawSun(gl, scene, still, light, player, shadows)
+      getUsedTo(camera.position.x, camera.position.z, seen.out ? dt : 99)
+      setAir(light, world, skyNow.flash.value, clock.elapsedTime, seen.out ? dt : 99, useSettings.getState().reducedMotion)
+      mirrorOf(gl).redraw(light, !seen.out)
+      scene.environment = mirrorOf(gl).environment()
+      gl.toneMappingExposure = airNow.exposure
+      seen.out = true
+      inTheOpen.value = 1
+      tinge.value = 0.34
+      skyNow.landAir.value = 0.09
+      return
+    }
+    if (seen.out) scene.environment = roomSeen(gl).environment
+    seen.out = false
+    inTheOpen.value = 0
+    tinge.value = 0.05
+    skyNow.landAir.value = 0
     setDaylight(gl, light, skyNow.flash.value)
     if (shadows && !bare) drawBeam(gl, scene, light)
   }, -2)

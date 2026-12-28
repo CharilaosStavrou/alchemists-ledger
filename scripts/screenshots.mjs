@@ -42,6 +42,15 @@ const scenes = {
   recipes: ledger,
   requests: { ...ledger, ledger: 'requests' },
   notes: { ...ledger, ledger: 'notes', progress: { notes: { feverDraught: { best: 91, brewed: 2 }, fieldTonic: { best: 54, brewed: 1 }, rustRemover: { best: 0, brewed: 0 } } } },
+  // The square. `stand` is where he stands and looks.
+  square: { place: 'square', stand: { x: -0.5, z: 5.9, yaw: Math.PI - 0.02 }, world: outside(15.6, 'clear') },
+  'square-noon': { place: 'square', stand: { x: 0.2, z: 5.9, yaw: Math.PI - 0.3 }, world: outside(12.5, 'clear') },
+  valley: { place: 'square', stand: { x: -7.6, z: 6.6, yaw: Math.PI / 2 }, world: outside(10, 'clear'), at: [[-7.9, 1.9, 5.7], [-20, 1.0, 5], 58] },
+  bram: { place: 'square', stand: { x: -2.3, z: 14.6, yaw: 1.2 }, world: outside(10.4, 'clear'), work: ['anvil', 'hammer', 3, 1.45], at: [[-4.75, 1.56, 13.35], [-6.45, 1.12, 12.3], 44] },
+  talk: { place: 'square', near: 1.2, world: outside(9.4, 'rain'), talk: { lines: ['rainRoof', 'rustWaits', 'bye'], at: 0 } },
+  bench: { place: 'square', stand: { x: -5.2, z: 6.4, yaw: 1.9 }, world: outside(18.9, 'clear'), at: [[-6.95, 1.35, 6.75], [-8.45, 0.86, 8.4], 46] },
+  'square-storm': { place: 'square', stand: { x: 1.2, z: 6.2, yaw: Math.PI + 0.12 }, world: outside(14, 'storm') },
+  'square-night': { place: 'square', stand: { x: 0.6, z: 8.6, yaw: Math.PI / 2 + 0.75 }, world: outside(21.6, 'clear') },
   closing: { closing: 'showing', brewery: pot({ temp: 60, fire: 0.6 }) },
 }
 
@@ -59,6 +68,7 @@ const { later } = JSON.parse(readFileSync(new URL('../src/world/art/files.json',
 await page.setViewportSize({ width: Math.round(width / 4), height: Math.round(height / 4) })
 await page.waitForFunction((n) => performance.getEntriesByType('resource').filter((e) => e.name.includes('/art/fine/')).length >= n, Object.keys(later).length, { timeout: 180_000 })
 await page.waitForTimeout(2000)
+await page.waitForFunction(() => window.ledger.useGame.getState().squareReady, null, { timeout: 120_000 })
 await page.setViewportSize({ width, height })
 const start = await page.evaluate(() => JSON.stringify(window.ledger.useGame.getState()))
 for (const [name, scene] of Object.entries(scenes)) {
@@ -66,17 +76,42 @@ for (const [name, scene] of Object.entries(scenes)) {
   await page.evaluate(
     ([start, scene]) => {
       const { useGame, player, view, closeUp, STATIONS } = window.ledger
-      const { at, ...shown } = scene
+      const { at, stand, near: _near, work: _work, ...shown } = scene
       closeUp.at = at ? { eye: at[0], to: at[1], fov: at[2] } : null
       const clean = JSON.parse(start)
       for (const r of Object.values(clean.progress.requests)) r.read = true
-      const s = scene.station ? STATIONS[scene.station].stand : { x: 0.25, z: 0.95, yaw: 0.62 }
+      const s = stand ? stand : scene.station ? STATIONS[scene.station].stand : { x: 0.25, z: 0.95, yaw: 0.62 }
       Object.assign(player, s)
       Object.assign(view, { yaw: s.yaw, pitch: 0.24, sinceLook: 0 })
       useGame.setState({ ...clean, phase: 'play', ...shown, world: { ...clean.world, ...scene.world }, brewery: { ...clean.brewery, ...scene.brewery }, progress: { ...clean.progress, ...scene.progress } })
     },
     [start, scene],
   )
+  if (scene.near) {
+    // Up to Bram first, wherever his work has taken him, and only then they talk.
+    await page.evaluate(() => window.ledger.useGame.setState({ talk: null }))
+    await page.waitForTimeout(1500)
+    await page.evaluate(([away, talk]) => {
+      const { bram, player, useGame } = window.ledger
+      Object.assign(player, { x: bram.x + away, z: bram.z + 0.4 })
+      useGame.setState({ talk })
+    }, [scene.near, scene.talk])
+  }
+  // In the square nothing but the square, and time for the dark of the door to pass.
+  if (scene.place && !scene.talk) await page.addStyleTag({ content: '.whisper, .hint { display: none !important }' })
+  if (scene.place) await page.waitForFunction(() => Number(document.querySelector('.passage').style.opacity) < 0.01, null, { timeout: 90_000 })
+  // `work` holds Bram at one moment of what he does.
+  await page.evaluate((work) => {
+    const { smith, SPOTS } = window.ledger
+    cancelAnimationFrame(window.holding)
+    if (!work) return
+    const [at, busy, step, since] = work
+    const hold = () => {
+      Object.assign(smith.mind, SPOTS[at], { at, busy, step, since, going: false, way: [], iron: 1 })
+      window.holding = requestAnimationFrame(hold)
+    }
+    hold()
+  }, scene.work)
   // Without a graphics card a frame can take seconds, and the camera needs a few.
   await page.waitForTimeout(name === 'closing' ? 9000 : 4500 * Number(process.env.SCALE ?? 1))
   await page.screenshot({ path: `${folder}/${name}.jpg`, type: 'jpeg', quality: 86 })

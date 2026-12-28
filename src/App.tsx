@@ -11,9 +11,11 @@ import { StationBench } from './ui/Benches'
 import { Hud } from './ui/Hud'
 import { Ledger } from './ui/Ledger'
 import { makePaper } from './ui/paper'
+import { Passage } from './ui/Passage'
 import { SettingsSheet } from './ui/Settings'
 import { ReplySheet, ResultSheet } from './ui/Sheets'
 import { LoadingBar } from './ui/Loading'
+import { Talk } from './ui/Talk'
 import { TitleScreen, Words } from './ui/Title'
 
 const AUTOSAVE_SECONDS = 5
@@ -39,6 +41,12 @@ class Safely extends Component<{ children: ReactNode; failed: () => void }, { br
 }
 
 const Stage = lazy(() => import('./world/Stage'))
+
+/** The dark round the edge of a candlelit room. Under the open sky there is none. */
+function Rim() {
+  const outside = useGame((s) => s.phase === 'play' && s.place === 'square')
+  return <div className={outside ? 'dusk is-outside' : 'dusk'} />
+}
 
 export function App() {
   const [webgl] = useState(hasWebgl)
@@ -85,8 +93,10 @@ export function App() {
           </Suspense>
         </Safely>
       )}
-      <div className="dusk" />
+      <Rim />
+      <Passage />
       <StationBench />
+      <Talk />
       <Hud />
       <TitleScreen />
       <Words />

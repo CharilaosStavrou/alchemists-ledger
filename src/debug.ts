@@ -4,6 +4,10 @@ import { cat } from './world/Cat'
 import { STATIONS } from './world/layout'
 import { deskNow } from './sound/mixer'
 import { strikeNow } from './world/sky/lightning'
-import { closeUp, held, player, view } from './world/runtime'
+import { SPOTS } from './world/square/bram/mind'
+import { bram, closeUp, held, player, view } from './world/runtime'
+import { smith } from './world/square/bram/smith'
+import { openAir } from './world/square/outdoor'
+import { airNow, readMirror } from './world/square/air'
 
-Object.assign(window, { ledger: { useGame, player, view, closeUp, held, STATIONS, cat, strikeNow, deskNow } })
+Object.assign(window, { ledger: { useGame, player, view, closeUp, held, STATIONS, SPOTS, cat, strikeNow, deskNow, bram, smith, openAir, airNow, readMirror } })

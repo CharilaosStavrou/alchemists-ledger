@@ -90,7 +90,9 @@ ul, ol { list-style: none; }
   inset: 0;
   pointer-events: none;
   background: radial-gradient(ellipse at 50% 46%, transparent 52%, rgb(20 9 3 / 0.55) 100%);
+  transition: opacity 0.6s;
 }
+.dusk.is-outside { opacity: 0; }
 
 .layer { position: absolute; inset: 0; pointer-events: none; }
 .layer > * { pointer-events: auto; }
@@ -110,6 +112,8 @@ ul, ol { list-style: none; }
   transition: opacity 0.9s ease;
 }
 .loading.is-done { opacity: 0; pointer-events: none; }
+/* Inside the dark of the door it brings no dark of its own. */
+.loading.is-inner { background: none; }
 .loading .name { font: 400 clamp(1.8rem, 5vw, 3rem) / 1.1 var(--body); color: var(--gold); }
 .loading .what { color: var(--vellum-deep); }
 .loading .bar { width: min(18rem, 60vw); height: 6px; margin-top: 0.4rem; border: 1px solid rgb(0 0 0 / 0.6); border-radius: 3px; background: rgb(0 0 0 / 0.45); box-shadow: 0 0 0 1px rgb(201 154 68 / 0.35); overflow: hidden; }
@@ -274,6 +278,7 @@ html[data-calm] .board.is-fresh { animation: none; }
 
 .prompt {
   position: absolute;
+  touch-action: none;
   left: 0;
   top: 0;
   will-change: transform;
@@ -488,6 +493,31 @@ html[data-calm] .veil.is-late { animation: none; }
 .letter p.signed { margin-top: 0.7rem; text-align: right; color: var(--rubric); font: 400 1.1rem var(--body); }
 .letter .outcome { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid rgb(93 65 41 / 0.35); }
 .seal { position: absolute; right: 1.6rem; top: -1rem; width: 3.6rem; height: 3.6rem; }
+
+/* ---------- Outside ---------- */
+
+/* The moment in the doorway, when the eyes have to get used to the other light. Moved directly, frame by frame. */
+.passage { position: absolute; inset: 0; background: #050403; opacity: 0; pointer-events: none; }
+
+/* What somebody says: a strip of paper below the two of them. */
+.talk-wrap { position: absolute; inset: auto 0 0; display: grid; justify-items: center; padding: 1rem 1rem max(1.6rem, env(safe-area-inset-bottom)); pointer-events: none; filter: drop-shadow(0 8px 18px rgb(0 0 0 / 0.5)); }
+.talk {
+  position: relative;
+  width: min(44rem, 100%);
+  min-height: 9.4rem;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: 1rem 1.7rem 1.1rem;
+  background: var(--paper-image) center / 620px, var(--vellum);
+  color: var(--ink);
+  box-shadow: inset 0 0 40px rgb(120 78 32 / 0.34);
+  border-radius: 4px 6px 5px 7px;
+  pointer-events: auto;
+  animation: lay 0.32s ease-out;
+}
+.talk .who { color: var(--rubric); font: 400 1.2rem / 1.2 var(--body); }
+.talk .line { margin-top: 0.3rem; font-size: 1.2rem; line-height: 1.42; text-wrap: pretty; animation: ink 0.45s ease both; }
+.talk .choices { display: flex; justify-content: end; align-items: center; gap: 0.4rem 1rem; margin-top: 0.6rem; }
 
 /* ---------- Settings ---------- */
 

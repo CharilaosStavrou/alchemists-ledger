@@ -22,7 +22,19 @@ A peaceful 3D medieval game that runs in the browser. You look after a small wor
 |---|---|---|
 | ![Storm](docs/screenshots/storm.jpg) | ![Rain](docs/screenshots/rain.jpg) | ![Rest](docs/screenshots/fireside.jpg) |
 
-Phase 1 is one workshop of 45 m², three ingredients and three potions, playable from start to end. Phase 2 begins with time and weather: a day of 15 minutes, six kinds of weather, sound, and a cat that does as it likes.
+| Outside the door | Bram at his anvil | A talk under his roof |
+|---|---|---|
+| ![The square](docs/screenshots/square.jpg) | ![Bram](docs/screenshots/bram.jpg) | ![A talk](docs/screenshots/talk.jpg) |
+
+| His bench in the evening | A storm in the square | The square at night |
+|---|---|---|
+| ![Bench](docs/screenshots/bench.jpg) | ![Storm outside](docs/screenshots/square-storm.jpg) | ![Night outside](docs/screenshots/square-night.jpg) |
+
+| The square at noon | The valley, from the gate |
+|---|---|
+| ![Noon outside](docs/screenshots/square-noon.jpg) | ![The valley](docs/screenshots/valley.jpg) |
+
+Phase 1 is one workshop of 45 m², three ingredients and three potions, playable from start to end. Phase 2 begins with time and weather: a day of 15 minutes, six kinds of weather, sound, and a cat that does as it likes. Then the door opens: outside lies the first corner of the village square, with the well and the smithy of Bram.
 
 ## Play
 
@@ -30,7 +42,7 @@ Phase 1 is one workshop of 45 m², three ingredients and three potions, playable
 |---|---|---|
 | Walk | `W` `A` `S` `D` or the arrows | Stick on the left |
 | Look around | Click the room, then move the mouse. Or hold and drag | Drag on the right |
-| Use a station | `E` | Use button |
+| Use a station, go through the door, talk to Bram | `E` | Use button |
 | Open the Ledger | `Tab` | Book button |
 | Step back, close, settings | `Esc` | On-screen buttons |
 
@@ -52,7 +64,7 @@ npm run dev
 |---|---|
 | `npm run build` | Checks the types and builds the static site into `dist/` |
 | `npm run preview` | Serves the built site |
-| `npm test` | Unit tests: brewing, scoring, balance, weather, saving, hints, walking, camera and the cat |
+| `npm test` | Unit tests: brewing, scoring, balance, weather, saving, hints, walking inside and outside, camera, the door, the cat, and the day and the words of Bram |
 | `npm run e2e` | Browser tests, including one that plays the whole game. It takes several minutes |
 | `npm run lint` | Lints the code |
 
@@ -68,6 +80,7 @@ Add these to the address. All but `?fps` alone open the workshop at once with a 
 |---|---|
 | `?fps` | Shows frame rate, slowest 1%, draw calls, texture memory and download |
 | `?time=night&weather=storm&fps` | Holds that hour and that weather. `time`: `dawn`, `day`, `noon`, `evening`, `dusk`, `night`, or an hour such as `17.5`. `weather`: `clear`, `cloudy`, `mist`, `wind`, `rain`, `storm` |
+| `?place=smithy&time=noon&weather=rain` | Stands outside: `door`, `smithy`, `well`, `road` or `home`, the last one looking back at the workshop |
 | `&run=60` | Lets the clock run, here sixty times as fast |
 | `?heavy` | Stands where the big window and the hearth are in view together, the most a graphics card gets to draw. `time` and `weather` start here too |
 | `?corner`, `?stand=cauldron` | The same spot by the hearth every time, or a station (`desk`, `shelf`, `mortar`, `cauldron`, `alembic`, `bottling`, `delivery`, `fireside`) |
@@ -79,13 +92,24 @@ Add these to the address. All but `?fps` alone open the workshop at once with a 
 - **The sky** stays clear until your first potion is delivered. After that the weather changes in spells of a few hours, worked out from a seed that is saved, so a saved game goes on with the weather it had.
 - **Rain** makes the firewood damp. Set logs beside the hearth to dry. **Strong wind** pulls the fire up and down. Pull the brass chain beside the pot to half-close the damper; the game points it out the first time. A quality of 100 is possible in every weather, and a test proves it.
 
+## The square
+
+- **Going out.** Walk up to the front door and press `E`. The square is fetched while you are in the workshop, so there is no loading screen, only a blink of darkness.
+- **A brew waits for you.** Whoever goes out lifts the pot off the fire and turns the flame of the still down. Until you are back, everything stays exactly as you left it. The clock and the weather go on, and a hearth without a pot burns down.
+- **The game saves outside as well**, and you wake up where you stood.
+- **Bram** works by day: he heats the iron, blows the bellows, strikes and cools it. The hammer you hear in the workshop is his, blow by blow. In the evening he sits on his bench, or under his roof when it rains. At night the shutters are down. He has 41 things to say, and which ones depends on the hour, the weather, and what became of his Rust Remover.
+- **Why you cannot walk on:** the gate to the valley is shut because of the sheep, a hay cart has lost its wheel in the lane, and the rest of the square is getting new stones.
+- The whole square, as it is planned: [docs/village-plan.png](docs/village-plan.png).
+
 ## How it looks
 
 The workshop is built in Blender from CC0 scans and textures and from shapes made by scripts, see [art/README.md](art/README.md).
 
 - **Light** comes only from what you can see: the fire, the sky in two windows, and the candles. It is baked in three separate layers, so each can still change: the fire flickers, every candle on its own, and the windows follow the hour.
 - **A low sun and the moon** shine through the big window. The patch of light on the floor has the shadow of the lead between the panes, and of whoever walks through it.
-- **Loading** happens in stages. About 24 MB are needed to play. Finer pictures, another 20 MB, follow while you are already walking around, and 4.6 MB of sound after your first click.
+- **Outside, the sun moves.** Its shadows are drawn live, while the light of the sky, the forge and the lamps is baked in three layers, as inside. Rain darkens the stones where the sky reaches them, fills the puddles, and runs off the roofs.
+- **Only one place is on the graphics card.** Shortly after you have gone out, it lets go of the workshop, and the other way round.
+- **Loading** happens in stages. About 24 MB are needed to play. The square (24 MB) and finer pictures (another 20 MB) follow while you are already walking around, and 5.1 MB of sound after your first click.
 - **Detail** has three levels in the settings. Low runs without shadows and after-effects, and does not fetch the finer pictures.
 
 ## How a brew works
@@ -113,6 +137,7 @@ Every balance value is in [`src/data/balance.ts`](src/data/balance.ts). A test t
 | `src/world/art` | Loading, materials and light for the models in `public/art` |
 | `src/world/fx` | Fire, brew, steam, sparks and dust |
 | `src/world/sky` | The light of every hour, the sky, the panes, lightning and wind |
+| `src/world/square` | The village: its plan, its light and weather, what one can walk on, and Bram, with his day in `bram/mind.ts` and his choice of words in `bram/words.ts` |
 | `src/world/cat` | What the cat wants, where its paws go, and how it holds itself |
 | `src/sound` | The mixing desk, and what makes which sound |
 | `art` | Scripts that build those models in Blender. See [art/README.md](art/README.md) |

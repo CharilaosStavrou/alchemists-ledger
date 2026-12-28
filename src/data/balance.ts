@@ -93,6 +93,9 @@ export const BALANCE = {
     restSeconds: 9,
   },
 
+  /** The day of the blacksmith, in hours, and how fast he walks, in metres per second. */
+  bram: { up: 6, starts: 6.7, ends: 18.3, closes: 20.5, bed: 21, walk: 1.05 },
+
   weather: {
     air: {
       clear: { cloud: 0.08, rain: 0, wind: 0.08, mist: 0, thunder: 0 },

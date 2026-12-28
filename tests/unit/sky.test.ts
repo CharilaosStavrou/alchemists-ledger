@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BALANCE } from '../../src/data/balance'
 import { daylight, hoursIn, nextTime, partOf, strokes } from '../../src/sim/day'
 import { newWorld, passTime, WEATHERS } from '../../src/sim/weather'
-import { emptyLight, lightAt } from '../../src/world/sky/hours'
+import { easeLight, emptyLight, lightAt } from '../../src/world/sky/hours'
 import { glowOf, REST_SECONDS } from '../../src/world/sky/flash'
 import { breath } from '../../src/world/sky/wind'
 
@@ -38,6 +38,19 @@ describe('the clock', () => {
 })
 
 describe('the light', () => {
+  it('finds its way to the sun from wherever it was', () => {
+    // At first the light knows no direction at all. It once stayed like that, and the sun stood still.
+    for (const h of [7, 10, 12.5, 16, 19, 23, 3]) {
+      const [now, goal] = [emptyLight(), emptyLight()]
+      lightAt(h, air.clear, goal)
+      easeLight(now, goal, 1)
+      expect(now.from.angleTo(goal.from), String(h)).toBeLessThan(1e-3)
+      lightAt(h + 5, air.clear, goal)
+      for (let i = 0; i < 200; i++) easeLight(now, goal, 0.05)
+      expect(now.from.angleTo(goal.from), `${h} + 5`).toBeLessThan(0.02)
+    }
+  })
+
   it('never jumps, at any hour, in any weather', () => {
     const [a, b] = [emptyLight(), emptyLight()]
     for (const w of WEATHERS)

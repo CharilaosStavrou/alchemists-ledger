@@ -24,6 +24,19 @@ The originals (about 1.5 GB with Blender) are not in this repository.
 | 6 | `pack.mjs` | Compressed meshes (meshopt) and textures (KTX2) |
 | 7 | `publish.mjs` | Copies them to `public/art` and lists their sizes for the loading bar |
 
+The square has its own steps. They need the environment variables `MAKEHUMAN` (the folder with the packs), `ANIMATIONS` (the Quaternius libraries), `ORIGINALS` (Poly Haven), `TEX` (the finished PNG pictures) and `PLAN`:
+
+| Step | Script | Makes |
+|---|---|---|
+| 1 | `node scripts/plan.mjs --json $PLAN` | The plan of the square as numbers, from `src/world/square/plan.ts`. Without `--json` it draws `docs/village-plan.png` |
+| 2 | `village_textures.py` | Cobbles, mud, walls, roofs, leaves and the painted signs |
+| 3 | `village_look.py` | Quick renders of the square from any side |
+| 4 | `bake_village.py` | `village.raw.glb`, its light map, and the round picture that puddles reflect. About 25 minutes at full size |
+| 5 | `smith.py`, then `smith_textures.py`, and `smith_look.py` to judge his face | Bram: `smith.raw.glb` with his clips, and his skin, hair and apron |
+| 6 | `pack.mjs`, `publish.mjs` | The same as for the workshop, into `public/art/village` |
+
+`village.py` models everything that stands in the square. `people.py` (hair, straps, clips) and `drape.py` (cloth) are made for every villager.
+
 Two things do not need Blender, and can be made again on their own:
 
 | Script | Makes |
@@ -46,3 +59,72 @@ The room is cut into chunks, so that what is behind the player costs nothing.
 `pack.mjs` writes the largest pictures twice: at half size into `public/art/tex`, which the game needs to start, and at full size into `public/art/fine`, which it fetches afterwards.
 
 Large surfaces read the light map. Small, dense things (jars, rope, books) carry their light on their vertices. What moves is lit by real lamps of the same strength, and is the only thing drawn into the shadow maps.
+
+## How the light works outside
+
+In the square the sun moves, so its light cannot be baked. Three things are baked, once, and each keeps its own channel: how much **sky** reaches a place, the glow of the **forge**, and the **lamps** with the lit windows. The game gives each the colour and strength of the hour and the weather.
+
+The **sun and the moon** shine live. Their shadow comes from a map of 2048 x 2048 points that covers the whole corner. It is drawn again only when the sun has moved by a seventh of a degree, about three times in a second, and from the simple models in `low/`, so most frames do not pay for it. People have a small map of their own, which follows the player and is drawn in every frame.
+
+**Rain** is not baked either: stones know from the baked sky how open they lie, get dark and shiny there, and stay dry under a roof. Puddles stand where the ground is lowest, which is painted into the ground by `village.py`.
+
+## How to make a villager
+
+Bram was the first. This is what worked, in the order it is done, with the traps he fell into. Copy `smith.py`, `smith_textures.py` and `src/world/square/bram/`, and change what makes the person. A person takes about 4 minutes to build, 6 when the clothes fall anew.
+
+| Step | Where | What to do |
+|---|---|---|
+| 1. Body | top of `smith.py` | Age, weight and muscle of MPFB first. Then single targets, never above 1. Shape the silhouette: one should know the person from thirty metres, by outline alone. Make both halves of the face a little different |
+| 2. Face | `UNITS` in `smith.py` | Six shapes: `blink`, `smile`, `frown`, `raise`, `open`, `round`. Set `k.value = 0` for every new shape: Blender switches them on. The eyes get bones of their own, so that they can look at somebody |
+| 3. Movement | `Mover` in `people.py` | Bring the clips **before** the clothes: these are fitted in the pose `stand`. `heavier()` corrects how a body of this weight stands |
+| 4. Clothes | `drape.py` | See below |
+| 5. Leather, straps, belts | `cloth_of()`, `strap()` | Thickness 4 to 6 mm, with an edge. The picture coordinates are metres divided by the width of the picture, so nothing is stretched. `smith.py` stops when a picture that does not repeat is asked for beyond its border |
+| 6. Hair | `grow()` in `smith.py`, `strands()` and `rounded()` in `people.py` | See below |
+| 7. Pictures | `smith_textures.py` | Skin 2048, leather 1024, hair 1024. The skin starts from a CC0 one, and masks from the model say where hair, dirt and red cheeks go |
+| 8. Look | `smith_look.py` | `face`, `side`, `body stand:0`, `back walk:.3`, `body sit:.2`. Then in the game, at noon, in the evening and by the light of a fire |
+| 9. Hands | `src/world/character/hands.ts` | See below |
+| 10. Day | `bram/mind.ts`, `bram/words.ts` | Pure functions without graphics: where the person is at which hour, and what is said. Both are tested without a browser |
+
+### Cloth
+
+Nothing that is modelled by hand falls like linen. So it is dropped:
+
+1. `sewn()` closes the seams of the bought garment, `finer()` gives it four times the points: one about every 12 mm. Coarser cloth cannot fold.
+2. `linen()` and `woollen()` first even out the weights (`even_weights`). Otherwise a raised arm tears the armpit.
+3. `fit()` pulls the garment to the body in the pose `stand`: 7 mm off the skin on the shoulders, 2 cm below the chest. This is what keeps a shirt from looking like a balloon.
+4. `fall()` lets it grow by 5 to 25 % and drops it onto the body. What is too much goes into folds. Neck, belt and the ends of the sleeves hold it.
+5. `Pose.back()` carries the result back to the pose of the model. Rolled sleeves and hems are built afterwards, along the edges as they fell.
+
+`wide` says how generously a garment is cut (Bram 2.2), `long` the same for the sleeves (1.7), `cap` for the shoulders (0.07), `bend` how stiff the cloth is (linen 1.6, wool 2.4). With less than that a shoulder looks blown up from the side. With much more, one hard crease runs across the sleeve. In Blender growth only works through `shrink_min` with a negative number, and a vertex group that is 1 where nothing grows. The result is kept in `cloth.pkl`; `AGAIN=1` lets it fall anew.
+
+The limb under a sleeve gets thinner toward its cut end and there follows the upper arm alone, so that it never comes through. The light in the game is soft: the valleys of the folds therefore carry a little painted shade (`deep_`). `movingMaterial` keeps that shade above nothing. Without this, white dots appear along folds and hems.
+
+### Hair and beards
+
+A beard has no border. It is grown in four coats: a dark one near the skin, the main one, single short hairs where it thins out on cheek and throat, and a few stray ones. The length is drawn from a wide distribution (`ragged`), neighbours lean the same way (`growth`), and the skin below carries a soft shadow of it.
+
+What made it look like wire before, and must not come back:
+
+- Each card had the light of its own angle. `rounded()` gives all of them the light of the head they grow on.
+- One sharp cut-out. In the game hair is drawn twice: first what is dense, then the thin ends, see `FRINGE` in `Bram.tsx`.
+- The small picture format. Hair goes through the sharp one (`pack.mjs`).
+- Black and white strands side by side. The tone of the strands lies between 0.74 and 1, the colour comes from the points.
+
+### Hands that hold
+
+A hand is laid on a thing, never the other way round, and the thing must be where the arm can be. Bram's arm is 51 cm from shoulder to wrist. Before moving a tool, reckon the distance from the shoulder in the bent pose.
+
+- `grasp(hand, spot, way, thick, pole, grip, weight)` closes a hand round a bar, with the thumb toward the end that `way` points to. Round the bar the hand turns by itself until it is in line with the forearm. `pole` is where the elbow points. `lay()` puts a flat hand down. Both return how far off the palm still is.
+- A bar must lie across the forearm, never along it: then the wrist stays straight. The tongs come from beside his hip, because there his arm hangs down.
+- `smith.miss` holds how far off each palm is, in metres, and `smith.bend` how far each wrist is bent. The browser test `tests/e2e/hands.spec.ts` goes through every step of the work and fails above 2.5 cm or 57 degrees. Bram has at most 0.5 cm and 39 degrees.
+- When a hand does not reach: first move the place where he stands (`SPOTS`), then the grip along the handle, then the tool. Never stretch the arm.
+- When the thing moves, the person moves with it. `leafAt()` in `bram/mind.ts` says where his hands meet the shutter, and he walks along as it swings.
+
+### Before the next one is finished
+
+1. `npx playwright test hands`: every step, both hands.
+2. A close picture of every step, at noon, in the evening and by the fire. `work` in `scripts/screenshots.mjs` holds the person at one moment.
+3. Raise the arm as high as the work needs it, and look below the armpit: there the upper arm comes through first.
+4. Sit down: knees, elbow, the edge of the apron.
+5. Stand under a roof at noon. `shelter` tells how much sky reaches the person. Without it a bald head turns violet.
+6. `node scripts/measure.mjs high '?place=door&time=noon'`. Bram has 149,000 triangles on High and 41,000 on Low, and 2.6 MB. Nobody needs more.

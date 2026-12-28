@@ -33,6 +33,9 @@ export interface Hand {
   /** Undoes the way the hand bone itself is turned: its fingers along x, its palm along y. */
   own: THREE.Quaternion
   joints: Joint[]
+  side: Side
+  /** How far the wrist was bent when the hand was last laid on something, in radians. Beyond 1.1 it looks broken. */
+  bend: number
 }
 
 const FINGERS = ['index', 'middle', 'ring', 'pinky', 'thumb'] as const
@@ -68,7 +71,7 @@ export function readHand(bones: Record<string, THREE.Object3D>, s: Side): Hand {
       return { bone, rest: bone.quaternion.clone(), axis: new THREE.Vector3().crossVectors(way, to).normalize().applyQuaternion(world), thumb, n: (n - 1) as 0 | 1 | 2 }
     }),
   )
-  return { upper: bones[`upperarm_${s}`]!, lower: bones[`lowerarm_${s}`]!, wrist, own, joints }
+  return { upper: bones[`upperarm_${s}`]!, lower: bones[`lowerarm_${s}`]!, wrist, own, joints, side: s, bend: 0 }
 }
 
 const want = new THREE.Quaternion()
@@ -82,10 +85,11 @@ const p = new THREE.Vector3()
 
 /**
  * Lays the middle of the palm on `spot`, with the fingers pointing along `fingers` and the palm facing along `palm`,
- * all in the room's own axes. `weight` 0 leaves the hand as it was animated.
+ * all in the room's own axes. `weight` 0 leaves the hand as it was animated. Returns how far off the palm still is, in metres:
+ * more than nothing means that the arm is too short for what is asked of it.
  */
-export function lay(hand: Hand, spot: THREE.Vector3, fingers: THREE.Vector3, palm: THREE.Vector3, pole: THREE.Vector3, grip: Grip, weight: number): void {
-  if (weight < 0.002) return
+export function lay(hand: Hand, spot: THREE.Vector3, fingers: THREE.Vector3, palm: THREE.Vector3, pole: THREE.Vector3, grip: Grip, weight: number): number {
+  if (weight < 0.002) return 0
   const { upper, lower, wrist, own, joints } = hand
   f.copy(fingers).normalize()
   p.copy(palm).addScaledVector(f, -palm.dot(f)).normalize()
@@ -102,4 +106,48 @@ export function lay(hand: Hand, spot: THREE.Vector3, fingers: THREE.Vector3, pal
   wrist.quaternion.slerp(now, weight)
   for (const j of joints) j.bone.quaternion.slerp(now.copy(j.rest).multiply(twist.setFromAxisAngle(j.axis, (j.thumb ? grip.thumb : grip.finger)[j.n])), weight)
   wrist.updateMatrixWorld(true)
+  hand.bend = arm.angleTo(f)
+  return wrist.getWorldPosition(at).addScaledVector(f, ALONG).addScaledVector(p, OUT).distanceTo(spot)
+}
+
+const shoulder = new THREE.Vector3()
+const elbow = new THREE.Vector3()
+const line = new THREE.Vector3()
+const out = new THREE.Vector3()
+const palm = new THREE.Vector3()
+const fingers = new THREE.Vector3()
+const bar = new THREE.Vector3()
+/** How far a handle may lie aslant across the palm, in radians. */
+const ASLANT = 0.5
+
+/**
+ * Closes a hand round a bar at `spot` that runs along `way`, with the thumb toward that end of it. `thick` is half as thick as the bar.
+ * Round the bar the hand is free to turn, so it turns until it is in line with the forearm, as a real one does.
+ * Returns how far off the palm still is.
+ */
+export function grasp(hand: Hand, spot: THREE.Vector3, way: THREE.Vector3, thick: number, pole: THREE.Vector3, grip: Grip, weight: number): number {
+  if (weight < 0.002) return 0
+  bar.copy(way).normalize()
+  hand.upper.getWorldPosition(shoulder)
+  const l1 = hand.lower.getWorldPosition(elbow).distanceTo(shoulder)
+  const l2 = hand.wrist.getWorldPosition(at).distanceTo(elbow)
+  at.copy(spot)
+  // Where the elbow comes to lie depends on the wrist, and how the wrist lies on the elbow. They agree after a few rounds.
+  for (let i = 0; i < 5; i++) {
+    line.subVectors(at, shoulder)
+    const far = THREE.MathUtils.clamp(line.length(), Math.abs(l1 - l2) + 0.02, (l1 + l2) * 0.985)
+    line.normalize()
+    const near = (l1 * l1 - l2 * l2 + far * far) / (2 * far)
+    out.copy(pole).addScaledVector(line, -pole.dot(line)).normalize()
+    elbow.copy(shoulder).addScaledVector(line, near).addScaledVector(out, Math.sqrt(Math.max(0, l1 * l1 - near * near)))
+    line.subVectors(at, elbow).normalize()
+    const slant = Math.asin(THREE.MathUtils.clamp(line.dot(bar), -1, 1))
+    fingers.copy(line).addScaledVector(bar, -line.dot(bar)).normalize()
+    palm.crossVectors(fingers, bar)
+    if (hand.side === 'r') palm.negate()
+    const tilt = THREE.MathUtils.clamp(slant, -ASLANT, ASLANT)
+    fingers.multiplyScalar(Math.cos(tilt)).addScaledVector(bar, Math.sin(tilt))
+    at.copy(spot).addScaledVector(fingers, -ALONG).addScaledVector(palm, -OUT - thick)
+  }
+  return lay(hand, line.copy(spot).addScaledVector(palm, -thick), fingers, palm, pole, grip, weight)
 }

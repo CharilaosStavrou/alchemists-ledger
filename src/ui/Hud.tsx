@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../i18n'
+import { swipe } from '../input/pointer'
 import { useTouch } from '../input/touch'
-import { canWalk, openLedger, pointsToChain, setSettingsOpen, useGame, enterStation } from '../state/game'
+import { brewing, canWalk, clearNotice, openLedger, pointsToChain, setSettingsOpen, use, useGame } from '../state/game'
 import { nextHint, type HintId } from '../state/guide'
+import { isStation } from '../world/layout'
+import { useEdge } from '../world/square/edge'
 import { controls, onScreen } from '../world/runtime'
 import { describeHand, weatherNote } from './Benches'
 import { Dial } from './Dial'
@@ -22,8 +25,30 @@ const hintKey = (s: ReturnType<typeof useGame.getState>): string => {
   return h && !(h.id.startsWith('go') && h.station === s.station) ? `${h.id} ${h.potion}` : ''
 }
 
+const Paper = ({ children }: { children: string }): ReactNode => (
+  <div className="hint-wrap" role="status">
+    <p key={children} className="hint">
+      {children}
+    </p>
+  </div>
+)
+
+const NOTICE_SECONDS = 9
+
 function HintNote() {
-  const key = useGame(hintKey)
+  const indoors = useGame((s) => s.place === 'workshop')
+  const key = useGame((s) => (s.place === 'workshop' ? hintKey(s) : ''))
+  const notice = useGame((s) => s.notice)
+  const atDoor = useGame((s) => s.near === 'door' && brewing(s))
+  const { edge } = useEdge()
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(clearNotice, NOTICE_SECONDS * 1000)
+    return () => clearTimeout(timer)
+  }, [notice])
+  if (notice) return <Paper>{t.notices[notice]}</Paper>
+  if (atDoor) return <Paper>{t.brewAtDoor}</Paper>
+  if (!indoors) return edge ? <Paper>{t.edges[edge]}</Paper> : null
   if (!key) return null
   if (key.startsWith('| '))
     return (
@@ -50,12 +75,19 @@ function Prompt() {
     onScreen.prompt = tag.current
     return () => void (onScreen.prompt = null)
   }, [near])
+  // A finger that lands on the sign and slides on turns the camera, as it does anywhere else. Only a tap presses it.
+  const finger = useRef<{ x: number; y: number } | null>(null)
+  const slide = (e: React.PointerEvent) => {
+    if (e.pointerType !== 'touch') return
+    if (e.type === 'pointermove' && finger.current) swipe(e.clientX - finger.current.x, e.clientY - finger.current.y)
+    finger.current = e.type === 'pointerdown' || (e.type === 'pointermove' && finger.current) ? { x: e.clientX, y: e.clientY } : null
+  }
   if (!near) return null
   return (
-    <div className="prompt" ref={tag}>
-      <button type="button" className="board main" onMouseDown={(e) => e.preventDefault()} onClick={() => enterStation(near)}>
+    <div className="prompt" ref={tag} onPointerDown={slide} onPointerMove={slide} onPointerUp={slide} onPointerCancel={slide}>
+      <button type="button" className="board main" onMouseDown={(e) => e.preventDefault()} onClick={() => use(near)}>
         <Key name="E" />
-        {t.stations[near].prompt}
+        {isStation(near) ? t.stations[near].prompt : t.spots[near]}
       </button>
     </div>
   )
@@ -95,7 +127,7 @@ function Stick() {
 export function Hud() {
   const phase = useGame((s) => s.phase)
   const walking = useGame(canWalk)
-  const covered = useGame((s) => s.ledger !== null || s.settingsOpen || s.result !== null || s.reply !== null || s.closing === 'showing')
+  const covered = useGame((s) => s.ledger !== null || s.settingsOpen || s.result !== null || s.reply !== null || s.closing === 'showing' || s.talk !== null)
   const near = useGame((s) => s.near)
   const hand = useGame((s) => s.hand)
   const saving = useGame((s) => s.saving)
@@ -132,7 +164,7 @@ export function Hud() {
           {touch && (
             <>
               <Stick />
-              <button type="button" className="act" disabled={!near} onClick={() => near && enterStation(near)}>
+              <button type="button" className="act" disabled={!near} onClick={() => near && use(near)}>
                 {t.hud.use}
               </button>
             </>

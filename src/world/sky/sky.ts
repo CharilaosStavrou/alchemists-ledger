@@ -28,13 +28,15 @@ export const skyNow = {
   flash: { value: 0 },
   flashAt: { value: new THREE.Vector3(-1, 0.1, 0) },
   cloudy: { value: cloudy },
+  /** More air before the land for whoever stands outdoors, where nothing frames it. */
+  landAir: { value: 0 },
   land: { value: null as THREE.Texture | null },
   marks: { value: null as THREE.Texture | null },
 }
 
 export const SKY = /* glsl */ `
 uniform vec3 skyHigh, skyLow, skyGlow, cloudBright, cloudDull, skyHaze, landLight, sunAt, moonAt, flashAt;
-uniform vec4 weather; uniform vec2 drift; uniform float lamps, skyTime, flash; uniform sampler2D cloudy, land, marks;
+uniform vec4 weather; uniform vec2 drift; uniform float lamps, skyTime, flash, landAir; uniform sampler2D cloudy, land, marks;
 
 vec3 starsAt(vec3 d) {
   // A grid on the sky with at most one star in each cell, each a little off its middle.
@@ -80,11 +82,18 @@ vec3 skyAt(vec3 d) {
   vec3 air = skyHaze + skyGlow * pow(max(toSun, 0.0), 5.0) * 0.22 + vec3(0.30, 0.36, 0.52) * flash * (0.2 + near);
   c = mix(c, mix(mix(landLight * vec3(0.30, 0.36, 0.48), air, 0.58), air, misty * 0.8), m.r * below * (1.0 - misty * 0.85));
   vec3 ground = l.rgb / max(l.a, 0.01) * landLight * (1.0 + flash * 1.5);
-  float far = m.g;
-  ground = mix(ground, air, clamp(far * (0.34 + misty * 1.5) + misty * (0.16 + 0.40 * smoothstep(0.0, 0.14, far)), 0.0, 0.97));
+  // Below the picture the slope at one's feet goes on: grass and bushes, as they lie on the ground there.
+  float under = smoothstep(0.16, 0.03, at.y), far = m.g * (1.0 - under);
+  if (under > 0.0) {
+    vec2 g = d.xz / max(-d.y, 0.05);
+    float wide = texture2D(cloudy, g * 0.21).r, tufts = texture2D(cloudy, g * 1.7 + 0.4).g, blades = texture2D(cloudy, g * 6.1).b, bush = smoothstep(0.56, 0.66, texture2D(cloudy, g * 0.83 + 0.17).r);
+    vec3 grass = mix(vec3(0.105, 0.135, 0.040), vec3(0.205, 0.205, 0.080), smoothstep(0.3, 0.7, wide)) * (0.45 + 0.65 * tufts + 0.45 * blades);
+    ground = mix(ground, mix(grass, vec3(0.045, 0.066, 0.022) * (0.5 + 1.6 * blades), bush) * landLight * (1.0 + flash * 1.5), under);
+  }
+  ground = mix(ground, air, clamp(landAir * (1.0 - 0.6 * under) + far * (0.34 - landAir * 0.5 + misty * 1.5) + misty * (0.16 + 0.40 * smoothstep(0.0, 0.14, far)), 0.0, 0.97));
   c = mix(c, ground, clamp(l.a, 0.0, 1.0) * below);
   // A warm window here and there, and its light in the damp air.
-  float lit = m.b + textureLod(marks, at, 4.0).b * (0.8 + misty * 2.0);
+  float lit = (m.b + textureLod(marks, at, 4.0).b * (0.8 + misty * 2.0)) * (1.0 - under);
   c += vec3(1.0, 0.52, 0.17) * lit * lamps * (2.6 - 1.4 * misty) * below;
   // Curtains of rain, far off.
   c = mix(c, air * 0.86, weather.y * 0.36 * smoothstep(0.45, 0.0, abs(d.y - 0.05)));

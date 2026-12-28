@@ -15,6 +15,9 @@ export function look(dx: number, dy: number): void {
   view.sinceLook = 0
 }
 
+/** The same for a finger, which has less room than a mouse. */
+export const swipe = (dx: number, dy: number): void => look(dx * 1.7, dy * 1.4)
+
 export function listenToPointer(canvas: HTMLElement): () => void {
   let dragging: number | null = null
   let last = { x: 0, y: 0 }
@@ -49,7 +52,7 @@ export function listenToPointer(canvas: HTMLElement): () => void {
     if (!active) return
     const dx = locked() ? e.movementX : e.clientX - last.x
     const dy = locked() ? e.movementY : e.clientY - last.y
-    if (walking()) look(e.pointerType === 'touch' ? dx * 1.7 : dx, e.pointerType === 'touch' ? dy * 1.4 : dy)
+    if (walking()) (e.pointerType === 'touch' ? swipe : look)(dx, dy)
     else if (useGame.getState().station === 'mortar') {
       const { x, y } = onScreen.mortar
       const before = Math.atan2(last.y - y, last.x - x)

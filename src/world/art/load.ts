@@ -20,18 +20,31 @@ export interface Art {
   probe: THREE.Texture
 }
 
+/** The square, and Bram. Fetched while one is still in the workshop. */
+export interface Village {
+  scene: THREE.Object3D
+  smith: GLTF
+  /** The square seen from its middle, for puddles: red forge, green sky, blue lamps, and alpha where there is no sky. */
+  round: THREE.Texture
+  /** Names of the pictures that only the square needs. */
+  own: string[]
+}
+
 const FIRST: Record<string, number> = files.first
 const LATER: Record<string, number> = files.later
+const OUTSIDE: Record<string, number> = files.village
+export const VILLAGE_BYTES = Object.values(OUTSIDE).reduce((a, b) => a + b, 0)
 export const DOWNLOAD_BYTES = Object.values(FIRST).reduce((a, b) => a + b, 0)
 
 /** Surfaces repeat over walls and floors. Sheets, where each thing has its own corner, do not. */
-const SHEETS = new Set(['props', 'props2', 'furniture', 'herbs', 'paper', 'skin', 'hair', 'eye', 'robe', 'room', 'fire', 'web', 'stain', 'dusk', 'sawn', 'rug', 'apron', 'ledger', 'page', 'fur'])
+const SHEETS = new Set(['props', 'props2', 'furniture', 'herbs', 'paper', 'skin', 'hair', 'eye', 'robe', 'room', 'fire', 'web', 'stain', 'dusk', 'sawn', 'rug', 'apron', 'ledger', 'page', 'fur', 'greens', 'sign', 'smithskin', 'smithhair', 'smithhide', 'smitheye', 'village'])
 
-async function fetchAll(report: (share: number) => void): Promise<Map<string, ArrayBuffer>> {
+async function fetchAll(list: Record<string, number>, report: (share: number) => void): Promise<Map<string, ArrayBuffer>> {
   let arrived = 0
+  const all = Object.values(list).reduce((a, b) => a + b, 0)
   const out = new Map<string, ArrayBuffer>()
   await Promise.all(
-    Object.keys(FIRST).map(async (name) => {
+    Object.keys(list).map(async (name) => {
       const answer = await fetch(`${import.meta.env.BASE_URL}art/${name}`)
       if (!answer.ok || !answer.body) throw new Error(`${name}: ${answer.status}`)
       const parts: Uint8Array[] = []
@@ -41,7 +54,7 @@ async function fetchAll(report: (share: number) => void): Promise<Map<string, Ar
         if (done) break
         parts.push(value)
         arrived += value.length
-        report(Math.min(1, arrived / DOWNLOAD_BYTES))
+        report(Math.min(1, arrived / all))
       }
       const whole = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
       let at = 0
@@ -79,7 +92,7 @@ function dress(t: THREE.Texture, name: string, gl: THREE.WebGLRenderer): THREE.T
 
 async function load(gl: THREE.WebGLRenderer): Promise<Art> {
   // The last tenth is unpacking, which the bar should show too.
-  const data = await fetchAll((share) => useLoading.setState({ share: share * 0.9 }))
+  const data = await fetchAll(FIRST, (share) => useLoading.setState({ share: share * 0.9 }))
   const ktx = loaderOf(gl)
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const pictures: Record<string, THREE.Texture> = {}
@@ -94,28 +107,69 @@ async function load(gl: THREE.WebGLRenderer): Promise<Art> {
   )
   ktx.dispose()
   const [room, person, cat] = await Promise.all(['room.glb', 'person.glb', 'cat.glb'].map((n) => gltf.parseAsync(data.get(n)!, '')))
-  for (const { scene } of [room!, person!]) {
-    const done = new Set<THREE.BufferAttribute>()
-    scene.traverse((o) => {
-      const tile = o.userData.tile as number | undefined
-      const uv = (o as THREE.Mesh).isMesh ? ((o as THREE.Mesh).geometry.getAttribute('uv') as THREE.BufferAttribute) : null
-      if (!tile || !uv || done.has(uv)) return
-      done.add(uv)
-      // Stored as fractions of the largest, see art/pack.mjs.
-      const wide = new Float32Array(uv.count * 2)
-      for (let i = 0; i < uv.count; i++) {
-        wide[i * 2] = uv.getX(i) * tile
-        wide[i * 2 + 1] = uv.getY(i) * tile
-      }
-      const plain = new THREE.BufferAttribute(wide, 2)
-      done.add(plain)
-      for (const m of meshesWith(scene, uv)) m.geometry.setAttribute('uv', plain)
-    })
-  }
+  for (const { scene } of [room!, person!]) widen(scene)
   const image = await createImageBitmap(new Blob([data.get('probe.png')!]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
   const probe = new THREE.Texture(image)
   probe.needsUpdate = true
   return { room: room!, person: person!, cat: cat!, pictures, probe }
+}
+
+/** Corners of pictures that repeat are stored as fractions of the largest, see art/pack.mjs. Here they get their size back. */
+function widen(scene: THREE.Object3D): void {
+  const done = new Set<THREE.BufferAttribute>()
+  scene.traverse((o) => {
+    const tile = o.userData.tile as number | undefined
+    const uv = (o as THREE.Mesh).isMesh ? ((o as THREE.Mesh).geometry.getAttribute('uv') as THREE.BufferAttribute) : null
+    if (!tile || !uv || done.has(uv)) return
+    done.add(uv)
+    // Stored as fractions of the largest, see art/pack.mjs.
+    const wide = new Float32Array(uv.count * 2)
+    for (let i = 0; i < uv.count; i++) {
+      wide[i * 2] = uv.getX(i) * tile
+      wide[i * 2 + 1] = uv.getY(i) * tile
+    }
+    const plain = new THREE.BufferAttribute(wide, 2)
+    done.add(plain)
+    for (const m of meshesWith(scene, uv)) m.geometry.setAttribute('uv', plain)
+  })
+}
+
+let village: Promise<void> | null = null
+
+/** Fetches the square. It is unpacked piece by piece, so that the game goes on smoothly meanwhile. Can be asked again after a failure. */
+export function loadVillage(gl: THREE.WebGLRenderer): Promise<void> {
+  village ??= (async () => {
+    const data = await fetchAll(OUTSIDE, (outside) => useLoading.setState({ outside }))
+    const ktx = loaderOf(gl)
+    const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+    const frame = () => new Promise((next) => requestAnimationFrame(next))
+    const own: string[] = []
+    for (const [file, bytes] of data) {
+      if (!file.endsWith('.ktx2')) continue
+      const t = await new Promise<THREE.Texture>((done, failed) => ktx.parse(bytes, done, failed))
+      const name = nameOf(file)
+      art().pictures[name] = dress(t, name, gl)
+      own.push(name)
+      await frame()
+    }
+    ktx.dispose()
+    const square = await gltf.parseAsync(data.get('village/village.glb')!, '')
+    await frame()
+    const smith = await gltf.parseAsync(data.get('village/smith.glb')!, '')
+    await frame()
+    for (const { scene } of [square, smith]) widen(scene)
+    square.scene.updateMatrixWorld(true)
+    const image = await createImageBitmap(new Blob([data.get('village/round.png')!]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', imageOrientation: 'flipY' })
+    const round = new THREE.Texture(image)
+    round.flipY = false
+    round.wrapS = THREE.RepeatWrapping
+    round.needsUpdate = true
+    useLoading.setState({ village: { scene: square.scene, smith, round, own } })
+  })().catch((e: unknown) => {
+    village = null
+    throw e
+  })
+  return village
 }
 
 let started: Promise<void> | null = null
