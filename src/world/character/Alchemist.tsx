@@ -16,7 +16,8 @@ import { brewColour, CarriedBottle } from '../stations/Bottling'
 import { turn } from './arms'
 import { CUPPED, FLAT, HAND_BONES, lay, readHand, ROUND, type Grip, type Hand } from './hands'
 import { BLOCKS } from '../sky/beam'
-import { lap, middle, paint, STARTING_LOOK, wardrobe, wears, type Look } from './wardrobe'
+import { journeymansHat } from './hat'
+import { JOURNEYMAN, lap, middle, paint, STARTING_LOOK, wardrobe, wears } from './wardrobe'
 
 const { damp, lerp, smoothstep, clamp } = THREE.MathUtils
 
@@ -43,8 +44,13 @@ function halves(name: string): Record<'arms' | 'body', THREE.AnimationClip> {
   return { arms: pick(true), body: pick(false) }
 }
 
-export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
+/** The hat of the new rank comes with the moment in which he gets it, and not while he still reads the letter. */
+const wearsHat = (s: ReturnType<typeof useGame.getState>): boolean => s.trade.made > 0 && !(s.rising?.risen?.rank === 'journeyman')
+
+export function Alchemist() {
   const level = useLevel()
+  const hatted = useGame(wearsHat)
+  const look = hatted ? JOURNEYMAN : STARTING_LOOK
   const root = useRef<THREE.Group>(null!)
   const carried = useRef<THREE.Group>(null!)
   const dish = useRef<THREE.Group>(null!)
@@ -94,14 +100,31 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
     return () => paints.forEach((p) => p.dispose())
   }, [worn, paints, look, level])
 
+  useEffect(() => {
+    if (!hatted) return
+    const hat = journeymansHat(level)
+    const head = body.bones.head!
+    head.add(hat)
+    // Its brim throws a shadow like everything he wears.
+    if (level !== 'low')
+      for (const part of hat.children) {
+        part.castShadow = true
+        part.layers.enable(BLOCKS)
+      }
+    return () => {
+      head.remove(hat)
+      for (const part of hat.children) ((part as THREE.Mesh).material as THREE.Material).dispose()
+    }
+  }, [hatted, level, body])
+
   const looks = useMemo(() => ({ bowl: movingMaterial('table', level, { side: THREE.DoubleSide }), pail: movingMaterial('copper', level, { side: THREE.DoubleSide }), pile: movingMaterial('ash', level) as THREE.MeshStandardMaterial }), [level])
   const liquid = useMemo(liquidMaterial, [])
-  const motion = useMemo(() => ({ walk: 0, step: 0, work: 0, carry: 0, reach: 0, lean: 0, flinch: 0, sit: 0, raised: { l: false, r: false }, rest: { l: 0, r: 0 }, at: null as StationId | null }), [])
+  const motion = useMemo(() => ({ walk: 0, step: 0, work: 0, carry: 0, reach: 0, lean: 0, flinch: 0, sit: 0, greet: 0, raised: { l: false, r: false }, rest: { l: 0, r: 0 }, at: null as StationId | null }), [])
   const target = useMemo(() => ({ hand: new THREE.Vector3(), pole: new THREE.Vector3(), shoulder: new THREE.Vector3(), fingers: new THREE.Vector3(), palm: new THREE.Vector3() }), [])
 
   useFrame(({ clock }, frame) => {
     const dt = Math.min(frame, 0.1)
-    const { hand, station, phase } = useGame.getState()
+    const { hand, station, phase, risen } = useGame.getState()
     const g = root.current
     g.visible = figure.shown && phase !== 'title'
     g.position.set(player.x, 0, player.z)
@@ -143,6 +166,8 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
     // A bang: he jerks back, turns his face away, and has his hands up before he knows it.
     const bang = since('poof')
     motion.flinch = damp(motion.flinch, bang < 0.75 ? 1 : 0, bang < 0.75 ? 22 : 3.4, dt)
+    const honoured = since('rise')
+    motion.greet = damp(motion.greet, risen?.rank && honoured > 1.5 && honoured < 4.6 ? 1 : 0, 4.5, dt)
     const { flinch } = motion
     // Bend over the work, and look at it.
     motion.lean = motion.work * (station === 'mortar' ? 0.46 : 0.13) + motion.reach * 0.14
@@ -228,6 +253,8 @@ export function Alchemist({ look = STARTING_LOOK }: { look?: Look }) {
         }
       }
       if (flinch > 0.01 && !hand) put(right * 0.15, 1.46 + right * 0.04, -0.34, [-right * 0.35, 1, 0.12], [0, 0.1, -1], CUPPED, flinch)
+      // With the new hat on, he touches the brim.
+      if (right > 0 && motion.greet > 0.01 && !hand) put(0.18, 1.655, -0.17, [-0.3, 0.9, -0.12], [-0.8, 0.1, 0.55], CUPPED, motion.greet)
       if (!station || right < 0 || flinch > 0.3 || (station === 'mortar' && !hand)) continue
       if (motion.reach > 0.01 || pouring.active) {
         const [x, y, z] = STATIONS[station].camera.to

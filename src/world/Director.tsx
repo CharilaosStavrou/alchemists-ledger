@@ -14,6 +14,9 @@ import { edgeAt, OUTSIDE, OUTSIDE_AT_NIGHT } from './square/walk'
 
 const WALK_SPEED = 2.7
 const REACH = 3.1
+/** When he gets a new rank he turns to where there is room, and one looks him in the face. */
+const HONOUR = { x: -0.15, z: 0.35, away: 1.55 } as const
+const faced = (): number => Math.atan2(player.x - HONOUR.x, player.z - HONOUR.z)
 const POUR_SECONDS = 1.7
 
 /** The two views of the book: closed on the table, and close over the open page. */
@@ -142,6 +145,7 @@ function walk(s: GameState, dt: number, scene: Scene | null): void {
       view.pitch = 0.16
       view.sinceLook = 0
     }
+    if (s.risen?.rank) player.yaw = turnToward(player.yaw, faced(), 7, dt)
     return
   }
   view.sinceLook += dt
@@ -262,6 +266,15 @@ export function Director() {
       want.eye.set(2.35 + drift * 0.4, 1.95, 1.75 - Math.abs(drift) * 0.3)
       want.to.set(-1.3 + drift, 1.05, -1.5)
       fov = 58
+    } else if (s.risen?.rank) {
+      const yaw = faced()
+      const [dx, dz] = [-Math.sin(yaw), -Math.cos(yaw)]
+      const slow = calm ? 0 : Math.sin(elapsedTime * 0.4) * 0.12
+      const want_ = { x: player.x + dx * HONOUR.away - dz * (0.42 + slow), y: 1.62, z: player.z + dz * HONOUR.away + dx * (0.42 + slow) }
+      const at = clampCamera({ x: player.x, y: 1.6, z: player.z }, want_)
+      want.eye.set(at.x, at.y, at.z)
+      want.to.set(player.x, 1.24, player.z)
+      fov = 44
     } else if (s.station) {
       const { camera: usual, tall } = STATIONS[s.station]
       const { from, to } = (aspect < 0.8 && tall) || usual
@@ -302,7 +315,7 @@ export function Director() {
       fov = 54
     }
 
-    const key = s.phase !== 'play' ? s.phase : s.closing === 'showing' ? 'closing' : `play:${s.place}:${s.talk ? 'talk' : (s.station ?? '')}`
+    const key = s.phase !== 'play' ? s.phase : s.closing === 'showing' ? 'closing' : s.risen?.rank ? 'play:workshop:risen' : `play:${s.place}:${s.talk ? 'talk' : (s.station ?? '')}`
     // Between inside and outside the picture changes in the dark, so nothing has to travel.
     const outside = (k: string) => k.startsWith('play:square')
     const jumped = rig.key !== '' && outside(key) !== outside(rig.key)

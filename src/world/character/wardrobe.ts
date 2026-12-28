@@ -13,6 +13,9 @@ export type Slot = 'hat' | 'outfit' | 'gloves'
 export type Look = Record<Slot, readonly string[] | null>
 export const STARTING_LOOK: Look = { hat: ['cap'], outfit: ['robe', 'hood', 'trousers', 'boots', 'straps', 'apron', 'cord', 'pouch'], gloves: ['leather'] }
 
+/** With the hat of a Journeyman, which is made in hat.ts and hangs on the head. The cap stays at home. */
+export const JOURNEYMAN: Look = { ...STARTING_LOOK, hat: [] }
+
 /** Which pictures a mesh is painted with. */
 const PAINT: Record<string, [name: string, more?: THREE.MeshStandardMaterialParameters]> = {
   'body/head': ['skin'],

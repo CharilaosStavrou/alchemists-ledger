@@ -16,6 +16,8 @@ import { SoftPuffs } from '../fx/SoftPuffs'
 import { Sparks } from '../fx/Sparks'
 import { HEARTH_FLOOR, POT } from '../layout'
 import { useLevel } from '../quality'
+import { useGreatBellows } from '../Things'
+import { turned } from '../art/glassware'
 import { since } from '../runtime'
 import { wind } from '../sky/wind'
 
@@ -127,6 +129,10 @@ function Bellows() {
   const looks = useMemo(() => Object.fromEntries(['table', 'copper', 'iron', 'leather'].map((n) => [n, movingMaterial(n, level, n === 'leather' ? { side: THREE.DoubleSide } : {})])), [level])
   const top = useRef<THREE.Group>(null!)
   const HINGE = -0.27
+  // The great ones are the same bellows, grown by a third, with brass bands and a longer nose.
+  const great = useGreatBellows()
+  const nose = useMemo(() => turned([[0.034, -0.26], [0.038, -0.3], [0.03, -0.33], [0.022, -0.46], [0.027, -0.475], [0.024, -0.49], [0.016, -0.49]], 24, 20).rotateX(Math.PI / 2).translate(0, 0.022, 0), [])
+  const bands = useMemo(() => [-0.05, 0.13].map((z) => new THREE.BoxGeometry(z < 0 ? 0.306 : 0.262, 0.006, 0.026).translate(0, 0.0185, z)).map((g) => white(g)), [])
   useFrame(() => {
     const pump = Math.max(0, 1 - since('pump') / 0.45)
     const open = 0.36 * (1 - Math.sin(pump * Math.PI))
@@ -136,7 +142,8 @@ function Bellows() {
     p.needsUpdate = true
   })
   return (
-    <group position={[1.02, HEARTH_FLOOR + 0.008, -1.41]} rotation={[0, 1.12, 0]}>
+    <group position={great ? [1.09, HEARTH_FLOOR + 0.008, -1.39] : [1.02, HEARTH_FLOOR + 0.008, -1.41]} rotation={[0, 1.12, 0]} scale={great ? 1.32 : 1}>
+      {great && <mesh geometry={nose} material={looks.copper!} castShadow />}
       {base.map((p) => (
         <mesh key={p.name} geometry={p.geometry} material={looks[p.name]!} castShadow receiveShadow />
       ))}
@@ -146,6 +153,7 @@ function Bellows() {
           {lid.map((p) => (
             <mesh key={p.name} geometry={p.geometry} material={looks[p.name]!} receiveShadow />
           ))}
+          {great && bands.map((g, i) => <mesh key={i} geometry={g} material={looks.copper!} />)}
         </group>
       </group>
     </group>
