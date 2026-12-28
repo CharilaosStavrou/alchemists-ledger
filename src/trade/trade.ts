@@ -119,9 +119,12 @@ export function wishOf(o: Pick<Order, 'id' | 'whims'>): DayPart | null {
 
 /* Sending a bottle */
 
+/** Bottles of one brew. They are all equally good. */
 export interface Bottle {
   potion: PotionId
   quality: number
+  /** How many. One, when nothing is said. */
+  count?: number
 }
 export interface Now {
   part: DayPart
@@ -145,6 +148,8 @@ export type Answer = { points: number } & (
 )
 export interface Sent {
   trade: Trade
+  /** How many bottles went. The others stay in his hands. */
+  used: number
   answer: Answer
   risen: Risen | null
   /** He has just learned enough for the next rank. */
@@ -160,18 +165,19 @@ export const ordersFor = (t: Trade, bottle: Bottle, who?: PersonId): Order[] =>
 /** Orders for the same potion that ask for better work than this. */
 export const tooGoodFor = (t: Trade, { potion, quality }: Bottle): Order[] => t.open.filter((o) => TRADE.letters[o.id].potion === potion && quality < TRADE.letters[o.id].least)
 
-const learned = (before: Trade, after: Trade, answer: Answer): Sent => ({ trade: after, answer, risen: rise(before, after), ready: ready(before, after) })
+const learned = (before: Trade, after: Trade, answer: Answer, used = 1): Sent => ({ trade: after, answer, used, risen: rise(before, after), ready: ready(before, after) })
 
-/** Puts a bottle into the strongbox for one order. The last one sends it off, and the money comes with the thanks. */
+/** Puts bottles into the strongbox for one order, as many as it still needs. The last one sends it off, and the money comes with the thanks. */
 export function sendTo(t: Trade, id: LetterId, bottle: Bottle, now: Now): Sent | null {
   const order = t.open.find((o) => o.id === id)
   if (!order || !fits(order, bottle)) return null
-  const points = pointsOf(bottle.quality, now.storm)
-  const sent = [...order.sent, bottle.quality]
+  const used = Math.min(bottle.count ?? 1, order.wants - order.sent.length)
+  const points = used * pointsOf(bottle.quality, now.storm)
+  const sent = [...order.sent, ...Array.from({ length: used }, () => bottle.quality)]
   const after: Trade = { ...t, points: t.points + points }
   if (sent.length < order.wants) {
     const open = t.open.map((o) => (o === order ? { ...o, sent } : o))
-    return learned(t, { ...after, open }, { kind: 'more', id, left: order.wants - sent.length, points })
+    return learned(t, { ...after, open }, { kind: 'more', id, left: order.wants - sent.length, points }, used)
   }
   const late = lateDays(order, t.day ?? 0)
   const kept = wishOf(order) === now.part
@@ -180,14 +186,16 @@ export function sendTo(t: Trade, id: LetterId, bottle: Bottle, now: Now): Sent |
     t,
     { ...after, open: t.open.filter((o) => o !== order), past: laid(t.past, id), chosen: t.chosen === id ? null : t.chosen, coins: t.coins + bill.total, book: note(t, id, bill.total) },
     { kind: 'done', id, sent, bill, lateDays: late, kept, points },
+    used,
   )
 }
 
 /** The chapel keeps a shelf for those who cannot pay. It takes every bottle that does any good, and pays with a prayer. */
 export const chapelTakes = (t: Trade, { quality }: Bottle, least: number): boolean => t.day !== null && quality >= least
 export function giveAway(t: Trade, bottle: Bottle, now: Now): Sent {
-  const points = pointsOf(bottle.quality, now.storm)
-  return learned(t, { ...t, points: t.points + points }, { kind: 'chapel', bottle, points })
+  const used = bottle.count ?? 1
+  const points = used * pointsOf(bottle.quality, now.storm)
+  return learned(t, { ...t, points: t.points + points }, { kind: 'chapel', bottle, points }, used)
 }
 
 /** The masterpiece still needs this potion. */
@@ -210,8 +218,8 @@ export function sendWork(t: Trade, bottle: Bottle, now: Now): Sent | null {
 }
 
 /** The first three deliveries, from before there were orders. They teach as much as any other, and a little silver comes with the thanks. */
-export function firstDelivery(t: Trade, { potion, quality }: Bottle, now: Now, paid: boolean): { trade: Trade; pennies: number; points: number; risen: Risen | null; ready: boolean } {
-  const points = pointsOf(quality, now.storm)
+export function firstDelivery(t: Trade, { potion, quality, count = 1 }: Bottle, now: Now, paid: boolean): { trade: Trade; pennies: number; points: number; risen: Risen | null; ready: boolean } {
+  const points = count * pointsOf(quality, now.storm)
   const pennies = paid ? thanksFor(quality) : 0
   const trade: Trade = { ...t, points: t.points + points, coins: t.coins + pennies, book: paid ? note(t, potion, pennies) : t.book }
   return { trade, pennies, points, risen: rise(t, trade), ready: ready(t, trade) }
