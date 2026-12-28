@@ -37,7 +37,7 @@ function nearly(note: BrewNote, r: BrewReport): string | null {
 
 function remark(note: BrewNote, r: BrewReport): string {
   if (note.about === 'strength') return t.notes.strength[note.reason](r.ingredient, r.strength < BALANCE.grades.good)
-  if (note.about === 'purity') return t.notes.purity[note.reason](r.ingredient)
+  if (note.about === 'purity') return t.notes.purity[note.reason](r.ingredient, r.purity < BALANCE.grades.good)
   return t.notes.proportions[note.reason](recipeMix(r.potion))
 }
 
