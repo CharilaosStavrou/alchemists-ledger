@@ -10,7 +10,7 @@ import type { Worn } from '../../trade/clothes'
 import { art, widen } from '../art/load'
 import { opened } from '../art/opened'
 import { meshesOf } from '../art/Room'
-import { deep, hiddenBelow, lay, newCover, seenOf } from './covered'
+import { deep, goAlong, hiddenBelow, type Hold, joined, lay, newCover, seenOf, ways } from './covered'
 import { fitted, hasBib, type Kind } from './fit'
 
 /** One mesh of a garment: `red/fur`. */
@@ -22,6 +22,8 @@ export interface Part {
   /** For Medium and High, and for Low and the shadows. They share their points. */
   fine: THREE.BufferGeometry
   plain: THREE.BufferGeometry
+  /** The bones that move each point, as it was sewn. */
+  sewn: Hold
   /** The corners of all their triangles, also of those that are covered at the moment. */
   all: { fine: Uint16Array | Uint32Array; plain: Uint16Array | Uint32Array }
 }
@@ -55,6 +57,7 @@ function cut(name: string, scene: THREE.Object3D, fine: THREE.SkinnedMesh, plain
   const facing = g.getAttribute('normal')
   const [who, much] = [g.getAttribute('skinIndex'), g.getAttribute('skinWeight')]
   const index = new Uint8Array(place.count * 4)
+  const weight = new Float32Array(place.count * 4)
   const arms = new Uint8Array(place.count)
   const mine = bones.map((b) => order.get(b.name)!)
   const isArm = bones.map((b) => ARM.test(b.name))
@@ -65,11 +68,12 @@ function cut(name: string, scene: THREE.Object3D, fine: THREE.SkinnedMesh, plain
     for (let k = 0; k < 4; k++) {
       const b = who.getComponent(i, k)
       index[i * 4 + k] = mine[b]!
-      if (isArm[b]) arm += much.getComponent(i, k)
+      weight[i * 4 + k] = much.getComponent(i, k)
+      if (isArm[b]) arm += weight[i * 4 + k]!
     }
     arms[i] = arm > 0.5 ? 1 : 0
   }
-  const shared = { position: new THREE.BufferAttribute(was.slice(), 3), normal: new THREE.BufferAttribute(up, 3), skinIndex: new THREE.BufferAttribute(index, 4), skinWeight: much, color: g.getAttribute('color'), uv: g.getAttribute('uv') }
+  const shared = { position: new THREE.BufferAttribute(was.slice(), 3), normal: new THREE.BufferAttribute(up, 3), skinIndex: new THREE.BufferAttribute(index, 4), skinWeight: new THREE.BufferAttribute(weight, 4), color: g.getAttribute('color'), uv: g.getAttribute('uv') }
   const made = (from: THREE.BufferGeometry) => {
     const out = new THREE.BufferGeometry()
     for (const [key, a] of Object.entries(shared)) out.setAttribute(key, a)
@@ -78,7 +82,7 @@ function cut(name: string, scene: THREE.Object3D, fine: THREE.SkinnedMesh, plain
     return { geometry: out, corners }
   }
   const [rich, simple] = [made(g), made((plain ?? fine).geometry)]
-  return { name, was, arms, fine: rich.geometry, plain: simple.geometry, all: { fine: rich.corners, plain: simple.corners } }
+  return { name, was, arms, sewn: { bones: index.slice(), much: weight.slice() }, fine: rich.geometry, plain: simple.geometry, all: { fine: rich.corners, plain: simple.corners } }
 }
 
 const cache = new Map<string, Garment>()
@@ -169,7 +173,7 @@ function neckOf(): NonNullable<typeof neck> {
   return (neck = { part: cut('body/head', scene, fine, plain, restOf(scene)), meshes: { fine: fine.geometry, plain: plain.geometry } })
 }
 /** The edges near which one can still look below something. A cloak is open in front, so one sees far in. A leg swings out below a hem. */
-const RIMS = { apron: { aside: 0.13, top: 0.05, bottom: 0.08 }, cloak: { aside: 0.8, top: 0.06, bottom: 0.08 }, robe: { aside: 0.5, top: 0, bottom: 0.18 }, coat: { aside: 0.5, top: 0, bottom: 0.12 } } as const
+const RIMS = { apron: { aside: 0.07, top: 0.04, bottom: 0.03 }, bib: { aside: 0.2, top: 0.05, bottom: 0.03 }, cloak: { aside: 0.7, top: 0.06, bottom: 0.03 }, robe: { aside: 0.5, top: 0, bottom: 0.18 }, coat: { aside: 0.5, top: 0, bottom: 0.12 }, knees: { aside: 0.1, top: 0.05, bottom: 0.09 } } as const
 /** Lays every piece of this look over the ones below it, and leaves out what nobody can see. */
 export function dress(look: Worn): Part[] {
   const pieces = piecesOf(look)
@@ -180,7 +184,18 @@ export function dress(look: Worn): Part[] {
     ;(part.fine.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true
     if (kind === 'apron' || kind === 'cloak' || kind === 'robe') lay(over[kind], at(part), part.arms)
   }
-  const below = { apron: deep(over.apron, RIMS.apron), cloak: deep(over.cloak, RIMS.cloak), robe: deep(over.robe, SHORT.has(look.robe!) ? RIMS.coat : RIMS.robe) }
+  // What hangs over the robe goes with it.
+  const { part: robe } = pieces.find(({ kind }) => kind === 'robe')!
+  const moves = look.apron || look.cloak ? ways(at(robe), robe.arms, robe.sewn) : null
+  if (moves)
+    for (const { part, kind } of pieces) {
+      if (kind !== 'apron' && kind !== 'cloak') continue
+      const [bones, much] = [part.fine.getAttribute('skinIndex') as THREE.BufferAttribute, part.fine.getAttribute('skinWeight') as THREE.BufferAttribute]
+      goAlong(at(part), part.arms, moves, part.sewn, { bones: bones.array as Uint8Array, much: much.array as Float32Array })
+      bones.needsUpdate = much.needsUpdate = true
+    }
+  // The edges of a bib run aslant, so there one sees farther in than beside his knees.
+  const below = { apron: joined(deep(over.apron, RIMS.apron), deep(over.apron, RIMS.bib), 1), cloak: deep(over.cloak, RIMS.cloak), robe: deep(over.robe, SHORT.has(look.robe!) ? RIMS.coat : RIMS.robe), knees: deep(over.apron, RIMS.knees) }
   // No skin comes through a collar when he bends his neck.
   const { part: skin, meshes } = neckOf()
   const covered = hiddenBelow([deep(over.robe, { aside: 0, top: 0.02, bottom: 0 })], skin.was, skin.arms)
@@ -192,7 +207,7 @@ export function dress(look: Worn): Part[] {
   const bib = hasBib(look.apron)
   for (const { part, kind } of pieces) {
     // His belt goes round the bib of an apron, and below one that is only tied round his waist.
-    const covers = kind === 'legs' ? [below.robe] : kind === 'robe' || kind === 'trim' || kind === 'shirt' || (kind === 'belt' && !bib) ? [below.apron, below.cloak] : kind === 'belt' || kind === 'cord' || kind === 'apron' || kind === 'straps' ? [below.cloak] : []
+    const covers = kind === 'legs' ? [below.robe, below.knees] : kind === 'robe' || kind === 'trim' || kind === 'shirt' || (kind === 'belt' && !bib) ? [below.apron, below.cloak] : kind === 'belt' || kind === 'cord' || kind === 'apron' || kind === 'straps' ? [below.cloak] : []
     const hidden = hiddenBelow(covers, at(part), part.arms, kind === 'cord' || kind === 'apron' || kind === 'belt' ? 1 : 0.03)
     for (const which of ['fine', 'plain'] as const) {
       const index = part[which].index!

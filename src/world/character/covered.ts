@@ -58,6 +58,9 @@ export function deep(cover: Cover, { aside, top, bottom }: Rim): Cover {
   return out
 }
 
+/** One cover below this height, and another one above it. */
+export const joined = (low: Cover, high: Cover, y: number): Cover => low.map((v, c) => ((Math.floor(c / ROUND) + 0.5) * (TALL / HIGH) < y ? v : high[c]!))
+
 /** Marks every point of a piece that lies below one of these covers. A knot may stand out by as much as `proud`, and is still below. */
 export function hiddenBelow(covers: readonly Cover[], at: Float32Array, arms: Uint8Array, proud = 0.03): Uint8Array | null {
   if (!covers.length) return null
@@ -74,6 +77,81 @@ export function hiddenBelow(covers: readonly Cover[], at: Float32Array, arms: Ui
     }
   }
   return any ? out : null
+}
+
+/** Which bones move each point: four of them, and how much each. */
+export interface Hold {
+  bones: Uint8Array
+  much: Float32Array
+}
+/** From this height down something that hangs over a robe goes wherever the robe goes, and from this one up it has its own way. */
+const GOES = { along: 0.92, alone: 1.12 } as const
+
+/**
+ * How a robe moves, for every direction and height. What hangs over it moves in the same way, or the one would come through the other
+ * at every step. Sleeves are left out.
+ */
+export function ways(at: Float32Array, arms: Uint8Array, { bones, much }: Hold): Map<number, Cover> {
+  const [grids, all] = [new Map<number, Cover>(), newCover()]
+  for (let i = 0; i < arms.length; i++) {
+    const y = at[i * 3 + 1]!
+    if (arms[i] || y > GOES.alone + 0.1) continue
+    const c = cellOf(at[i * 3]!, y, at[i * 3 + 2]!)
+    all[c] = all[c]! + 1
+    for (let k = 0; k < 4; k++) {
+      const w = much[i * 4 + k]!
+      if (w < 0.004) continue
+      const b = bones[i * 4 + k]!
+      let g = grids.get(b)
+      if (!g) grids.set(b, (g = newCover()))
+      g[c] = g[c]! + w
+    }
+  }
+  // Every cell takes something from the ones beside it, again and again, until none is empty and no step is left between two of them.
+  for (let round = 0; round < 7; round++) {
+    const soft = (g: Cover): Cover => {
+      const out = newCover()
+      for (let j = 0; j < HIGH; j++)
+        for (let i = 0; i < ROUND; i++) {
+          const v = (jj: number, ii: number) => (jj < 0 || jj >= HIGH ? 0 : g[jj * ROUND + ((ii + ROUND) % ROUND)]!)
+          out[j * ROUND + i] = 0.4 * v(j, i) + 0.15 * (v(j - 1, i) + v(j + 1, i) + v(j, i - 1) + v(j, i + 1))
+        }
+      return out
+    }
+    for (const [b, g] of grids) grids.set(b, soft(g))
+    all.set(soft(all))
+  }
+  for (const g of grids.values()) for (let c = 0; c < g.length; c++) g[c] = all[c]! > 1e-5 ? g[c]! / all[c]! : 0
+  return grids
+}
+
+/** Lets a piece that hangs over a robe move as the robe does. Reads how it was cut from `own`, and writes into `out`. */
+export function goAlong(at: Float32Array, arms: Uint8Array, robe: ReadonlyMap<number, Cover>, own: Hold, out: Hold): void {
+  out.bones.set(own.bones)
+  out.much.set(own.much)
+  const sum = new Map<number, number>()
+  for (let i = 0; i < arms.length; i++) {
+    const [x, y, z] = [at[i * 3]!, at[i * 3 + 1]!, at[i * 3 + 2]!]
+    if (arms[i] || y >= GOES.alone) continue
+    const t = Math.min(1, (GOES.alone - y) / (GOES.alone - GOES.along))
+    const share = t * t * (3 - 2 * t)
+    sum.clear()
+    for (let k = 0; k < 4; k++) if (own.much[i * 4 + k]! > 0) sum.set(own.bones[i * 4 + k]!, (sum.get(own.bones[i * 4 + k]!) ?? 0) + own.much[i * 4 + k]! * (1 - share))
+    const [u, v] = [(Math.atan2(x, z - axis) / (2 * Math.PI) + 0.5) * ROUND - 0.5, Math.max(0, Math.min(HIGH - 1.001, (y / TALL) * HIGH - 0.5))]
+    const [i0, j0] = [Math.floor(u), Math.floor(v)]
+    const [a, b] = [u - i0, v - j0]
+    for (const [bone, g] of robe) {
+      const g_ = (j: number, n: number) => g[j * ROUND + ((n + ROUND) % ROUND)]!
+      const w = (g_(j0, i0) * (1 - a) + g_(j0, i0 + 1) * a) * (1 - b) + (g_(j0 + 1, i0) * (1 - a) + g_(j0 + 1, i0 + 1) * a) * b
+      if (w > 0.002) sum.set(bone, (sum.get(bone) ?? 0) + w * share)
+    }
+    const most = [...sum].sort((p, q) => q[1] - p[1]).slice(0, 4)
+    const total = most.reduce((n, [, w]) => n + w, 0)
+    for (let k = 0; k < 4; k++) {
+      out.bones[i * 4 + k] = most[k]?.[0] ?? 0
+      out.much[i * 4 + k] = (most[k]?.[1] ?? 0) / total
+    }
+  }
 }
 
 /** Writes the corners of all triangles that can still be seen into `out`, and says how many corners that are. */

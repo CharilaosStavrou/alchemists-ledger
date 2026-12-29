@@ -391,11 +391,18 @@ if True:
 
     def shawl(s, t):
         a = (s * 2 - 1) * math.pi; behind = (1 - math.cos(a)) / 2; q = at_angle(a)
-        d = (q - mid) * [1, 0, 1]; d /= np.linalg.norm(d); wide = .062 + .022 * behind
-        p = q + d * wide * t; hit = utree.ray_cast(Vector((p[0], p[1] + .16, p[2])), Vector((0, -1, 0)), .30)
-        y = hit[0][1] if hit[0] is not None else p[1]
-        return (p[0], min(y, q[1] + .02) + .0165 * math.sin(math.pi * min(1, .12 + t * .92)) ** .7 + .002, p[2])
-    sh_ = sheet(96, 9, shawl, lambda s, t: (s * 1.6, t * .2)); g3 = sh_.v.reshape(10, 97, 3); g3 = np.stack([blurred(g3[..., k], 3) for k in range(3)], -1); sh_.v = g3.reshape(-1, 3)
+        d = (q - mid) * [1, 0, 1]; d /= np.linalg.norm(d); left = (.066 + .012 * behind) * t; p = q.copy()
+        # It is as wide on his shoulders as on his back: measured along the cloth, not as seen from above.
+        while left > 1e-4:
+            far = min(.004, left); n = p + d * far; hit = utree.ray_cast(Vector((n[0], n[1] + .05, n[2])), Vector((0, -1, 0)), .16); n[1] = min(hit[0][1], q[1] + .02) if hit[0] is not None else n[1]
+            step_ = np.linalg.norm(n - p); k = min(1, left / step_); p = p + (n - p) * k; left -= step_
+        return (p[0], p[1] + .0165 * math.sin(math.pi * min(1, .12 + t * .92)) ** .7 + .002, p[2])
+    sh_ = sheet(96, 9, shawl, lambda s, t: (s * 1.6, t * .2)); g3 = sh_.v.reshape(10, 97, 3); g3 = np.stack([blurred(np.hstack([g3[:, :96, k]] * 3), 3)[:, 96:193] for k in range(3)], -1); sh_.v = g3.reshape(-1, 3)
+    # Behind his neck it closes, and nowhere does it sink into his shoulders.
+    for i, p in enumerate(sh_.v):
+        hit = utree.ray_cast(Vector((p[0], p[1] + .10, p[2])), Vector((0, -1, 0)), .20); edge_ = i // 97 / 9
+        if hit[0] is not None and hit[0][1] < p[1] + .05:
+            sh_.v[i, 1] = max(p[1], hit[0][1] + .0045 + .006 * math.sin(math.pi * edge_))
     sh_ = sh_ if sh_.normals()[97 * 5 + 20][1] > 0 else sh_.flip()
     top_y = float(ring[:, 1].min()); strips = [lapel(sx, lambda t: .004 + .030 * (1 - t) ** 1.5, lambda t: .050 + .042 * (1 - t) ** 1.3, top_y + .004, WAIST - .02, .0150, 22) for sx in (-1, 1)]
     fur = [follow(fluff(p, .0028), up, 8) for p in (sh_, *strips)]
@@ -760,7 +767,7 @@ tmp = Skin.__new__(Skin); tmp.p, tmp.w = cloak.p, wq; swinging(tmp); g4 = tmp.w.
 for _ in range(6):
     g4 = np.concatenate([g4[:1], (g4[:-2] + g4[2:] + 2 * g4[1:-1]) / 4, g4[-1:]]); g4[:, 1:-1] = (g4[:, :-2] + g4[:, 2:] + 2 * g4[:, 1:-1]) / 4
 wq = g4.reshape(-1, len(M.bones)); C = Skin.__new__(Skin); C.p = join(pieces); C.w = np.vstack([wq, wq, np.vstack([wq, wq])])
-shaded(C.p, much=30, far=.05)
+shaded(C.p, much=30, far=.05); C.p.c = .42 + .58 * C.p.c      # it is dark enough without black folds
 # The hood, pushed back: it lies round the neck in thick rolls and hangs down between the shoulders. Its shape is that of the hood he has always worn, a little larger.
 hood = skin_of('outfit/hood'); part_ = hood.parts(); size = {k: hood.p.v[part_ == k][:, 1].max() for k in set(part_)}
 cowl = [k for k in size if hood.p.v[part_ == k][:, 1].max() > 1.545]
