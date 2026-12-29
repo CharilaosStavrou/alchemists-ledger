@@ -19,45 +19,6 @@ const isPerson = /person|smith|elsa|marta/.test(from.split('/').at(-1))
 const isVillage = /village/.test(from)
 const kB = (file) => `${Math.round(statSync(file).size / 1000)} kB`
 
-/**
- * Splits triangles into those of long, thin pieces (rails, stakes, ropes) and all others, each with how far it may move, in metres.
- * Two centimetres are nothing on a wall, but a rail of four would vanish in them, and leave its end hanging in the air.
- */
-function byThickness(corners, points, metre, error) {
-  const at = (i) => [points[i * 3], points[i * 3 + 1], points[i * 3 + 2]]
-  const place = new Map()
-  const parent = []
-  const root = (i) => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i }
-  const spot = Array.from(corners, (i) => {
-    const key = at(i).map((v) => Math.round((v / metre) * 5000)).join()
-    if (!place.has(key)) parent.push(place.size), place.set(key, place.size)
-    return place.get(key)
-  })
-  for (let t = 0; t < spot.length; t += 3) for (const k of [1, 2]) parent[root(spot[t + k])] = root(spot[t])
-  const pieces = new Map()
-  for (let t = 0; t < spot.length; t += 3) {
-    const r = root(spot[t])
-    if (!pieces.has(r)) pieces.set(r, { list: [], from: at(corners[t]), low: [1e9, 1e9, 1e9], high: [-1e9, -1e9, -1e9], volume: 0, area: 0 })
-    const p = pieces.get(r)
-    const [a, b, c] = [0, 1, 2].map((k) => at(corners[t + k]).map((v, i) => { p.low[i] = Math.min(p.low[i], v); p.high[i] = Math.max(p.high[i], v); return (v - p.from[i]) / metre }))
-    const [u, v] = [b.map((x, i) => x - a[i]), c.map((x, i) => x - a[i])]
-    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
-    p.area += Math.hypot(...n) / 2
-    p.volume += (a[0] * n[0] + a[1] * n[1] + a[2] * n[2]) / 6
-    p.list.push(corners[t], corners[t + 1], corners[t + 2])
-  }
-  const groups = new Map()
-  for (const p of pieces.values()) {
-    // Of a stick this is just how thick it is.
-    const thick = (4 * Math.abs(p.volume)) / Math.max(p.area, 1e-9)
-    const long = Math.hypot(...p.high.map((v, i) => v - p.low[i])) / metre
-    const may = long > 0.35 && thick > 0.015 && thick < 0.06 ? (thick < 0.03 ? 0.005 : 0.010) : error
-    if (!groups.has(may)) groups.set(may, [])
-    groups.get(may).push(p.list)
-  }
-  return [...groups].map(([may, lists]) => [may, new Uint32Array(lists.flat())])
-}
-
 if (what === 'mesh') {
   await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready])
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder })
@@ -134,13 +95,11 @@ if (what === 'mesh') {
       const place = p.getAttribute('POSITION')
       const points = new Float32Array(place.getCount() * 3)
       for (let i = 0, el = []; i < place.getCount(); i++) points.set(place.getElement(i, el), i * 3)
-      const share = corners.length < 3000 ? 0.6 : 0.14
-      const metre = 1 / node.getScale()[0]
-      const kept = []
+      const want = Math.floor((corners.length * (corners.length < 3000 ? 0.6 : 0.14)) / 3) * 3
       // The shape may move by a few millimetres, no more. A person needs more care than a wall, and a whole street less than a room.
-      for (const [error, some] of isVillage ? byThickness(corners, points, metre, 0.02) : [[node.getSkin() ? 0.0035 : 0.01, corners]]) for (const i of MeshoptSimplifier.simplify(some, points, 3, Math.floor((some.length * share) / 3) * 3, error * metre, ['ErrorAbsolute'])[0]) kept.push(i)
+      const [kept] = MeshoptSimplifier.simplify(corners, points, 3, want, (node.getSkin() ? 0.0035 : isVillage ? 0.02 : 0.01) / node.getScale()[0], ['ErrorAbsolute'])
       few += kept.length / 3
-      const q = p.clone().setIndices(doc.createAccessor().setType('SCALAR').setArray(new (points.length / 3 > 65535 ? Uint32Array : Uint16Array)(kept)).setBuffer(place.getBuffer()))
+      const q = p.clone().setIndices(doc.createAccessor().setType('SCALAR').setArray(points.length / 3 > 65535 ? kept : new Uint16Array(kept)).setBuffer(place.getBuffer()))
       light.addPrimitive(q)
     }
     const twin = doc.createNode(`low/${node.getName()}`).setExtras(node.getExtras()).setMesh(light).setSkin(node.getSkin()).setMatrix(node.getMatrix())
@@ -189,10 +148,9 @@ if (what === 'mesh') {
       // Across the square nobody sees a difference of two centimetres. Its rim stays as it is, so that it closes with its neighbours, whichever version they are in.
       const points = new Float32Array(place.getCount() * 3)
       for (let i = 0, el = []; i < place.getCount(); i++) points.set(place.getElement(i, el), i * 3)
-      const kept = []
-      for (const [error, some] of byThickness(mine, points, metre, 0.022)) for (const i of MeshoptSimplifier.simplify(some, points, 3, Math.floor(some.length * 0.04) * 3, error * metre, ['LockBorder', 'ErrorAbsolute'])[0]) kept.push(i)
+      const [kept] = MeshoptSimplifier.simplify(new Uint32Array(mine), points, 3, Math.floor(mine.length * 0.04) * 3, 0.022 / node.getScale()[0], ['LockBorder', 'ErrorAbsolute'])
       if (kept.length > mine.length * 0.8) return
-      const plain = p.clone().setIndices(doc.createAccessor().setType('SCALAR').setArray(new (points.length / 3 > 65535 ? Uint32Array : Uint16Array)(kept)).setBuffer(place.getBuffer()))
+      const plain = p.clone().setIndices(doc.createAccessor().setType('SCALAR').setArray(points.length / 3 > 65535 ? kept : new Uint16Array(kept)).setBuffer(place.getBuffer()))
       doc.getRoot().listScenes()[0].addChild(doc.createNode(`far/${label}`).setMesh(doc.createMesh(`far/${label}`).addPrimitive(plain)).setMatrix(node.getMatrix()).setExtras({ ...node.getExtras(), ball: [...middle, reach] }))
       far[0] += mine.length / 3
       far[1] += kept.length / 3

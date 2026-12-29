@@ -1164,9 +1164,9 @@ def cart():
         S.add('table', block((2.5, .035, .20), .006, .4, .95, '', 300 + i, .004).move((0, .80, -.53 + i * .212)).tint(R.uniform(.7, 1)))
     for s in (-1, 1):
         for i in range(6):
-            beam((.05, .62, .05), (-1.1 + i * .45, 1.08, s * .60), (s * -.18, 0, 0), along='y', jag=.004, step=.4, radius=.008)
-        for y in (1.02, 1.34):
-            beam((2.55, .06, .045), (0, y, s * (.60 + (y - .8) * .18)), jag=.004, step=.4, radius=.008)
+            beam((.05, .62, .05), (-1.1 + i * .45, 1.08, s * .60), (s * .18, 0, 0), along='y', jag=.004, step=.4, radius=.008)
+        for y in (1.02, 1.34):                            # the rails lie on the outside of the stakes, which lean outward
+            beam((2.55, .06, .045), (0, y, s * (.64 + (y - 1.08) * .18)), jag=.004, step=.4, radius=.008)
     for s in (-1, 1):
         beam((1.7, .09, .08), (2.05, .66, s * .40), (0, 0, -.05), jag=.006, step=.4, radius=.014)
     dome('thatch', (0, .82, 0), 1.18, .62, .86, 4, (1.25, 1.18, .95), .16, .9, 34)
