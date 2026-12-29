@@ -425,7 +425,7 @@ export function movingMaterial(name: string, level: Level, more: THREE.MeshStand
  */
 /** How the glass itself looks: the old green sort, the clear one of Tobias, and his dark one, which keeps the light out. */
 export type Sort = 'old' | 'clearGlass' | 'darkGlass'
-const SORTS = { old: ['#c3dccd', 0.1, 0.8, 0.09], clearGlass: ['#e6f3ff', 0.05, 0.6, 0.13], darkGlass: ['#1c3f96', 0.66, 0.97, 0.22] } as const
+const SORTS = { old: ['#c3dccd', 0.1, 0.8, 0.09], clearGlass: ['#e6f3ff', 0.05, 0.6, 0.13], darkGlass: ['#1c3f96', 0.84, 1, 0.2] } as const
 export function glassMaterial(baked: boolean, level: Level, sort: Sort = 'old'): THREE.Material {
   const [tone, middle, rim, takes] = SORTS[sort]
   const m = new THREE.MeshStandardMaterial({ vertexColors: baked, color: baked ? '#ffffff' : tone, roughness: 0.07, metalness: 0, transparent: true, depthWrite: false, envMapIntensity: level === 'low' ? 0.8 : 1.5 })

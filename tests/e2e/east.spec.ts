@@ -148,6 +148,9 @@ test('a fine bottle is picked at the funnel, and Tobias pays more for it', async
 
 test('the last letter brings the two together: Rowan wears the spectacles, and they sit on one bench', async ({ page }) => {
   await resume(page, saved({ points: pointsFor(9), made: 2, past: [...TRADE.tale.last], served: { tobias: 9, rowan: 9 } }, 19.4, outside(10.4, 15)))
+  // He was an Adept before there was anything to wear for one. So he is told, and has it on already.
+  await expect(page.getByText('Rowan has sent what belongs to my rank')).toBeVisible()
+  expect((await game(page)).trade.made).toBe(2)
   const busy = () => page.evaluate(() => {
     const { neighbours } = (window as unknown as { ledger: Ledger }).ledger
     return [neighbours.tobias!.mind.busy, neighbours.rowan!.mind.busy]

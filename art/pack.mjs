@@ -16,6 +16,8 @@ import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer
 
 const [what, from, to, ...rest] = process.argv.slice(2)
 const isPerson = /person|smith|elsa|marta|tobias|rowan/.test(from.split('/').at(-1)) || from.includes('/wear/')
+/** Clothes have an inside and an outside, three millimetres apart. Simplified any further, the one comes through the other. */
+const isWorn = from.includes('/wear/')
 const isVillage = /village/.test(from)
 const kB = (file) => `${Math.round(statSync(file).size / 1000)} kB`
 
@@ -95,9 +97,9 @@ if (what === 'mesh') {
       const place = p.getAttribute('POSITION')
       const points = new Float32Array(place.getCount() * 3)
       for (let i = 0, el = []; i < place.getCount(); i++) points.set(place.getElement(i, el), i * 3)
-      const want = Math.floor((corners.length * (corners.length < 3000 ? 0.6 : 0.14)) / 3) * 3
+      const want = Math.floor((corners.length * (corners.length < 3000 ? 0.6 : isWorn ? 0.24 : 0.14)) / 3) * 3
       // The shape may move by a few millimetres, no more. A person needs more care than a wall, and a whole street less than a room.
-      const [kept] = MeshoptSimplifier.simplify(corners, points, 3, want, (node.getSkin() ? 0.0035 : isVillage ? 0.02 : 0.01) / node.getScale()[0], ['ErrorAbsolute'])
+      const [kept] = MeshoptSimplifier.simplify(corners, points, 3, want, (isWorn ? 0.0012 : node.getSkin() ? 0.0035 : isVillage ? 0.02 : 0.01) / node.getScale()[0], ['ErrorAbsolute'])
       few += kept.length / 3
       const q = p.clone().setIndices(doc.createAccessor().setType('SCALAR').setArray(points.length / 3 > 65535 ? kept : new Uint16Array(kept)).setBuffer(place.getBuffer()))
       light.addPrimitive(q)

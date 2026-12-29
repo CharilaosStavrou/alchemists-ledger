@@ -70,7 +70,7 @@ describe('what lies well below something', () => {
   it('takes its triangles away only when all three corners are hidden', () => {
     const out = new Uint16Array(9)
     expect(seenOf([0, 1, 2, 1, 2, 3, 2, 3, 4], Uint8Array.from([1, 1, 1, 0, 1]), out)).toBe(6)
-    expect([...out.slice(0, 6)]).toEqual([1, 2, 3, 2, 3, 4])
+    expect(Array.from(out.subarray(0, 6))).toEqual([1, 2, 3, 2, 3, 4])
     expect(seenOf([0, 1, 2], null, out)).toBe(3)
   })
 })

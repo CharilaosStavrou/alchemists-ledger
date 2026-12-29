@@ -20,9 +20,9 @@ const ARM = /^(clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/
 export type Pose = keyof typeof POSES
 /** The order from the skin outward. What lies farther out may cover what lies farther in, and never the other way round. */
 const layerOf = (name: string, bib: boolean): number => {
-  if (/^body\//.test(name)) return 1
+  if (name.startsWith('body/')) return 1
   if (/\/(hose|shirt|trousers|lining)$|^outfit\/(boots|straps)/.test(name)) return 2
-  if (/\/(robe|fur|buttons|tunic|edge|border)$/.test(name) && !/^acorn/.test(name)) return 3
+  if (/\/(robe|fur|buttons|tunic|edge|border)$/.test(name) && !name.startsWith('acorn')) return 3
   if (/\/(belt|buckle|cord|pouch)$/.test(name)) return bib ? 5 : 4
   if (/\/(apron|studs|tie|straps)$/.test(name)) return 5
   if (/^(cloak|outfit\/hood)/.test(name)) return 6
