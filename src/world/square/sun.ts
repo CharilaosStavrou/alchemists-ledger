@@ -35,6 +35,7 @@ const plain = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.Doubl
 /** The air between the eye and whatever is far: how thick the mist lies, how hard it rains, and its colour. People stand in it as houses do. */
 export const haze = { mist: { value: 0 }, raining: { value: 0 }, mistColour: { value: new THREE.Color() }, /** 1 while the camera is under the roof of the smithy. */ underRoof: { value: 0 } }
 const ROOF = houseOf('smithy')
+const SHOPS = [houseOf('glassblower'), houseOf('tailor')]
 const f = (n: number) => n.toFixed(2)
 export const HAZE = /* glsl */ `
 uniform float mist, raining, underRoof; uniform vec3 mistColour;
@@ -44,6 +45,8 @@ float airBefore(float far, vec3 at) {
   // Under the roof of the smithy the air is dry. Whoever looks in from outside has the rain before it, whoever stands inside has nothing.
   vec2 in_ = smoothstep(vec2(${f(ROOF.x0 - 0.6)}, ${f(ROOF.z0 - 0.3)}), vec2(${f(ROOF.x0)}, ${f(ROOF.z0 + 0.5)}), at.xz) * smoothstep(vec2(${f(ROOF.x1 + 0.3)}, ${f(ROOF.z1 + 0.4)}), vec2(${f(ROOF.x1 - 0.5)}, ${f(ROOF.z1)}), at.xz);
   far *= 1.0 - in_.x * in_.y * mix(0.45, 1.0, underRoof);
+  // Into the open fronts of Tobias and Rowan no fog comes either.
+  if (at.x > ${f(SHOPS[0]!.x0)} && at.y < 3.0) far *= 1.0 - 0.6 * smoothstep(${f(SHOPS[0]!.x0)}, ${f(SHOPS[0]!.x0 + 0.5)}, at.x) * max(${SHOPS.map((h) => `step(${f(h.z0)}, at.z) * step(at.z, ${f(h.z1)})`).join(', ')});
   // What is near stays clear, in every weather: rain and mist gather only behind it.
   float thick = raining * 0.013 * smoothstep(0.0, 1.0, (far - 9.0) / 16.0) + mist * mist * 0.030 * smoothstep(1.0, 9.0, far) * exp(-max(y, 0.0) * 0.16);
   return 1.0 - exp(-far * (0.0009 + thick));

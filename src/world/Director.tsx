@@ -6,7 +6,7 @@ import { createClock } from '../sim/clock'
 import { advanceBrewery, advanceLapse, advanceRest, advanceWorld, arrive, bottlesNow, canWalk, corkBottle, finishPassing, isPaused, useGame, type GameState } from '../state/game'
 import { useSettings } from '../state/settings'
 import { figure } from './character/Alchemist'
-import { BOOK, DESK_TOP, DOOR, DOOR_REACH, EYE_HEIGHT, type Nearby, type Place, STATIONS, TABLE_REACH, TALK_REACH } from './layout'
+import { BOOK, DESK_TOP, DOOR, DOOR_REACH, EYE_HEIGHT, type Nearby, type Place, STATIONS, TABLE_REACH, TALK_REACH, COUNTER_REACH } from './layout'
 import { type Area, clampCamera, clearView, isFree, movePlayer, nearestStation, WORKSHOP } from './navigation'
 import { closeUp, controls, held, onScreen, people, player, pouring, since, view, type Whereabouts } from './runtime'
 import { useEdge } from './square/edge'
@@ -40,7 +40,7 @@ function nearestOf(s: GameState): Nearby | null {
   const to = (p: { x: number; z: number }) => Math.hypot(player.x - p.x, player.z - p.z)
   if (s.place === 'square') {
     // Whoever stands nearest is spoken to.
-    const who = VILLAGERS.filter((id) => !people[id].indoors && to(people[id]) < TALK_REACH).sort((a, b) => to(people[a]) - to(people[b]))[0]
+    const who = VILLAGERS.filter((id) => !people[id].indoors && to(people[id]) < (id === 'tobias' || id === 'rowan' ? COUNTER_REACH : TALK_REACH)).sort((a, b) => to(people[a]) - to(people[b]))[0]
     if (who) return who
     if (Math.abs(player.x - STATIONS.table.zone.x) < TABLE_REACH && Math.abs(player.z - STATIONS.table.zone.z) < 1.1) return 'table'
     return to(DOOR.outside) < DOOR_REACH + 0.25 ? 'home' : null

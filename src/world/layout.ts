@@ -186,6 +186,8 @@ export const DOOR = {
 /** How near one has to come to the door, and to a person. */
 export const DOOR_REACH = 0.8
 export const TALK_REACH = 1.9
+/** Over a counter one speaks from a little farther away. */
+export const COUNTER_REACH = 2.5
 
 /** How close to the zone you must be for the prompt to show. */
 export const STATION_REACH = 0.95

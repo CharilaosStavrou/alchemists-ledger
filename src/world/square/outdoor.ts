@@ -273,6 +273,10 @@ void main() {
     facing = normalize(facing * (gl_FrontFacing ? 1.0 : -1.0) + vec3(0.0, 0.8, 0.0));
   #endif
   vec3 albedo = texel.rgb * vTint.rgb, n = facing;
+  #ifdef DYED
+    // Weld yellow in the last sun would be white. Dyed wool swallows more light than bleached linen does.
+    { float most = max(albedo.r, max(albedo.g, albedo.b)), least = min(albedo.r, min(albedo.g, albedo.b)); albedo *= mix(1.0, 0.62, smoothstep(0.25, 0.75, (most - least) / max(most, 0.02))); }
+  #endif
   #ifdef SURFACE
     vec3 s = texture2D(surfaceMap, vAt).rgb; shade = s.r; gloss = clamp(s.g * rough, 0.05, 1.0);
     #ifdef METAL
@@ -484,6 +488,7 @@ export function outdoorMaterial(name: string, level: Level, { mapped = false, he
     ...(surface ? { SURFACE: '' } : {}),
     ...(bumps ? { BUMPS: '' } : {}),
     ...(look.metal ? { METAL: '' } : {}),
+    ...(base === 'bleached' || base === 'flutter' ? { DYED: '' } : {}),
     ...(leaves ? { LEAVES: '' } : {}),
     ...(base === 'hot' ? { ALONG: '' } : {}),
     ...(base === 'flutter' ? { FLUTTER: '' } : {}),

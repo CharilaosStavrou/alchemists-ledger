@@ -135,11 +135,22 @@ Made in the same way as Bram. Only what is named here was taken from somewhere. 
 | Shoes | Ankle Boots Female | Margaret Toigo | [shoes 01](https://static.makehumancommunity.org/assets/assetpacks/shoes01.html) |
 | How their faces move | ARKit style face units | Mika Suominen | [faceunits 01](https://static.makehumancommunity.org/assets/assetpacks/faceunits01.html) |
 
+### Tobias and Rowan, from the MakeHuman community
+
+Made in the same way. Everything they wear but their shoes was sewn and dropped for this game in `art/tobias.py` and `art/woman.py`. All of it is CC0.
+
+| Part | Asset | Author | Pack |
+|---|---|---|---|
+| Bodies, eyes (`high-poly`, `blue_eye`, `brown_eye`), eyelashes (`eyelashes02`), teeth, and the line where their hair begins (`short04`) | MakeHuman system assets | MakeHuman team | [system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Skin of Tobias and of Rowan, before burns, soot and flush were painted | `young_caucasian_male`, `young_caucasian_female` | MakeHuman team | [system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Shoes | Ankle Boots Male, Ankle Boots Female | Margaret Toigo | [shoes 01](https://static.makehumancommunity.org/assets/assetpacks/shoes01.html) |
+| How their faces move | ARKit style face units | Mika Suominen | [faceunits 01](https://static.makehumancommunity.org/assets/assetpacks/faceunits01.html) |
+
 ### Movement, by Quaternius
 
 | Clips | Source |
 |---|---|
-| Bram, Elsa and Marta: standing, walking, talking, sitting | [Universal Animation Library](https://opengameart.org/content/universal-animation-library) |
+| Bram, Elsa, Marta, Tobias and Rowan: standing, walking, talking, sitting | [Universal Animation Library](https://opengameart.org/content/universal-animation-library) |
 | Planting, watering, folded arms, carrying a tray | [Universal Animation Library 2](https://opengameart.org/content/universal-animation-library-2) |
 | Breathing, walk, jog | [Universal Animation Library](https://opengameart.org/content/universal-animation-library) |
 | Carry | [Universal Animation Library 2](https://opengameart.org/content/universal-animation-library-2) |
@@ -185,12 +196,16 @@ All of them are **CC0**. `art/sound.py` cut, cleaned, levelled and looped them. 
 | Elsa's house, porch, table and garden, and Marta's inn with its tables, barrels and sign | `art/herbalist.py`, `art/inn.py` |
 | Lavender, chamomile and comfrey, growing and in bundles | `art/village_textures.py` |
 | Elsa and Marta: their faces, hair, shift, bodice, skirt, apron and headcloth, and every movement of their work | `art/woman.py`, `art/woman_textures.py`, `src/world/square` |
+| The house of Tobias with furnace, lehr, swan and all the glass, and the house of Rowan with her bolts, ribbons, coats on stands, line and dye vat | `art/glass.py`, `art/tailor.py` |
+| Tobias and Rowan: their faces, hair, clothes, burns, tape and pins, the spectacles, and every movement of their work | `art/tobias.py`, `art/tobias_textures.py`, `art/woman.py`, `art/woman_textures.py`, `src/world/square` |
+| Everything that Rowan sells and that comes with a rank: robes, coats, hats, aprons, gloves and the cloak | `art/garments.py`, `src/world/character` |
+| Lens, tall jar, the glass head of the still, and the finer bottles | `src/world/Things.tsx`, `src/world/stations` |
 | How their skirts hang and swing | `src/world/character/skirt.ts` |
 | Lid, stirring stick and settling jar | `src/world/stations/ElsasTools.tsx` |
 | Leather cover and pages of the Ledger, pattern of the rug, hammered iron and copper, labels, cracks and stains, sawn wood, cobweb | `art/textures.py` |
 | The cat: its shape, bones, coat and fur, and the way it moves | `art/cat.py`, `src/world/cat` |
 | Sky, sun, moon, stars, clouds, the hills and the village outside, rain on the glass | `src/world/sky` |
-| Bubbling, drops, hiss of damp wood, bellows large and small, steam of the trough, the well, leaves in the wind, water from the eaves, church bell, silver pennies, the sounds of a good and of a failed brew, of a new level and of the peacock's tail | `art/sound.py` |
+| Bubbling, drops, hiss of damp wood, bellows large and small, steam of the trough, the well, leaves in the wind, water from the eaves, church bell, silver pennies, shears, the sounds of a good and of a failed brew, of a new level and of the peacock's tail | `art/sound.py` |
 | Wind in the chimney | `src/sound/chimney.ts` |
 | Lute: *The Ledger* and *Rain on the Sill*, composed for this game, and *Greensleeves*, a tune of the 16th century in the public domain, arranged for this game. The strings are calculated, nobody was recorded | `art/lute.py` |
 | Brew, steam, flames, sparks, dust, fur | `src/world` |

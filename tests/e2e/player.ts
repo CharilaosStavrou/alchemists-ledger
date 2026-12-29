@@ -113,6 +113,12 @@ export class Player {
     throw new Error(`${who} was never near enough`)
   }
 
+  /** Before the open shutters of Tobias or Rowan, and there he waits until somebody looks up. */
+  async toCounter(who: 'tobias' | 'rowan') {
+    await this.walk(who === 'tobias' ? { x: 12.6, z: 9.4 } : { x: 12.5, z: 16 }, null, 0.3)
+    await expect.poll(async () => (await this.where()).near, { timeout: 40_000 }).toBe(who)
+  }
+
   /** One short step in that direction. Whatever stands in the way stops him, as it would stop anybody. */
   private async step(goal: { x: number; z: number }) {
     const p = await this.where()
