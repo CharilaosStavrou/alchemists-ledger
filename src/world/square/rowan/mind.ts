@@ -34,7 +34,8 @@ export const ROWAN: Life<Busy, SpotName, Duty> = {
     /** Behind her table, with the square before her. */
     table: { x: table.x + table.w + 0.3, z: table.z + 0.12, yaw: WEST },
     seat: { x: seat.x - 0.04, z: seat.z - 0.27, yaw: WEST },
-    front: { x: 12.62, z: seat.z - 0.3 },
+    /** Her skirt is wide, so she keeps an arm's length from the end of the bench. */
+    front: { x: 12.42, z: seat.z - 0.2 },
     line: { x: line.x - 0.36, z: (line.z0 + line.z1) / 2 - 0.02, yaw: EAST },
     lane: { x: 14.2, z: 12.75 },
     corner: { x: 12.5, z: 13.45 },

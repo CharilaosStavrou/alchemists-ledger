@@ -9,7 +9,7 @@ import { type Around, type Life, liveOn, type Mind, settleIn } from '../day'
 import { CLOTH, GLASS, houseOf } from '../plan'
 
 export type Busy = 'gather' | 'blow' | 'roll' | 'warm' | 'open' | 'cool' | 'peek' | 'serve' | 'admire' | 'wool' | 'away'
-export type SpotName = 'mouth' | 'middle' | 'marver' | 'lehr' | 'window' | 'counter' | 'hall' | 'step' | 'before' | 'past' | 'round' | 'bench' | 'room'
+export type SpotName = 'mouth' | 'middle' | 'marver' | 'lehr' | 'window' | 'counter' | 'hall' | 'step' | 'before' | 'past' | 'round' | 'front' | 'bench' | 'room'
 type Duty = 'work' | 'evening' | 'bench' | 'rough' | 'away'
 export type TobiasMind = Mind<Busy, SpotName>
 
@@ -48,10 +48,11 @@ export const TOBIAS: Life<Busy, SpotName, Duty> = {
     /** Along the fronts to Rowan's bench, round everything that stands there. */
     past: { x: 12.45, z: 11.6 },
     round: { x: 12.4, z: 17.3 },
+    front: { x: 12.4, z: seat.z + 0.3 },
     bench: { x: seat.x - 0.04, z: seat.z + 0.27, yaw: WEST },
     room: { x: 17.9, z: 6.5, yaw: NORTH },
   },
-  ways: [['room', 'hall'], ['hall', 'window'], ['hall', 'step'], ['step', 'before'], ['step', 'past'], ['before', 'past'], ['past', 'round'], ['round', 'bench'], ['hall', 'middle'], ['middle', 'counter'], ['middle', 'mouth'], ['middle', 'marver'], ['marver', 'lehr'], ['mouth', 'marver'], ['mouth', 'lehr']],
+  ways: [['room', 'hall'], ['hall', 'window'], ['hall', 'step'], ['step', 'before'], ['step', 'past'], ['before', 'past'], ['past', 'round'], ['round', 'front'], ['front', 'bench'], ['hall', 'middle'], ['middle', 'counter'], ['middle', 'mouth'], ['middle', 'marver'], ['marver', 'lehr'], ['mouth', 'marver'], ['mouth', 'lehr']],
   place: { gather: 'mouth', blow: 'middle', roll: 'marver', warm: 'mouth', open: 'middle', cool: 'lehr', peek: 'window', serve: 'counter', admire: 'before', wool: 'bench', away: 'room' },
   round: {
     work: [['gather', 7.5], ['blow', 10], ['roll', 7], ['warm', 5], ['open', 9], ['cool', 3.6], ['peek', 5.5]],
