@@ -12,7 +12,7 @@ import { closeUp, controls, held, onScreen, people, player, pouring, since, view
 import { useEdge } from './square/edge'
 import { smith } from './square/bram/smith'
 import { edgeAt, OUTSIDE, OUTSIDE_AT_NIGHT } from './square/walk'
-import { COUNTERS, MIRROR } from './square/plan'
+import { COUNTERS, houseOf, MIRROR } from './square/plan'
 import { VILLAGERS } from './square/words'
 
 const WALK_SPEED = 2.7
@@ -35,12 +35,16 @@ const startled = { eye: new THREE.Vector3(1.25, 1.95, 0.62), to: new THREE.Vecto
 const FAR: Record<Place, number> = { workshop: 40, square: 180 }
 const areaOf = (s: GameState): Area => (s.place !== 'square' ? WORKSHOP : smith.shut > 0.3 ? OUTSIDE_AT_NIGHT : OUTSIDE)
 
+/** Over a counter one speaks from a little farther away. But whoever is still at the furnace, or at the shelves, has to come to it first. */
+const SHOPS = [houseOf('glassblower'), houseOf('tailor')]
+const reachOf = ({ x, z }: { x: number; z: number }): number =>
+  COUNTERS.some((c) => Math.hypot(x - c.x, z - c.z) < 0.45) ? COUNTER_REACH : SHOPS.some((h) => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1) ? 0 : TALK_REACH
 /** What is within reach here. */
 function nearestOf(s: GameState): Nearby | null {
   const to = (p: { x: number; z: number }) => Math.hypot(player.x - p.x, player.z - p.z)
   if (s.place === 'square') {
     // Whoever stands nearest is spoken to.
-    const who = VILLAGERS.filter((id) => !people[id].indoors && to(people[id]) < (id === 'tobias' || id === 'rowan' ? COUNTER_REACH : TALK_REACH)).sort((a, b) => to(people[a]) - to(people[b]))[0]
+    const who = VILLAGERS.filter((id) => !people[id].indoors && to(people[id]) < reachOf(people[id])).sort((a, b) => to(people[a]) - to(people[b]))[0]
     if (who) return who
     if (Math.abs(player.x - STATIONS.table.zone.x) < TABLE_REACH && Math.abs(player.z - STATIONS.table.zone.z) < 1.1) return 'table'
     return to(DOOR.outside) < DOOR_REACH + 0.25 ? 'home' : null

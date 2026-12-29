@@ -9,6 +9,7 @@ The originals (about 1.5 GB with Blender) are not in this repository.
 - [Blender 5.2 LTS](https://download.blender.org/release/Blender5.2/) with the [MPFB](https://extensions.blender.org/add-ons/mpfb/) extension
 - [KTX-Software 4.4](https://github.com/KhronosGroup/KTX-Software/releases), for `toktx`
 - Python 3 with `pillow numpy fonttools brotli`, and Node 22. For the cat also `scipy scikit-image fast-simplification xatlas`, for the sounds `scipy` and ffmpeg
+- `python3 art/fetch.py <folder>` fetches all of this in about three minutes
 - The originals named in [CREDITS.md](../CREDITS.md): Poly Haven textures at 2K and models at 1K, the MakeHuman packs, the two Quaternius libraries
 
 ## Order

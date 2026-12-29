@@ -150,10 +150,11 @@ export const STATIONS: Readonly<Record<StationId, Station>> = {
   /** The pegs beside the door, where his clothes hang. One sees him from in front, as in a mirror. */
   pegs: {
     id: 'pegs',
-    zone: { x: 0.62, z: 2.36 },
-    stand: { x: 0.62, z: 1.95, yaw: NORTH },
+    // Half a step away from where he stands at the letter box, so that nobody opens the one and means the other.
+    zone: { x: 0.42, z: 2.38 },
+    stand: { x: 0.34, z: 2.02, yaw: NORTH },
     prompt: [0.6, 1.98, 2.86],
-    camera: { from: [0.24, 1.42, -0.95], to: [0.62, 0.9, 2.1] },
+    camera: { from: [0.0, 1.42, -0.95], to: [0.34, 0.9, 2.15] },
   },
   /** The bench at Marta's table, see INN in src/world/square/plan.ts. He looks out into the square. */
   table: {
@@ -186,7 +187,6 @@ export const DOOR = {
 /** How near one has to come to the door, and to a person. */
 export const DOOR_REACH = 0.8
 export const TALK_REACH = 1.9
-/** Over a counter one speaks from a little farther away. */
 export const COUNTER_REACH = 2.5
 
 /** How close to the zone you must be for the prompt to show. */

@@ -5,7 +5,7 @@ import { TAUGHT } from '../../src/data/balance'
 import { newBrewery } from '../../src/sim/brewery'
 import { parseSave, SAVE_VERSION } from '../../src/save/save'
 import { newProgress } from '../../src/state/progress'
-import { HANGING, ROOM, SPAWN } from '../../src/world/layout'
+import { DOOR, DOOR_REACH, HANGING, ROOM, SPAWN, STATIONS } from '../../src/world/layout'
 import { clampCamera, isFree, nearestStation, settle } from '../../src/world/navigation'
 import files from '../../src/world/art/files.json'
 
@@ -90,5 +90,17 @@ describe('the art', () => {
         expect(safe, `${file}: pow(${base}, …)`).toBe(true)
       }
     }
+  })
+})
+
+describe('the pegs beside the door', () => {
+  it('are never mistaken for the letter box, nor for the door', () => {
+    const { pegs, delivery } = STATIONS
+    for (const [me, other] of [[pegs, delivery], [delivery, pegs]] as const) {
+      expect(nearestStation(me.stand.x, me.stand.z)).toBe(me.id)
+      // Also when he comes to rest a hand's breadth beside it.
+      for (let a = 0; a < 6.3; a += 0.5) expect(nearestStation(me.zone.x + Math.cos(a) * 0.3, me.zone.z + Math.sin(a) * 0.3), other.id).toBe(me.id)
+    }
+    expect(Math.hypot(pegs.zone.x - DOOR.inside.x, pegs.zone.z - DOOR.inside.z)).toBeGreaterThan(DOOR_REACH + 0.1)
   })
 })
