@@ -15,7 +15,14 @@ import { ROWAN } from './world/square/rowan/mind'
 import { TOBIAS } from './world/square/tobias/mind'
 import { openAir } from './world/square/outdoor'
 import { airNow, readMirror } from './world/square/air'
+import { art } from './world/art/load'
 import { isFree } from './world/navigation'
 import { OUTSIDE } from './world/square/walk'
 
-Object.assign(window, { ledger: { useGame, player, view, closeUp, held, STATIONS, SPOTS, cat, strikeNow, deskNow, pouring, figure, bram, people, neighbours, controls, HERS: { elsa: ELSA.spots, marta: MARTA.spots, tobias: TOBIAS.spots, rowan: ROWAN.spots }, smith, openAir, airNow, readMirror, freeOutside: (x: number, z: number) => isFree(x, z, OUTSIDE) } })
+/** Every piece that can be seen on him, by the name of its file. The hat of the Journeyman has no file, and is called by what it is. */
+const wornBy = (): string[] => {
+  const out: string[] = []
+  art().person.scene.traverseVisible((o) => { if (o.userData.worn) out.push(o.name || 'journeyman') })
+  return [...new Set(out)]
+}
+Object.assign(window, { ledger: { wornBy, useGame, player, view, closeUp, held, STATIONS, SPOTS, cat, strikeNow, deskNow, pouring, figure, bram, people, neighbours, controls, HERS: { elsa: ELSA.spots, marta: MARTA.spots, tobias: TOBIAS.spots, rowan: ROWAN.spots }, smith, openAir, airNow, readMirror, freeOutside: (x: number, z: number) => isFree(x, z, OUTSIDE) } })

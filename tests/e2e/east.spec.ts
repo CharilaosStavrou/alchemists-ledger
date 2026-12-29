@@ -158,6 +158,35 @@ test('the last letter brings the two together: Rowan wears the spectacles, and t
   await expect.poll(busy, { timeout: 30_000 }).toEqual(['wool', 'wind'])
 })
 
+test('whatever he changes, the rest of what he wears stays on him', async ({ page }) => {
+  await resume(page, saved({ points: pointsFor(14), made: 3, gifts: 3, clothes: ['blue', 'red', 'straw', 'mitts', 'linen', 'cloak'] }, 11))
+  const wear = async (wears: object, quality?: string) => {
+    if (quality) {
+      await page.getByRole('button', { name: 'Settings' }).click()
+      await page.getByRole('radio', { name: quality, exact: true }).or(page.getByRole('button', { name: quality, exact: true })).first().click()
+      await page.keyboard.press('Escape')
+    }
+    await page.evaluate((wears) => {
+      const { useGame } = (window as unknown as { ledger: Ledger }).ledger
+      ;(useGame as unknown as { setState(change: (s: Game) => object): void }).setState((s) => ({ trade: { ...s.trade, wears } }))
+    }, wears)
+  }
+  const worn = () => page.evaluate(() => (window as unknown as { ledger: { wornBy(): string[] } }).ledger.wornBy().map((n) => n.split('/')[0]))
+  const full = { hat: 'journeyman', robe: 'blue', apron: 'linen', gloves: 'adepts', cloak: null }
+  for (const [wears, there, quality] of [
+    [full, ['journeyman', 'blue', 'linen', 'adepts']],
+    // Bare hands and mitts show his own hands, and gloves hide them again.
+    [{ ...full, gloves: null }, ['journeyman', 'blue', 'linen']],
+    [{ ...full, gloves: 'mitts' }, ['journeyman', 'blue', 'linen', 'mitts']],
+    [{ ...full, cloak: 'cloak' }, ['journeyman', 'blue', 'linen', 'adepts', 'cloak']],
+    [{ ...full, hat: 'straw', robe: 'red' }, ['straw', 'red', 'linen', 'adepts']],
+    [full, ['journeyman', 'blue', 'linen', 'adepts'], 'Medium'],
+  ] as [object, string[], string?][]) {
+    await wear(wears, quality)
+    await expect.poll(async () => (await worn()).filter((n) => n !== 'outfit').filter((n, i, all) => all.indexOf(n) === i).sort(), { timeout: 30_000, message: JSON.stringify(wears) }).toEqual([...there].sort())
+  }
+})
+
 /** What each of them does, where, with which hands, and the moments at which to look, in seconds. */
 const WORK: readonly { who: 'tobias' | 'rowan'; busy: string; spot: string; hands: readonly ('l' | 'r')[]; at: readonly number[]; before: string }[] = [
   { who: 'tobias', busy: 'gather', spot: 'mouth', hands: ['l', 'r'], at: [2, 5], before: 'cool' },

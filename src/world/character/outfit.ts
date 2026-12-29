@@ -72,6 +72,8 @@ export function useOutfit(scene: THREE.Object3D, head: THREE.Object3D, level: Le
       head.add(hat)
       made.push(hat)
       for (const piece of hat.children as THREE.Mesh[]) {
+        // Otherwise it would be put away with what he came in, whenever he takes his gloves off.
+        piece.userData.worn = true
         paints.push(piece.material as THREE.Material)
         // Its brim throws a shadow like everything he wears.
         if (level === 'low') continue
