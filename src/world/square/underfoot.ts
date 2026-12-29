@@ -1,11 +1,12 @@
 /** What one steps on, for the sound of it. The picture of the ground is painted finer (art/village.py), from the same places. */
 import { DOOR } from '../layout'
-import { houseOf, SMITHY, STREETS } from './plan'
+import { HERBS, houseOf, INN, SMITHY, STREETS } from './plan'
 
 export type Underfoot = 'cobbles' | 'mud'
 
 const smithy = houseOf('smithy')
 const home = houseOf('home')
+const inn = houseOf('inn')
 
 function toLine(x: number, z: number, line: readonly (readonly [number, number])[]): number {
   let best = Infinity
@@ -29,8 +30,13 @@ export function underfoot(x: number, z: number): Underfoot {
   return 'cobbles'
 }
 
-/** Under the roof of the smithy, 0 to 1: there the rain is on the shingles and no longer on oneself. */
+const share = (deep: number, full: number): number => Math.max(0, Math.min(1, deep / full))
+/** Under the roof of the smithy, 0 to 1. It is dark there, and the eye has to get used to it. */
+export const inSmithy = (x: number, z: number): number => share(Math.min(smithy.x1 + 0.6 - x, x - smithy.x0, z - smithy.z0 + 0.4, smithy.z1 - z), 0.8)
+/** Under any roof, 0 to 1: the one of the smithy, the porch of Elsa, and the upper floor of the inn with its eaves. There the rain is on the shingles and no longer on oneself. */
 export function underRoof(x: number, z: number): number {
-  const deep = Math.min(smithy.x1 + 0.6 - x, x - smithy.x0, z - smithy.z0 + 0.4, smithy.z1 - z)
-  return Math.max(0, Math.min(1, deep / 0.8))
+  const { porch } = HERBS
+  const elsa = z < 3 ? 0 : share(Math.min(x - porch.x0 + 0.2, porch.x1 + 0.2 - x, porch.z1 + 0.12 - z), 0.4)
+  const marta = share(Math.min(x - inn.x0 + 0.3, inn.x1 + 0.3 - x, z - (inn.z0 - INN.jetty - 0.44)), 0.3)
+  return Math.max(inSmithy(x, z), elsa, marta)
 }

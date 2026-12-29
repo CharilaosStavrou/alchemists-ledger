@@ -8,17 +8,13 @@ import * as THREE from 'three'
 import { smooth } from '../../sim/maths'
 import { airOf } from '../../sim/weather'
 import { useGame } from '../../state/game'
-import { meshesOf } from '../art/Room'
 import { useLoading } from '../art/progress'
-import { movingMaterial } from '../art/surfaces'
-import { turn } from '../character/arms'
-import { grasp, type Grip, HAND_BONES, type Hand, lay, readHand, ROUND } from '../character/hands'
-import { dot } from '../materials'
-import { type Level, useLevel } from '../quality'
+import { grasp, type Grip, lay, ROUND } from '../character/hands'
+import { useLevel } from '../quality'
 import { player, pulse } from '../runtime'
-import { BLOCKS } from '../sky/beam'
 import { hammerAt, leafAt, PUMP, READY, BEAT } from './bram/mind'
 import { smith } from './bram/smith'
+import { aim, express, eyesOf, gaze, glances, glide, newHead, type Paint, pose, tool, useBody, useClothes, useFeet, WARM, type Wardrobe } from './person'
 import { SMITHY, skyAbove } from './plan'
 import speeds from './smith.json'
 import { useLoose } from './Square'
@@ -27,11 +23,8 @@ const { damp, lerp, clamp } = THREE.MathUtils
 const { anvil, coals } = SMITHY
 const UP = new THREE.Vector3(0, 1, 0)
 
-/** Between orange walls a neutral grey looks blue. So his is a little warm. */
-const WARM = new THREE.Color(1.22, 1.0, 0.76)
-
 /** Which pictures each part of him wears. */
-const PAINT: Record<string, [string, THREE.MeshStandardMaterialParameters?]> = {
+const PAINT: Paint = {
   'body/head': ['smithskin', { envMapIntensity: 0.9 }],
   'body/arms': ['smithskin', { envMapIntensity: 0.8 }],
   'body/eyes': ['smitheye', { roughness: 0.07, envMapIntensity: 1.5 }],
@@ -45,118 +38,51 @@ const PAINT: Record<string, [string, THREE.MeshStandardMaterialParameters?]> = {
   'outfit/belt': ['smithhide', { envMapIntensity: 0.6 }],
   'outfit/buckle': ['iron'],
 }
-/** Hair is drawn twice: first what is dense, sharp and in front of what lies behind it, then once more its thin ends, as faint as they are. */
-const FRINGE: THREE.MeshStandardMaterialParameters = { color: WARM, roughness: 0.82, envMapIntensity: 0.5, transparent: true, depthWrite: false, alphaTest: 0.02, side: THREE.DoubleSide }
-/** Low has no film curve to hold back what is bright: the same grey would be white there. */
-const ON_LOW: THREE.MeshStandardMaterialParameters = { color: WARM.clone().multiplyScalar(0.6) }
-const SHAPES = ['blink', 'smile', 'frown', 'raise', 'open', 'round'] as const
-type Shape = (typeof SHAPES)[number]
+const WARDROBE: Omit<Wardrobe, 'shelter'> = {
+  paint: PAINT,
+  hair: {
+    part: 'body/beard',
+    picture: 'smithhair',
+    fringe: { color: WARM, roughness: 0.82, envMapIntensity: 0.5, transparent: true, depthWrite: false, alphaTest: 0.02, side: THREE.DoubleSide },
+    /** Low has no film curve to hold back what is bright: the same grey would be white there. */
+    low: { color: WARM.clone().multiplyScalar(0.6) },
+  },
+  small: /lashes|eyes|teeth|buckle/,
+}
 const FIST: Grip = { finger: [0.9, 1.15, 0.75], thumb: [0.45, 0.4, 0.45] }
 const ON_KNEE: Grip = { finger: [0.35, 0.4, 0.3], thumb: [0.15, 0.15, 0.15] }
 
-/** A tool with a place of its own, that glides from one to the next instead of jumping. */
-interface Tool {
-  at: THREE.Vector3
-  turn: THREE.Quaternion
-  goal: THREE.Vector3
-  face: THREE.Quaternion
-}
-const tool = (): Tool => ({ at: new THREE.Vector3(), turn: new THREE.Quaternion(), goal: new THREE.Vector3(), face: new THREE.Quaternion() })
-
-const basis = new THREE.Matrix4()
-const [ax, ay, az] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
-/** Turns a tool so that its z runs along `way`, and its y as nearly as possible along `up`. */
-function aim(into: THREE.Quaternion, way: THREE.Vector3, up: THREE.Vector3): void {
-  az.copy(way).normalize()
-  ax.crossVectors(up, az).normalize()
-  ay.crossVectors(az, ax)
-  into.setFromRotationMatrix(basis.makeBasis(ax, ay, az))
-}
-
 const TOOL_LIGHT = [0.55, 0.22, 0.2] as const
 
-function usePerson(level: Level) {
-  const { smith: gltf } = useLoading((s) => s.village)!
-  const body = useMemo(() => {
-    const { scene, animations } = gltf
-    const bones: Record<string, THREE.Object3D> = {}
-    scene.traverse((o) => void ((o as THREE.Bone).isBone && (bones[o.name] = o)))
-    scene.updateMatrixWorld(true)
-    const hands = (scene.userData.hands ??= { l: readHand(bones, 'l'), r: readHand(bones, 'r') }) as Record<'l' | 'r', Hand>
-    const own = (bone: THREE.Object3D) => new THREE.Vector3(0, 0, 1).applyQuaternion(bone.getWorldQuaternion(new THREE.Quaternion()).invert())
-    /** Which way head and eyes look, in their own axes. */
-    const ahead = (scene.userData.ahead ??= { head: own(bones.head!), l: own(bones.eye_l!), r: own(bones.eye_r!) }) as Record<'head' | 'l' | 'r', THREE.Vector3>
-    const eyes = (scene.userData.eyes ??= { l: bones.eye_l!.quaternion.clone(), r: bones.eye_r!.quaternion.clone() }) as Record<'l' | 'r', THREE.Quaternion>
-    const mixer = new THREE.AnimationMixer(scene)
-    const play = (name: string) => {
-      const clip = animations.find((a) => a.name === name)!
-      return { action: mixer.clipAction(clip).play().setEffectiveWeight(0), length: clip.duration }
-    }
-    const bent = ['spine_01', 'spine_02', 'spine_03', 'neck_01', 'head', 'upperarm_l', 'lowerarm_l', 'upperarm_r', 'lowerarm_r', ...HAND_BONES].map((n) => ({ bone: bones[n]!, clip: bones[n]!.quaternion.clone() }))
-    return { scene, bones, hands, ahead, eyes, bent, mixer, stand: play('stand'), walk: play('walk'), talk: play('talk'), sit: play('sit') }
-  }, [gltf])
-  const worn = useMemo(() => meshesOf<THREE.SkinnedMesh>(gltf.scene, level), [gltf, level])
-  const paints = useMemo(() => worn.map(({ name }) => movingMaterial(PAINT[name]![0], level, { ...PAINT[name]![1], ...(level === 'low' && name === 'body/beard' ? ON_LOW : {}) }, undefined, true, undefined, shelter)), [worn, level])
-  useEffect(() => {
-    for (const l of ['high', 'low'] as const) for (const { mesh } of meshesOf<THREE.SkinnedMesh>(gltf.scene, l)) mesh.visible = false
-    worn.forEach(({ name, mesh }, i) => {
-      Object.assign(mesh, { material: paints[i]!, visible: true, castShadow: false, receiveShadow: false, frustumCulled: false, renderOrder: name === 'body/lashes' ? 1 : -8 })
-      mesh.layers.disable(BLOCKS)
-    })
-    const beard = worn.find(({ name }) => name === 'body/beard')!.mesh
-    const fringe = new THREE.SkinnedMesh(beard.geometry, movingMaterial('smithhair', level, level === 'low' ? { ...FRINGE, ...ON_LOW } : FRINGE, undefined, true, undefined, shelter))
-    fringe.bind(beard.skeleton, beard.bindMatrix)
-    fringe.position.copy(beard.position)
-    fringe.quaternion.copy(beard.quaternion)
-    fringe.scale.copy(beard.scale)
-    Object.assign(fringe, { frustumCulled: false, renderOrder: 2, morphTargetDictionary: beard.morphTargetDictionary, morphTargetInfluences: beard.morphTargetInfluences })
-    beard.parent!.add(fringe)
-    if (level !== 'low')
-      for (const { name, mesh } of meshesOf<THREE.SkinnedMesh>(gltf.scene, 'low')) {
-        if (/lashes|eyes|teeth|buckle/.test(name)) continue
-        Object.assign(mesh, { material: unseen, visible: true, castShadow: true, receiveShadow: false, frustumCulled: false, renderOrder: 9 })
-        mesh.layers.enable(BLOCKS)
-      }
-    return () => {
-      paints.forEach((p) => p.dispose())
-      fringe.removeFromParent()
-      ;(fringe.material as THREE.Material).dispose()
-    }
-  }, [gltf, worn, paints, level])
-  const faces = useMemo(() => worn.filter(({ mesh }) => mesh.morphTargetDictionary).map(({ mesh }) => mesh), [worn])
-  return { body, faces }
-}
 /** How much of the sky he sees. */
 const shelter = { value: 1 }
-const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false })
+const DRESSED: Wardrobe = { ...WARDROBE, shelter }
 
 export function Bram({ shown }: { shown: boolean }) {
   const level = useLevel()
-  const { body, faces } = usePerson(level)
+  const { smith: gltf } = useLoading((s) => s.village)!
+  const body = useBody(gltf, ['stand', 'walk', 'talk', 'sit'])
+  const { faces, show } = useClothes(gltf, level, DRESSED)
   const root = useRef<THREE.Group>(null!)
+  const feet = useFeet(root, body.bones)
   const things = useRef<Record<'hammer' | 'tongs' | 'mug', THREE.Group | null>>({ hammer: null, tongs: null, mug: null })
   const hammer = useLoose('hammer', TOOL_LIGHT)
   const tongs = useLoose('tongs', TOOL_LIGHT)
   const mug = useLoose('mug', TOOL_LIGHT)
   const iron = useLoose('iron', TOOL_LIGHT)
-  const under = useRef<(THREE.Mesh | null)[]>([])
 
   const now = useMemo(
     () => ({
-      face: Object.fromEntries(SHAPES.map((s) => [s, 0])) as Record<Shape, number>,
+      head: newHead(),
       moving: 0, step: 0, sits: 0, talks: 0, lean: 0, twist: 0,
       right: 0, left: 0, lift: 0, pull: 0,
-      yaw: 0, pitch: 0, eyeYaw: 0, eyePitch: 0,
-      blinkIn: 2, blink: 9, dart: 0, dartYaw: 0, dartPitch: 0, glance: 0, glanceIn: 3,
-      line: '', said: 99, raised: { l: false, r: false },
       hammer: tool(), tongs: tool(), mug: tool(), first: true,
     }),
     [],
   )
   const v = useMemo(() => Array.from({ length: 12 }, () => new THREE.Vector3()), [])
-  const q = useMemo(() => new THREE.Quaternion(), [])
 
-  useFrame(({ clock }, frame) => {
+  useFrame(({ clock, camera }, frame) => {
     if (!shown) {
       now.first = true
       return
@@ -167,42 +93,37 @@ export function Bram({ shown }: { shown: boolean }) {
     const m = smith.mind
     if (!m) return
     const air = airOf(game.world)
-    const talking = game.talk !== null
+    const said = game.talk?.who === 'bram' ? game.talk : null
+    const talking = said !== null
+    const { head } = now
     // In a menu or behind the Ledger the world holds its breath, and so does he.
     const still = game.ledger !== null || game.settingsOpen
     const sitting = m.busy === 'sit' && !m.going
     const g = root.current
     g.visible = !m.indoors
+    if (g.visible) show(camera, m.x, m.z, Math.hypot(player.x - m.x, player.z - m.z))
     things.current.mug!.visible = sitting && !m.indoors
 
     // How he holds himself: standing, walking, talking and sitting melt into each other.
     now.moving = damp(now.moving, m.speed, 9, dt)
     now.sits = damp(now.sits, sitting ? 1 : 0, 4, dt)
-    const key = game.talk ? game.talk.lines[game.talk.at]! : ''
-    if (key !== now.line) {
-      now.line = key
-      now.said = 0
-    }
-    now.said += dt
-    const speaks = talking && now.said < 2.9
+    const key = said ? said.lines[said.at]! : ''
+    if (key !== head.line) Object.assign(head, { line: key, said: 0 })
+    head.said += dt
+    const speaks = talking && head.said < 2.9
     now.talks = damp(now.talks, talking && !sitting ? (speaks ? 1 : 0.12) : 0, 3.2, dt)
-    const { bones, hands, bent, mixer, stand, walk, talk, sit } = body
-    for (const b of bent) b.bone.quaternion.copy(b.clip)
+    const { bones, hands, clips: { stand, walk, talk, sit } } = body
     const w = smooth(Math.abs(now.moving), 0.05, 0.6)
     const before = now.step
     now.step = (now.step + 1 + (dt * Math.sign(now.moving) * clamp(Math.abs(now.moving) / speeds.speed.walk, 0.4, 1.3)) / walk.length) % 1
     if (m.speed > 0.3 && (now.step < before || (before < 0.5 && now.step >= 0.5))) pulse('smithStep')
-    const set = (a: typeof stand, weight: number, at: number) => {
-      a.action.setEffectiveWeight(weight)
-      a.action.time = at * a.length
-    }
     const upright = 1 - now.sits
-    set(walk, w * upright, now.step)
-    set(talk, (1 - w) * upright * now.talks, (t / talk.length) % 1)
-    set(stand, (1 - w) * upright * (1 - now.talks), (t / stand.length / 1.25) % 1)
-    set(sit, now.sits, (t / sit.length / 2.2) % 1)
-    mixer.update(0)
-    for (const b of bent) b.clip.copy(b.bone.quaternion)
+    pose(body, [
+      [walk, w * upright, now.step],
+      [talk, (1 - w) * upright * now.talks, (t / talk.length) % 1],
+      [stand, (1 - w) * upright * (1 - now.talks), (t / stand.length / 1.25) % 1],
+      [sit, now.sits, (t / sit.length / 2.2) % 1],
+    ])
 
     g.position.set(m.x, lerp(0, SMITHY.seat.top - 0.47, now.sits), m.z)
     g.rotation.y = m.yaw
@@ -232,16 +153,7 @@ export function Bram({ shown }: { shown: boolean }) {
     g.updateMatrixWorld(true)
 
     // ---------------------------------------------------------------- tools
-    const place = (thing: Tool, soon: number) => {
-      if (now.first) {
-        thing.at.copy(thing.goal)
-        thing.turn.copy(thing.face)
-      } else {
-        const k = 1 - Math.exp(-soon * dt)
-        thing.at.lerp(thing.goal, k)
-        thing.turn.slerp(thing.face, k)
-      }
-    }
+    const place = (thing: ReturnType<typeof tool>, soon: number) => glide(thing, soon, dt, now.first)
     const local = (into: THREE.Vector3, f: number, r: number, y: number) => into.set(m.x, y, m.z).addScaledVector(forward, f).addScaledVector(right, r)
     const top = anvil.top
     // The hammer lies on the anvil until he needs it.
@@ -349,98 +261,34 @@ export function Bram({ shown }: { shown: boolean }) {
     }
 
     // ---------------------------------------------------------------- eyes and face
-    const head = bones.head!.getWorldPosition(v[2]!)
-    head.y += 0.055
-    const guest = v[3]!.set(player.x, 1.52, player.z)
     const near = Math.hypot(player.x - m.x, player.z - m.z)
     // At work he looks up now and then to see who stands there. At rest he looks for longer.
-    now.glanceIn -= dt
-    if (now.glanceIn < 0) {
-      now.glance = near < 4.6 && !strikes ? 1.6 + Math.random() * (sitting || m.busy === 'watch' ? 4 : 1.6) : 0
-      now.glanceIn = now.glance + 1.5 + Math.random() * 4
-    }
-    now.glance -= dt
-    const looks = talking || (near < 4.6 && now.glance > 0 && !(strikes && m.since > READY - 0.3))
+    const glancing = glances(head, near < 4.6 && !strikes, sitting || m.busy === 'watch' ? 4 : 1.6, dt)
+    const looks = talking || (glancing && !(strikes && m.since > READY - 0.3))
     const goal = v[4]!
-    if (looks) goal.copy(guest)
+    if (looks) goal.set(player.x, 1.52, player.z)
     else if (strikes) goal.set(anvil.x, top, anvil.z)
     else if (busy && (m.busy === 'heat' || pumping)) goal.set(coals.x, coals.y, coals.z)
     else if (busy && m.busy === 'cool') goal.set(SMITHY.trough.x, 0.5, SMITHY.trough.z)
-    else goal.copy(head).addScaledVector(forward, 6).add(v[5]!.set(Math.sin(t * 0.31) * 1.6, -0.55 + Math.sin(t * 0.23) * 0.3, Math.cos(t * 0.27) * 1.6))
-    const way = goal.sub(head)
-    // Eyes are never quite still: they hop between his eyes and his mouth.
-    now.dart -= dt
-    if (now.dart < 0) {
-      now.dart = 0.5 + Math.random() * 1.7
-      now.dartYaw = (Math.random() - 0.5) * (looks ? 0.05 : 0.16)
-      now.dartPitch = (Math.random() - 0.6) * (looks ? 0.05 : 0.08)
-      if (Math.random() < 0.28) now.blinkIn = 0
-    }
-    const wanted = { yaw: Math.atan2(-way.x, -way.z) - m.yaw, pitch: Math.atan2(way.y, Math.hypot(way.x, way.z)) }
-    wanted.yaw = Math.atan2(Math.sin(wanted.yaw), Math.cos(wanted.yaw))
-    const reachable = Math.abs(wanted.yaw) < 1.9
-    const nod = speaks ? Math.sin(now.said * 5.2) * 0.035 + Math.sin(now.said * 2.9 + 1) * 0.03 : 0
-    now.yaw = damp(now.yaw, reachable ? clamp(wanted.yaw * 0.88, -1.12, 1.12) : 0, looks ? 5 : 3.4, dt)
-    now.pitch = damp(now.pitch, clamp(wanted.pitch * 0.85, -0.75, 0.4) + nod, 5, dt)
-    const bone = bones.head!
-    const face = v[5]!.copy(body.ahead.head).applyQuaternion(bone.getWorldQuaternion(q))
-    const have = { yaw: Math.atan2(-face.x, -face.z) - m.yaw, pitch: Math.asin(clamp(face.y, -1, 1)) }
-    const side = v[11]!
-    const turnBy = (b: THREE.Object3D, yaw: number, pitch: number) => {
-      turn(b, q.setFromAxisAngle(UP, yaw))
-      turn(b, q.setFromAxisAngle(side.set(Math.cos(m.yaw + now.yaw), 0, -Math.sin(m.yaw + now.yaw)), pitch))
-    }
-    const [dy, dp] = [Math.atan2(Math.sin(now.yaw - have.yaw), Math.cos(now.yaw - have.yaw)), now.pitch - have.pitch]
-    turnBy(bones.neck_01!, dy * 0.4, dp * 0.35)
-    turnBy(bone, dy * 0.6, dp * 0.65)
-    // He holds his head a little to one side when he listens.
-    if (talking) turn(bone, q.setFromAxisAngle(v[6]!.copy(face), Math.sin(t * 0.6) * 0.035 + 0.03))
-    for (const s of ['l', 'r'] as const) {
-      const eye = bones[`eye_${s}`]!
-      eye.quaternion.copy(body.eyes[s])
-      eye.updateMatrixWorld(true)
-      const ahead = v[6]!.copy(body.ahead[s]).applyQuaternion(eye.getWorldQuaternion(q))
-      const from = eye.getWorldPosition(v[7]!)
-      const to = v[8]!.copy(way).add(head).sub(from)
-      const e = { yaw: Math.atan2(-to.x, -to.z) - Math.atan2(-ahead.x, -ahead.z), pitch: Math.atan2(to.y, Math.hypot(to.x, to.z)) - Math.asin(clamp(ahead.y, -1, 1)) }
-      e.yaw = clamp(Math.atan2(Math.sin(e.yaw), Math.cos(e.yaw)), -0.5, 0.5) + now.dartYaw
-      if (s === 'l') {
-        now.eyeYaw = damp(now.eyeYaw, e.yaw, 22, dt)
-        now.eyePitch = damp(now.eyePitch, clamp(e.pitch, -0.34, 0.26) + now.dartPitch, 22, dt)
-      }
-      turn(eye, q.setFromAxisAngle(UP, now.eyeYaw))
-      turn(eye, q.setFromAxisAngle(side.set(-ahead.z, 0, ahead.x).normalize().negate(), -now.eyePitch))
-    }
-
-    now.blinkIn -= dt
-    now.blink += dt
-    if (now.blinkIn < 0) {
-      now.blink = 0
-      now.blinkIn = 2.2 + Math.random() * 4.2
-    }
-    const lid = now.blink < 0.07 ? now.blink / 0.07 : now.blink < 0.10 ? 1 : Math.max(0, 1 - (now.blink - 0.10) / 0.13)
-    const f = now.face
+    else eyesOf(body, goal).addScaledVector(forward, 6).add(v[5]!.set(Math.sin(t * 0.31) * 1.6, -0.55 + Math.sin(t * 0.23) * 0.3, Math.cos(t * 0.27) * 1.6))
+    gaze(head, body, { yaw: m.yaw, goal, looks, talking, speaks, t }, dt)
     // Each line begins with raised brows, and most end in a smile that is more in the eyes than in the beard.
-    const chat = speaks ? Math.max(0, Math.sin(now.said * 11.3) * 0.5 + Math.sin(now.said * 17.9 + 0.7) * 0.35 + 0.25) * smooth(now.said, 0, 0.15) * (1 - smooth(now.said, 2.3, 2.85)) : 0
-    f.open = damp(f.open, Math.min(0.62, chat * 0.62), 26, dt)
-    f.round = damp(f.round, speaks ? Math.max(0, Math.sin(now.said * 7.1 + 1.3)) * 0.30 : 0, 16, dt)
-    f.smile = damp(f.smile, talking ? (now.said > 2.2 ? 0.62 : 0.26) : looks ? 0.24 : sitting ? 0.12 : 0, 3, dt)
-    f.raise = damp(f.raise, talking && now.said < 0.9 ? 0.55 : looks && now.glance > 1.4 ? 0.3 : 0.04, 7, dt)
-    f.frown = damp(f.frown, strikes ? 0.6 : busy && m.busy === 'heat' && !looks ? 0.35 : air.rain > 0.5 && !looks ? 0.25 : 0, 4, dt)
-    // Heat and smoke make him narrow his eyes.
-    f.blink = Math.max(lid, strikes ? 0.16 : 0.06 + Math.max(0, -now.eyePitch) * 0.9)
-    for (const mesh of faces) for (const s of SHAPES) mesh.morphTargetInfluences![mesh.morphTargetDictionary![s]!] = f[s]
+    express(
+      head,
+      faces,
+      {
+        speaks,
+        smile: talking ? (head.said > 2.2 ? 0.62 : 0.26) : looks ? 0.24 : sitting ? 0.12 : 0,
+        raise: talking && head.said < 0.9 ? 0.55 : looks && head.glance > 1.4 ? 0.3 : 0.04,
+        frown: strikes ? 0.6 : busy && m.busy === 'heat' && !looks ? 0.35 : air.rain > 0.5 && !looks ? 0.25 : 0,
+        // Heat and smoke make him narrow his eyes.
+        squint: strikes ? 0.16 - Math.max(0, -head.eyePitch) * 0.9 : 0.06,
+      },
+      dt,
+    )
 
     // ---------------------------------------------------------------- where he stands
-    ;(['l', 'r'] as const).forEach((s, i) => {
-      const [heel, toe, shade] = [g.worldToLocal(bones[`foot_${s}`]!.getWorldPosition(v[2]!)), g.worldToLocal(bones[`ball_${s}`]!.getWorldPosition(v[3]!)), under.current[i]!]
-      const up = Math.min(heel.y - 0.075, toe.y - 0.012)
-      shade.position.set(lerp(heel.x, toe.x, 0.7), 0.016 + i * 0.0006 - g.position.y, lerp(heel.z, toe.z, 0.7))
-      shade.rotation.set(-Math.PI / 2, 0, Math.atan2(heel.x - toe.x, heel.z - toe.z))
-      ;(shade.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - smooth(up, 0.004, 0.13))
-      if (up > 0.03) now.raised[s] = true
-      else if (up < 0.014) now.raised[s] = false
-    })
+    feet.set()
   })
 
   const heat = useMemo(() => ({ value: 1 }), [])
@@ -452,16 +300,7 @@ export function Bram({ shown }: { shown: boolean }) {
     <>
       <group ref={root}>
         <primitive object={body.scene} rotation={[0, Math.PI, 0]} />
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.0145, 0]} renderOrder={1}>
-          <planeGeometry args={[1.3, 1.1]} />
-          <meshBasicMaterial color="#000000" map={dot} transparent opacity={0.5} depthWrite={false} />
-        </mesh>
-        {[0, 1].map((i) => (
-          <mesh key={i} ref={(o) => void (under.current[i] = o)} renderOrder={1}>
-            <planeGeometry args={[0.28, 0.56]} />
-            <meshBasicMaterial color="#000000" map={dot} transparent depthWrite={false} />
-          </mesh>
-        ))}
+        {feet.shades}
       </group>
       <group ref={(o) => void (things.current.hammer = o)}>{drawn(hammer.parts)}</group>
       <group ref={(o) => void (things.current.tongs = o)}>

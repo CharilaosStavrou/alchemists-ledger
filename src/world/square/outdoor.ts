@@ -64,6 +64,7 @@ const LOOKS: Record<string, Look> = {
   bark: { metal: true, relief: 1.4 },
   ash: { metal: true },
   linen: { metal: true },
+  wax: { set: 'clay', metal: true, rough: 0.9, relief: 0.5 },
   sackcloth: { metal: true, relief: 0.4 },
 }
 /** What has no pictures and draws itself. */
@@ -188,8 +189,9 @@ vec3 k = bakedLight();
   k *= mix(1.0, shade, 0.7);
 #endif
 #ifdef LEAVES
-  // Light comes through leaves from every side.
-  k.g = max(k.g, 0.36); albedo *= 1.3;
+  // Light comes through leaves from every side. White petals need no help: they get no more of it than a linen cloth, and shine neither in the shade nor at night.
+  float pale = smoothstep(0.16, 0.34, albedo.b);
+  k.g = max(k.g, mix(0.36, 0.08, pale)); albedo = min(albedo * mix(1.3, 1.0, pale), vec3(0.42, 0.41, 0.38));
 #endif
 float open = k.g;
 // Under a roof and in the shade of a wall the eye opens: much of what gets lost on the way in is given back.
@@ -283,23 +285,25 @@ uniform sampler2D mudMap, mudBump, mudSurface, turfMap, turfBump, sandMap, sandB
 void main() {
   vec3 facing = normalize(vFacing); float alpha = 1.0, metal = 0.0, water = 0.0;
   vec2 dx = dFdx(vAt), dy = dFdy(vAt);
+  // The relief of the stones is finer than a pixel over there, and is no longer asked for.
+  float relief_ = smoothstep(17.0, 12.0, distance(cameraPosition, vPlace)); bool close_ = relief_ > 0.0;
   // The same stones never lie the same way round: large, slow changes of tone hide that the picture repeats.
   float slow = texture2D(cloudy, vPlace.xz * 0.045).r, quick = texture2D(cloudy, vPlace.xz * 0.31).g;
-  vec3 s = texture2D(surfaceMap, vAt).rgb, albedo = texture2D(map, vAt).rgb * (0.74 + 0.52 * slow), bump = texture2D(normalMap, vAt).xyz * 2.0 - 1.0;
+  vec3 s = texture2D(surfaceMap, vAt).rgb, albedo = texture2D(map, vAt).rgb * (0.74 + 0.52 * slow), bump = close_ ? textureGrad(normalMap, vAt, dx, dy).xyz * 2.0 - 1.0 : vec3(0.0, 0.0, 1.0);
   float shade = s.r, gloss = s.g, high = s.b;
   float m = clamp((vTint.r * 1.5 - high * 0.8 + (quick - 0.5) * 0.5) / 0.22, 0.0, 1.0), g = clamp((vTint.g * 1.6 - high * 0.7 + (quick - 0.5) * 0.7) / 0.30, 0.0, 1.0), d = clamp((vTint.b * 1.5 - high * 0.55 + (quick - 0.5) * 0.4) / 0.22, 0.0, 1.0);
   if (m > 0.01) {
     vec2 at = vAt * 0.83; vec3 q = textureGrad(mudSurface, at, dx * 0.83, dy * 0.83).rgb;
-    albedo = mix(albedo, textureGrad(mudMap, at, dx * 0.83, dy * 0.83).rgb * (0.78 + 0.5 * slow), m); bump = mix(bump, textureGrad(mudBump, at, dx * 0.83, dy * 0.83).xyz * 2.0 - 1.0, m); shade = mix(shade, q.r, m); gloss = mix(gloss, q.g, m); high = mix(high, q.b * 0.55, m);
+    albedo = mix(albedo, textureGrad(mudMap, at, dx * 0.83, dy * 0.83).rgb * (0.78 + 0.5 * slow), m); if (close_) bump = mix(bump, textureGrad(mudBump, at, dx * 0.83, dy * 0.83).xyz * 2.0 - 1.0, m); shade = mix(shade, q.r, m); gloss = mix(gloss, q.g, m); high = mix(high, q.b * 0.55, m);
   }
   if (g > 0.01) {
-    vec2 at = vAt * 1.31; albedo = mix(albedo, textureGrad(turfMap, at, dx * 1.31, dy * 1.31).rgb * (0.7 + 0.6 * slow), g); bump = mix(bump, textureGrad(turfBump, at, dx * 1.31, dy * 1.31).xyz * 2.0 - 1.0, g); gloss = mix(gloss, 0.95, g); shade = mix(shade, 1.0, g * 0.6); high = mix(high, 0.7, g);
+    vec2 at = vAt * 1.31; albedo = mix(albedo, textureGrad(turfMap, at, dx * 1.31, dy * 1.31).rgb * (0.7 + 0.6 * slow), g); if (close_) bump = mix(bump, textureGrad(turfBump, at, dx * 1.31, dy * 1.31).xyz * 2.0 - 1.0, g); gloss = mix(gloss, 0.95, g); shade = mix(shade, 1.0, g * 0.6); high = mix(high, 0.7, g);
   }
   if (d > 0.01) {
-    vec2 at = vAt * 1.17; albedo = mix(albedo, textureGrad(sandMap, at, dx * 1.17, dy * 1.17).rgb * (0.82 + 0.36 * slow), d); bump = mix(bump, textureGrad(sandBump, at, dx * 1.17, dy * 1.17).xyz * 2.0 - 1.0, d); gloss = mix(gloss, 0.95, d); shade = mix(shade, 1.0, d * 0.7); high = mix(high, 0.45, d);
+    vec2 at = vAt * 1.17; albedo = mix(albedo, textureGrad(sandMap, at, dx * 1.17, dy * 1.17).rgb * (0.82 + 0.36 * slow), d); if (close_) bump = mix(bump, textureGrad(sandBump, at, dx * 1.17, dy * 1.17).xyz * 2.0 - 1.0, d); gloss = mix(gloss, 0.95, d); shade = mix(shade, 1.0, d * 0.7); high = mix(high, 0.45, d);
   }
   // A film of water rounds off what is rough.
-  bump.xy *= relief * (1.0 - 0.42 * wet * smoothstep(0.10, 0.34, bakedLight().g));
+  bump.xy *= relief * relief_ * (1.0 - 0.42 * wet * smoothstep(0.10, 0.34, bakedLight().g));
   #ifdef PLAIN
     vec3 n = facing;
   #else

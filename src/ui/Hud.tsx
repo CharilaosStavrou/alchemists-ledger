@@ -134,7 +134,7 @@ export function Hud() {
   const saving = useGame((s) => s.saving)
   const { touch } = useTouch()
   // At a station the clock stands still, and so there is nothing to read.
-  const passing = useGame((s) => canWalk(s) || s.station === 'fireside')
+  const passing = useGame((s) => canWalk(s) || s.station === 'fireside' || s.station === 'table')
   const lapsing = useGame((s) => s.lapse !== null)
   if (phase !== 'play' || covered) return null
   // While the hours go by there is only the small brass dial, and the sun moves over it.

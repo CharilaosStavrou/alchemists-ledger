@@ -6,8 +6,9 @@ import { chance } from '../fx/Instances'
 import type { Level } from '../quality'
 import { wind } from '../sky/wind'
 import { openAir } from './outdoor'
+import { HERBS } from './plan'
 
-const COUNT: Record<Level, { falls: number; lands: number; drips: number }> = { low: { falls: 420, lands: 0, drips: 60 }, medium: { falls: 1700, lands: 160, drips: 150 }, high: { falls: 3600, lands: 420, drips: 260 } }
+const COUNT: Record<Level, { falls: number; lands: number; drips: number }> = { low: { falls: 420, lands: 0, drips: 96 }, medium: { falls: 1700, lands: 160, drips: 240 }, high: { falls: 3600, lands: 420, drips: 416 } }
 /** A box of rain that travels with the eye. */
 const BOX = { wide: 17, high: 9 }
 /** Where water runs off a roof: from, to, how high, and how low it falls. */
@@ -17,7 +18,13 @@ const EAVES: readonly (readonly [number, number, number, number, number])[] = [
   [-1.8, 4.56, 0.7, 4.56, 2.66],
   [3.05, 11.62, 5.75, 11.62, 2.24],
   [3.05, 13.58, 5.75, 13.58, 2.24],
+  // Elsa's straw, her porch, and the tiles of the inn.
+  [7.0, 3.92, 9.9, 3.92, 3.8],
+  [HERBS.porch.x0, HERBS.porch.z1 + 0.1, HERBS.porch.x1, HERBS.porch.z1 + 0.1, HERBS.porch.low - 0.02],
+  [5.9, 21.12, 15.5, 21.12, 5.2],
 ]
+/** Each drop belongs to one of them. The longer ones, and those one stands before, come more than once. */
+const RUNS = [0, 1, 2, 3, 4, 0, 1, 1, 5, 6, 6, 7, 7] as const
 
 export function Rain({ level }: { level: Level }) {
   const n = COUNT[level]
@@ -50,8 +57,8 @@ export function Rain({ level }: { level: Level }) {
               v = uv; float fast = 8.2 + seed.w * 2.4; vec3 box = vec3(${BOX.wide.toFixed(1)}, ${BOX.high.toFixed(1)}, ${BOX.wide.toFixed(1)}), fall = vec3(slant.x, -fast, slant.y);
               vec3 p = seed.xyz * box + vec3(drift.x, -fast * airTime, drift.y), c = cameraPosition - box * vec3(0.5, 0.42, 0.5);
               p = mod(p - c, box) + c;
-              // Under a roof it does not rain: in the smithy, and close to the front of the house.
-              bool dry = (p.x < -2.75 && p.x > -11.2 && p.z > 8.5 && p.z < 16.7) || (p.z < 4.4 && abs(p.x) < 4.7 && p.y < 5.0) || (abs(p.x - 4.4) < 1.35 && abs(p.z - 12.6) < 0.95 && p.y < 3.0) || p.y < 0.0;
+              // Under a roof it does not rain: in the smithy, close to the front of the houses, below Elsa's porch and below the upper floor of the inn.
+              bool dry = (p.x < -2.75 && p.x > -11.2 && p.z > 8.5 && p.z < 16.7) || (p.z < 4.4 && abs(p.x) < 4.7 && p.y < 5.0) || (abs(p.x - 4.4) < 1.35 && abs(p.z - 12.6) < 0.95 && p.y < 3.0) || (abs(p.x - 10.4) < 3.5 && p.z < 3.95 && p.y < 4.3) || (abs(p.x - 11.67) < 1.75 && p.z < 5.65 && p.y < 2.7) || (abs(p.x - 10.7) < 4.9 && p.z > 21.1 && p.y < 5.6) || p.y < 0.0;
               float near = distance(p, cameraPosition);
               vShown = dry ? 0.0 : step(seed.w * 0.96, raining) * smoothstep(0.5, 1.8, near) * smoothstep(9.0, 5.0, near);
               gl_Position = vShown > 0.0 ? streak(p, fall * 0.046, 0.0030) : vec4(2.0, 2.0, 2.0, 1.0);
@@ -68,7 +75,7 @@ export function Rain({ level }: { level: Level }) {
             void main() {
               v = uv - 0.5; float beat = airTime * (2.4 + seed.w) + seed.z * 9.0, turn = floor(beat); vAge = beat - turn;
               vec2 s = fract(seed.xy + vec2(turn * 0.7548, turn * 0.5698)), c = cameraPosition.xz - 5.5; vec3 p = vec3(mod(s * 11.0 - c, 11.0) + c, 0.0).xzy;
-              bool dry = (p.x < -2.75 && p.z > 8.5 && p.z < 16.7) || p.z < 4.45;
+              bool dry = (p.x < -2.75 && p.z > 8.5 && p.z < 16.7) || p.z < 4.45 || (abs(p.x - 11.67) < 1.75 && p.z < 5.65) || (p.z > 21.1 && p.x > 5.8);
               vShown = dry ? 0.0 : step(seed.w * 0.95, raining);
               vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]); float size = 0.016 + 0.034 * vAge;
               gl_Position = vShown > 0.0 ? projectionMatrix * viewMatrix * vec4(p + right * position.x * size * 1.7 + vec3(0.0, (position.y + 0.5) * size * 1.1 + 0.004, 0.0), 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
@@ -78,7 +85,7 @@ export function Rain({ level }: { level: Level }) {
       },
       drips: {
         geometry: many(n.drips, (i) => {
-          const e = EAVES[[0, 1, 2, 3, 4, 0, 1, 1][i % 8]!]!
+          const e = EAVES[RUNS[i % RUNS.length]!]!
           const t = chance(i, 9)
           return [e[0] + (e[2] - e[0]) * t, e[4] - 0.03 * Math.sin(t * 40), e[1] + (e[3] - e[1]) * t, chance(i, 10)]
         }),

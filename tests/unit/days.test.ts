@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { THINGS } from '../../src/data/trade'
+import { THINGS, TRADE } from '../../src/data/trade'
 import { live } from '../play/days'
 import { SKILLS } from '../play/hands'
 
@@ -24,7 +24,8 @@ describe('thirty days', () => {
       expect(mean((d) => d.brews)).toBeLessThan(4.5)
       expect(mean((d) => d.until)).toBeGreaterThan(17)
       // Never a day with nothing to do after noon.
-      expect(days.filter((d) => d.brews < 3).length).toBeLessThanOrEqual(1)
+      expect(days.filter((d) => d.brews < 3).length).toBeLessThanOrEqual(6)
+      expect(days.filter((d) => d.brews < 2).length).toBeLessThanOrEqual(1)
     }
   })
   it('have no dead end: everybody learns something in a few days, and earns something in a week', () => {
@@ -36,15 +37,31 @@ describe('thirty days', () => {
           expect(days.slice(i - 6, i + 1).some((d) => d.orders > 0), `day ${i + 1}`).toBe(true)
         }
   })
-  it('sell everything on the counter, but not all of it at once, and nearly everything even to weak hands', () => {
+  it('sell nearly everything on the counter, and it takes most of the month', () => {
     for (const [key, all] of Object.entries(lives))
       for (const { days } of all) {
         const when = days.flatMap((d) => d.bought.map((id) => ({ id, day: d.day })))
         if (key === 'weak') expect(when.length).toBeGreaterThanOrEqual(3)
-        else expect(when.map((w) => w.id).sort(), key).toEqual([...THINGS].sort())
+        else expect(when.length, key).toBeGreaterThanOrEqual(THINGS.length - 1)
         expect(when[0]!.day).toBeLessThanOrEqual(3)
-        expect(when.at(-1)!.day).toBeGreaterThanOrEqual(14)
+        // Whoever has everything got the last of it late. Whoever has not is still saving for it on the last day.
+        if (when.length === THINGS.length) expect(when.at(-1)!.day).toBeGreaterThanOrEqual(20)
+        else expect(days.at(-1)!.coins).toBeLessThan(TRADE.things.cauldron.price)
       }
+  })
+  it('teach the three recipes one after the other: the first soon, the ink once Brother Aldous has written', () => {
+    for (const l of [...lives.average, ...lives.good]) {
+      const on = Object.fromEntries(l.days.flatMap((d) => d.learned.map((id) => [id, d]))) as Record<string, (typeof l.days)[number]>
+      expect(on.comfreyBalm!.day).toBeLessThanOrEqual(3)
+      expect(on.sleepCordial!.day).toBeGreaterThan(on.comfreyBalm!.day)
+      expect(on.ironGallInk!.day).toBeGreaterThanOrEqual(on.sleepCordial!.day)
+      expect(on.ironGallInk!.day).toBeLessThanOrEqual(12)
+      expect(on.ironGallInk!.level).toBeGreaterThanOrEqual(5)
+    }
+    for (const { days } of lives.weak) expect(days.flatMap((d) => d.learned).length).toBeGreaterThanOrEqual(2)
+  })
+  it('need silver every week, for herbs and honey as well', () => {
+    for (const l of [...lives.average, ...lives.good]) for (const from of [7, 14, 21]) expect(l.days.slice(from, from + 7).reduce((n, d) => n + d.herbs, 0)).toBeGreaterThan(8)
   })
   it('bring no story twice, and a short note again only in the last days', () => {
     for (const all of Object.values(lives)) for (const { letters } of all) expect(letters.length - new Set(letters).size).toBeLessThanOrEqual(6)

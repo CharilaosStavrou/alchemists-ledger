@@ -1,8 +1,9 @@
 /** Small ink drawings, made for this game. */
 import type { ReactNode } from 'react'
 import type { PotionId } from '../data/balance'
-import type { ThingId } from '../data/trade'
+import { type ThingId, TRADE } from '../data/trade'
 import type { GrindWord } from '../sim/mortar'
+import type { GoodsId } from '../state/game'
 
 const line = { fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
@@ -120,6 +121,83 @@ export function RecipeDrawing({ potion }: { potion: PotionId }) {
         <path {...thick} d="M168 60 226 12" />
         <path {...thick} d="M168 60c-8-2-16 4-18 12 10 4 18-2 18-12z" fill="#a9713f" fillOpacity="0.5" />
         <path {...thin} d="M112 36c-6-8 4-12-2-22M134 32c-6-8 4-12-2-22M156 36c-6-8 4-12-2-20" opacity="0.7" />
+      </svg>
+    )
+  if (potion === 'comfreyBalm')
+    return (
+      <svg className="drawing" viewBox="0 0 260 190" aria-hidden="true">
+        {/* The plant with its black roots, a round of wax, and the stick in the pot of balm. */}
+        <path {...thick} d="M66 112C62 84 66 60 78 38" />
+        {['M66 100C40 98 20 82 12 58c26 2 48 18 54 42z', 'M68 84c20-6 38-24 42-46-24 4-40 22-42 46z', 'M70 62C54 56 44 42 42 24c18 6 28 20 28 38z'].map((d) => (
+          <g key={d}>
+            <path d={d} fill="#6d7f45" opacity="0.52" />
+            <path d={d} {...thin} />
+          </g>
+        ))}
+        <path {...thin} d="M20 64c16 8 32 20 44 34M106 42C94 56 82 70 70 82M46 30c8 10 16 20 22 30" opacity="0.6" />
+        <path d="M78 38c-8-4-10-12-6-18 6 2 10 8 6 18zM80 38c2-10 10-14 18-12 0 8-8 14-18 12z" fill="#8a5a86" opacity="0.65" />
+        <path {...thin} d="M78 38c-8-4-10-12-6-18 6 2 10 8 6 18zM80 38c2-10 10-14 18-12 0 8-8 14-18 12z" />
+        <path d="M58 112c-10 18-28 26-34 56 10-14 18-20 26-24-2 14 2 24 8 38 6-16 8-26 6-40 10 6 16 16 24 30 0-28-14-40-18-60z" fill="#3a2a20" opacity="0.8" />
+        <path {...thick} d="M58 112c-10 18-28 26-34 56 10-14 18-20 26-24-2 14 2 24 8 38 6-16 8-26 6-40 10 6 16 16 24 30 0-28-14-40-18-60" />
+        <path d="M136 116c0 36 14 56 50 56s50-20 50-56z" fill="#6d6a66" opacity="0.5" />
+        <path d="M138 116c14-10 82-10 96 0-14 9-82 9-96 0z" fill="#e3d49a" />
+        <path {...thick} d="M136 116c0 36 14 56 50 56s50-20 50-56M130 116h112" />
+        <path {...thin} d="M160 116c8-6 26-8 38-2 6 4-6 8-16 6s-12-6 0-6" opacity="0.7" />
+        <path {...thick} stroke="#7a4a26" strokeWidth="5" d="M186 114 222 26" />
+        <path d="M112 84c0-9 34-9 34 0v14c0 9-34 9-34 0z" fill="#e0a93c" opacity="0.75" />
+        <path {...thick} d="M112 84c0-9 34-9 34 0v14c0 9-34 9-34 0zM112 84c0 8 34 8 34 0" />
+      </svg>
+    )
+  if (potion === 'sleepCordial')
+    return (
+      <svg className="drawing" viewBox="0 0 260 190" aria-hidden="true">
+        {/* Chamomile, the pot under its lid, and the jar with a clear part and a murky one. */}
+        <path {...thick} d="M40 178C36 132 44 92 34 52M44 140c10-18 26-30 32-52M40 116c-8-10-18-14-24-28" />
+        {([[34, 42, 13], [78, 78, 12], [14, 80, 10]] as const).map(([x, y, r]) => (
+          <g key={x} transform={`translate(${x} ${y})`}>
+            {Array.from({ length: 9 }, (_, i) => (
+              <path key={i} transform={`rotate(${i * 40})`} d={`M0 0C-5-${r * 0.6}-4-${r * 1.2} 0-${r * 1.45} 4-${r * 1.2} 5-${r * 0.6} 0 0z`} fill="#efe2bf" stroke="#4a2d18" strokeWidth="1.300" />
+            ))}
+            <circle r={r * 0.42} fill="#d9a12a" stroke="#4a2d18" strokeWidth="1.500" />
+          </g>
+        ))}
+        <path {...thin} d="M42 160c8-4 14-10 16-18M40 150c-8-2-12-8-16-14M44 128c-6-4-8-8-10-14" opacity="0.7" />
+        <path d="M84 118c0 34 12 52 42 52s42-18 42-52z" fill="#6d6a66" opacity="0.5" />
+        <path d="M82 114c10-18 78-18 88 0z" fill="#a9713f" opacity="0.7" />
+        <path {...thick} d="M84 118c0 34 12 52 42 52s42-18 42-52M78 116h96M82 114c10-18 78-18 88 0M120 100c0-8 12-8 12 0" />
+        <path {...thin} d="M92 100c-6-7 2-10-3-17M160 100c6-7-2-10 3-17" opacity="0.4" />
+        <path d="M192 68h44v72h-44z" fill="#e2b65a" opacity="0.55" />
+        <path d="M192 140h44v18c0 8-4 12-10 12h-24c-6 0-10-4-10-12z" fill="#8c6a34" opacity="0.8" />
+        <path {...thick} d="M192 52v106c0 8 4 12 10 12h24c6 0 10-4 10-12V52M186 52h56" />
+        <path {...thin} d="M192 68h44M192 140c12-4 30 4 44 0M204 152h.1M218 156h.1M226 148h.1M210 162h.1" strokeWidth="2.200" />
+      </svg>
+    )
+  if (potion === 'ironGallInk')
+    return (
+      <svg className="drawing" viewBox="0 0 260 190" aria-hidden="true">
+        {/* An oak twig with its galls, the green crystals, and a line that is already written. */}
+        <path {...thick} d="M10 70C44 58 74 60 112 40" />
+        {['M60 62C46 46 48 34 38 28c-2-8 8-12 14-6 2-10 14-8 14 0 8-4 14 4 8 10 8 4 4 12-2 14 0 6-6 12-12 16z', 'M92 50c-2 14 6 22 2 30 4 8 14 4 14-4 8 6 16-2 10-8 10 0 12-10 4-12 4-8-6-12-12-8-6-4-14-2-18 2z'].map((d) => (
+          <g key={d}>
+            <path d={d} fill="#6d7f45" opacity="0.55" />
+            <path d={d} {...thin} />
+          </g>
+        ))}
+        {([[30, 82, 13], [58, 84, 10], [82, 78, 9]] as const).map(([x, y, r]) => (
+          <g key={x}>
+            <circle cx={x} cy={y} r={r} fill="#a9713f" opacity="0.75" />
+            <circle {...thick} cx={x} cy={y} r={r} />
+            <path {...thin} d={`M${x} ${y - r}l1-8M${x - 4} ${y - 2}h.1M${x + 4} ${y + 3}h.1M${x + 2} ${y - 5}h.1`} strokeWidth="2" />
+          </g>
+        ))}
+        <path d="M22 150l10-18 16 2 4 16-12 12zM52 160l6-16 14-2 8 14-10 12zM40 166l12-6 8 12-10 8z" fill="#7fae84" opacity="0.75" />
+        <path {...thick} d="M22 150l10-18 16 2 4 16-12 12zM52 160l6-16 14-2 8 14-10 12zM40 166l12-6 8 12-10 8zM32 132l6 14 14 4M38 146l2 16M58 144l6 12 16 0M64 156l6 12" strokeWidth="2" />
+        <path d="M132 116c-6 16-8 34 4 44h42c12-10 10-28 4-44z" fill="#1d1a20" opacity="0.85" />
+        <path {...thick} d="M132 116c-6 16-8 34 4 44h42c12-10 10-28 4-44M126 116h62M138 106h38M138 106l-6 10M176 106l6 10" />
+        <path d="M160 108C164 70 188 32 234 14c2 34-20 64-54 76z" fill="#efe2bf" />
+        <path {...thick} d="M156 124C160 76 184 34 234 14c2 34-20 64-58 78M164 102C178 68 198 42 228 20" strokeWidth="2.200" />
+        <path {...thin} d="M180 74l18 4M190 58l18 2M202 44l14 1" opacity="0.7" />
+        <path fill="none" stroke="#1d1a20" strokeWidth="3" strokeLinecap="round" d="M96 182c6-10 10-10 10-2s6 4 10-2 6 6 12 0 8 6 14 0 8 4 14 0 10 4 18-2 14 4 30-2" />
       </svg>
     )
   return (
@@ -264,6 +342,106 @@ export function ThingDrawing({ thing }: { thing: ThingId }) {
     </svg>
   )
 }
+
+/** What is sold by the handful, and the page that Elsa hands over with a recipe. */
+function WareDrawing({ ware }: { ware: Exclude<GoodsId, ThingId> }) {
+  const thick = { ...line, stroke: '#4a2d18', strokeWidth: 2.600 }
+  const thin = { ...line, stroke: '#4a2d18', strokeWidth: 1.500 }
+  const page = (colour: string) => (
+    <>
+      <path d="M20 14c18-6 40 4 60-2l2 70c-20 6-42-4-60 2z" fill="#efe2bf" />
+      <path {...thick} d="M20 14c18-6 40 4 60-2l2 70c-20 6-42-4-60 2z" />
+      <path {...thin} d="M30 28c12-3 26 2 40-1M30 38c12-3 26 2 40-1M32 72c12-3 24 2 38-1" opacity="0.7" />
+      <path d="M46 44v5c-9 5-9 18 0 18h9c9 0 9-13 0-18v-5z" fill={colour} />
+      <path {...thick} d="M46 44v5c-9 5-9 18 0 18h9c9 0 9-13 0-18v-5M43 44h15" strokeWidth="2" />
+      <circle cx="74" cy="78" r="9" fill="#b3261c" stroke="#4a2d18" strokeWidth="1.800" />
+    </>
+  )
+  const drawings: Record<Exclude<GoodsId, ThingId>, ReactNode> = {
+    comfreyBalm: page('#cdbb76'),
+    sleepCordial: page('#d9a12a'),
+    ironGallInk: page('#1d1a20'),
+    comfreyRoot: (
+      <>
+        <path d="M44 34c-10 14-26 22-32 54 12-16 20-22 28-26-2 12 2 20 8 32 6-14 8-22 6-34 10 6 18 14 30 28-2-28-22-38-26-54z" fill="#3a2a20" opacity="0.85" />
+        <path {...thick} d="M44 34c-10 14-26 22-32 54 12-16 20-22 28-26-2 12 2 20 8 32 6-14 8-22 6-34 10 6 18 14 30 28-2-28-22-38-26-54z" />
+        <path d="M46 34C30 30 20 20 20 6c16 2 26 14 28 28C52 20 62 8 80 8c-2 16-12 26-28 26z" fill="#6d7f45" opacity="0.65" />
+        <path {...thick} d="M46 34C30 30 20 20 20 6c16 2 26 14 28 28C52 20 62 8 80 8c-2 16-12 26-28 26" strokeWidth="2" />
+      </>
+    ),
+    chamomile: (
+      <>
+        <path {...thick} d="M50 94C46 72 52 56 44 38M52 76c8-8 18-16 22-28M48 70c-10-4-20-10-24-20" strokeWidth="2.200" />
+        {([[43, 28, 13], [77, 40, 11], [21, 44, 10]] as const).map(([x, y, r]) => (
+          <g key={x} transform={`translate(${x} ${y})`}>
+            {Array.from({ length: 8 }, (_, i) => (
+              <path key={i} transform={`rotate(${i * 45})`} d={`M0 0C-5-${r * 0.6}-4-${r * 1.2} 0-${r * 1.4} 4-${r * 1.2} 5-${r * 0.6} 0 0z`} fill="#fbf3dc" stroke="#4a2d18" strokeWidth="1.300" />
+            ))}
+            <circle r={r * 0.44} fill="#d9a12a" stroke="#4a2d18" strokeWidth="1.500" />
+          </g>
+        ))}
+      </>
+    ),
+    valerian: (
+      <>
+        <path d="M34 30c-6 10-6 18-4 28M50 28c0 12 2 20-2 34M66 30c6 10 8 18 4 30M42 32c-8 20-20 24-24 42M58 32c8 20 20 24 24 42M50 40c4 20-6 30 0 50" fill="none" stroke="#a9713f" strokeWidth="4" strokeLinecap="round" />
+        <path {...thin} d="M34 30c-6 10-6 18-4 28M50 28c0 12 2 20-2 34M66 30c6 10 8 18 4 30M42 32c-8 20-20 24-24 42M58 32c8 20 20 24 24 42" />
+        <path d="M28 14h44c8 0 8 20 0 20H28c-8 0-8-20 0-20z" fill="#c3a878" />
+        <path {...thick} d="M28 14h44c8 0 8 20 0 20H28c-8 0-8-20 0-20zM30 24h40" />
+      </>
+    ),
+    oakGalls: (
+      <>
+        {([[34, 60, 17], [66, 64, 15], [50, 34, 16]] as const).map(([x, y, r]) => (
+          <g key={x}>
+            <circle cx={x} cy={y} r={r} fill="#a9713f" opacity="0.85" />
+            <circle {...thick} cx={x} cy={y} r={r} />
+            <path {...thin} d={`M${x - 6} ${y - 4}h.1M${x + 5} ${y - 6}h.1M${x + 2} ${y + 6}h.1M${x - 5} ${y + 7}h.1`} strokeWidth="4" />
+          </g>
+        ))}
+        <path {...thick} d="M50 18c0-6 4-10 10-12" />
+        <path d="M60 8c8-6 20-4 26 4-8 6-20 6-26-4z" fill="#6d7f45" stroke="#4a2d18" strokeWidth="1.800" />
+      </>
+    ),
+    ironVitriol: (
+      <>
+        <path d="M14 62l14-26 22 2 6 24-18 18zM52 72l8-24 20-4 10 20-14 20zM36 38l12-24 16 6 2 20-16 10z" fill="#7fae84" />
+        <path {...thick} d="M14 62l14-26 22 2 6 24-18 18zM52 72l8-24 20-4 10 20-14 20zM36 38l12-24 16 6 2 20-16 10zM28 36l8 20 20 6M36 56l2 24M60 48l10 14 20 2M70 62l6 22M48 14l4 18 14 8M52 32l-2 18" strokeWidth="2.200" />
+      </>
+    ),
+    gum: (
+      <>
+        <path d="M22 60c-6-20 8-34 22-30 6-14 26-12 28 4 14 4 14 26 2 32 0 14-20 20-28 10-10 4-22-4-24-16z" fill="#d08a2e" opacity="0.8" />
+        <path {...thick} d="M22 60c-6-20 8-34 22-30 6-14 26-12 28 4 14 4 14 26 2 32 0 14-20 20-28 10-10 4-22-4-24-16z" />
+        <path d="M34 46c4-6 10-8 14-6M58 34c4-2 8 0 8 4" fill="none" stroke="#ffe9b8" strokeWidth="4" strokeLinecap="round" />
+      </>
+    ),
+    beeswax: (
+      <>
+        <path d="M12 44c0-16 76-16 76 0v20c0 16-76 16-76 0z" fill="#e0a93c" opacity="0.85" />
+        <path {...thick} d="M12 44c0-16 76-16 76 0v20c0 16-76 16-76 0zM12 44c0 15 76 15 76 0" />
+        <path {...thin} d="m36 38 6-4 7 3v6l-6 4-7-3zM49 37l7-3 6 4v6l-6 3-7-4zM43 47l6-4 7 4" strokeWidth="1.800" />
+        <path {...thin} d="M22 62c4 3 8 4 12 5M56 69c8 0 16-1 22-4" opacity="0.7" />
+      </>
+    ),
+    honey: (
+      <>
+        <path d="M24 34c-14 14-12 52 6 56h40c18-4 20-42 6-56z" fill="#a9713f" opacity="0.8" />
+        <path d="M24 34h52v8c-4 0-4 14-10 14s-4-10-10-10-4 20-10 20-6-20-12-20-10-6-10-12z" fill="#e8b23a" />
+        <path {...thick} d="M24 34c-14 14-12 52 6 56h40c18-4 20-42 6-56M20 32h60M24 34h52v8c-4 0-4 14-10 14s-4-10-10-10-4 20-10 20-6-20-12-20-10-6-10-12z" />
+        <path {...thick} stroke="#7a4a26" strokeWidth="5" d="M60 30 78 4" />
+      </>
+    ),
+  }
+  return (
+    <svg className="thing" viewBox="0 0 100 100" aria-hidden="true">
+      {drawings[ware]}
+    </svg>
+  )
+}
+
+/** Whatever lies on a counter. */
+export const GoodsDrawing = ({ goods }: { goods: GoodsId }) => (goods in TRADE.things ? <ThingDrawing thing={goods as ThingId} /> : <WareDrawing ware={goods as Exclude<GoodsId, ThingId>} />)
 
 /** An eye from the peacock's tail. It is stamped on the label of a bottle that could not be better. */
 export const Plume = () => (

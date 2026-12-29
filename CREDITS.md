@@ -91,8 +91,8 @@ And in the square:
 | Drying nettles | [nettle_plant](https://polyhaven.com/a/nettle_plant) | Rob Tuytel, Rico Cilliers |
 | Drying flowers | [flower_heliophila](https://polyhaven.com/a/flower_heliophila) | Jenelle van Heerden |
 | Plant on the sill | [celandine_01](https://polyhaven.com/a/celandine_01) | Rob Tuytel, Rico Cilliers |
+| Trowel in the bucket of the paviours | [trowel_01](https://polyhaven.com/a/trowel_01) | Satyaki Mandal |
 | Spectacles | [round_spectacles](https://polyhaven.com/a/round_spectacles) | Sean Buckley |
-
 | Leaves of the trees and the creeper | [island_tree_02](https://polyhaven.com/a/island_tree_02) | Rob Tuytel, Rico Cilliers |
 | Grass between the stones | [grass_medium_01](https://polyhaven.com/a/grass_medium_01) | Rob Tuytel, Rico Cilliers |
 | Dandelions | [dandelion_01](https://polyhaven.com/a/dandelion_01) | Rob Tuytel, Rico Cilliers |
@@ -124,11 +124,23 @@ Made in the same way, with other bones, another face and other clothes. All of i
 | Where the beard grows. The hairs themselves are made in `art/smith.py` | Beard Sigmund | grinsegold | [bodyparts 05](https://static.makehumancommunity.org/assets/assetpacks/bodyparts05.html) |
 | How his face moves | ARKit style face units | Mika Suominen | [faceunits 01](https://static.makehumancommunity.org/assets/assetpacks/faceunits01.html) |
 
+### Elsa and Marta, from the MakeHuman community
+
+Made in the same way as Bram. Only what is named here was taken from somewhere. Everything they wear but their shoes was sewn and dropped for this game in `art/woman.py`. All of it is CC0.
+
+| Part | Asset | Author | Pack |
+|---|---|---|---|
+| Bodies, eyes (`high-poly`, `green_eye`, `brown_eye`), eyelashes (`eyelashes02`), teeth, and the line where their hair begins (`short04`) | MakeHuman system assets | MakeHuman team | [system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Skin of Elsa and of Marta, before freckles and red cheeks were painted | `middleage_caucasian_female`, `old_caucasian_female` | MakeHuman team | [system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) |
+| Shoes | Ankle Boots Female | Margaret Toigo | [shoes 01](https://static.makehumancommunity.org/assets/assetpacks/shoes01.html) |
+| How their faces move | ARKit style face units | Mika Suominen | [faceunits 01](https://static.makehumancommunity.org/assets/assetpacks/faceunits01.html) |
+
 ### Movement, by Quaternius
 
 | Clips | Source |
 |---|---|
-| Bram: standing, walking, talking, sitting | [Universal Animation Library](https://opengameart.org/content/universal-animation-library) |
+| Bram, Elsa and Marta: standing, walking, talking, sitting | [Universal Animation Library](https://opengameart.org/content/universal-animation-library) |
+| Planting, watering, folded arms, carrying a tray | [Universal Animation Library 2](https://opengameart.org/content/universal-animation-library-2) |
 | Breathing, walk, jog | [Universal Animation Library](https://opengameart.org/content/universal-animation-library) |
 | Carry | [Universal Animation Library 2](https://opengameart.org/content/universal-animation-library-2) |
 
@@ -170,6 +182,11 @@ All of them are **CC0**. `art/sound.py` cut, cleaned, levelled and looped them. 
 | Baked light and reflections | `art/bake.py` |
 | The square: houses, church, well, cobbled street, smithy with forge, bellows, anvil and tools, cart, gate, walls, trees, and the painted signs | `art/village.py`, `art/village_textures.py`, `art/bake_village.py` |
 | Bram: his face, beard, apron, belt and wrist straps, scars and soot, and every movement of his work | `art/smith.py`, `art/smith_textures.py`, `src/world/square` |
+| Elsa's house, porch, table and garden, and Marta's inn with its tables, barrels and sign | `art/herbalist.py`, `art/inn.py` |
+| Lavender, chamomile and comfrey, growing and in bundles | `art/village_textures.py` |
+| Elsa and Marta: their faces, hair, shift, bodice, skirt, apron and headcloth, and every movement of their work | `art/woman.py`, `art/woman_textures.py`, `src/world/square` |
+| How their skirts hang and swing | `src/world/character/skirt.ts` |
+| Lid, stirring stick and settling jar | `src/world/stations/ElsasTools.tsx` |
 | Leather cover and pages of the Ledger, pattern of the rug, hammered iron and copper, labels, cracks and stains, sawn wood, cobweb | `art/textures.py` |
 | The cat: its shape, bones, coat and fur, and the way it moves | `art/cat.py`, `src/world/cat` |
 | Sky, sun, moon, stars, clouds, the hills and the village outside, rain on the glass | `src/world/sky` |

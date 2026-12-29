@@ -8,13 +8,13 @@ import { bubbling } from '../sim/readings'
 import { useGame } from '../state/game'
 import { cat } from '../world/Cat'
 import { FUNNEL, MORTAR, POT, STATIONS, STILL } from '../world/layout'
-import { bram, grinding, onPulse, player, pouring, type Pulse } from '../world/runtime'
+import { bram, grinding, onPulse, people, player, pouring, type Pulse } from '../world/runtime'
 import { onThunder } from '../world/sky/lightning'
 import { light } from '../world/sky/sky'
 import { wind } from '../world/sky/wind'
 import { forgeAt } from '../world/square/bram/mind'
 import { smith } from '../world/square/bram/smith'
-import { SMITHY, TOWER, TREES, WELL } from '../world/square/plan'
+import { houseOf, SMITHY, TOWER, TREES, WELL } from '../world/square/plan'
 import { underfoot, underRoof } from '../world/square/underfoot'
 import { Chimney } from './chimney'
 import { type Desk, deskNow, forget, listenFrom, load, Loop, setOutside, shot, type SoundName, whenSound } from './mixer'
@@ -38,6 +38,8 @@ const STAIR: Place = [SMITHY.stair.x, 1, SMITHY.stair.z]
 const SHUTTERS: Place = [SMITHY.shutters.east.x, 1.4, (SMITHY.shutters.east.z0 + SMITHY.shutters.east.z1) / 2]
 const SHAFT: Place = [WELL.x, 0.4, WELL.z]
 const BELLS: Place = [(TOWER.x0 + TOWER.x1) / 2, TOWER.top, TOWER.z0]
+const ELSA_DOOR: Place = [houseOf('herbalist').door.x, 1.1, houseOf('herbalist').door.z]
+const INN_DOOR: Place = [houseOf('inn').door.x, 1.1, houseOf('inn').door.z]
 const LINDEN: Place = [TREES[0]!.x, 5, TREES[0]!.z]
 const MEADOW: Place = [TREES[5]!.x, 2, TREES[5]!.z - 4]
 const DOWN_THERE: Place = [-17, 0, 16]
@@ -100,6 +102,20 @@ function answer(what: Pulse): void {
       return void shot('door-close', { at: STAIR, side: 'out', gain: 0.6, rate: 1.1, delay: 1.25 })
     case 'smithStep':
       return stepOutside(bram.x, bram.z, 0.55, 0.86)
+    case 'elsaStep':
+      return stepOutside(people.elsa.x, people.elsa.z, 0.2, 1.22)
+    case 'martaStep':
+      return stepOutside(people.marta.x, people.marta.z, 0.4, 1.02)
+    case 'elsaDoor':
+    case 'innDoor': {
+      const [at, rate]: [Place, number] = what === 'innDoor' ? [INN_DOOR, 0.92] : [ELSA_DOOR, 1.14]
+      return void shot('door-open', { at, side: 'out', gain: 0.4, rate: around(rate) })
+    }
+    case 'lid':
+      shot('unlog', { at: POT_AT, gain: 0.5, rate: around(1.5) })
+      return void shot('stack', { at: POT_AT, gain: 0.35, rate: around(1.4), delay: 0.05 })
+    case 'pinch':
+      return void shot('scoop', { at: POT_AT, gain: 0.34, rate: around(1.5, 0.12) })
     case 'pump':
       return void shot('bellows', { at: [0.9, 0.3, -1.4], gain: 0.7, rate: around(1) })
     case 'cool':

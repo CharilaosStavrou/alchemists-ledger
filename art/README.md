@@ -32,10 +32,14 @@ The square has its own steps. They need the environment variables `MAKEHUMAN` (t
 | 2 | `village_textures.py` | Cobbles, mud, walls, roofs, leaves and the painted signs |
 | 3 | `village_look.py` | Quick renders of the square from any side |
 | 4 | `bake_village.py` | `village.raw.glb`, its light map, and the round picture that puddles reflect. About 25 minutes at full size |
-| 5 | `smith.py`, then `smith_textures.py`, and `smith_look.py` to judge his face | Bram: `smith.raw.glb` with his clips, and his skin, hair and apron |
-| 6 | `pack.mjs`, `publish.mjs` | The same as for the workshop, into `public/art/village` |
+| 5 | `village_pictures.py` | The baked light and the round picture, as the game reads them |
+| 6 | `smith.py`, then `smith_textures.py`, and `smith_look.py` to judge his face | Bram: `smith.raw.glb` with his clips, and his skin, hair and apron |
+| 7 | `woman.py -- <folder> elsa` (or `marta`), then `woman_textures.py`, and `woman_look.py` | Elsa and Marta. `QUICK=1` stops before the pictures, `PAINTED=1` keeps the old ones, `AGAIN=1` lets the cloth fall anew |
+| 8 | `pack.mjs`, `afar.mjs`, `publish.mjs` | The same as for the workshop, into `public/art/village`. `pack.mjs` also gives each piece of the village a version for being seen across the square (`far/...`, its rim stays, so that no crack opens), and `afar.mjs` does the same for a person |
 
-`village.py` models everything that stands in the square. `people.py` (hair, straps, clips) and `drape.py` (cloth) are made for every villager.
+`village.py` models everything that stands in the square, `herbalist.py` Elsa's house and garden, `inn.py` Marta's inn. `people.py` (hair, straps, clips) and `drape.py` (cloth) are made for every villager.
+
+`under.mjs` takes away what lies deep under something else, for good: the robe below the hood came through it as soon as he raised his arms.
 
 Two things do not need Blender, and can be made again on their own:
 
@@ -129,6 +133,24 @@ A hand is laid on a thing, never the other way round, and the thing must be wher
 - When a hand does not reach: first move the place where he stands (`SPOTS`), then the grip along the handle, then the tool. Never stretch the arm.
 - When the thing moves, the person moves with it. `leafAt()` in `bram/mind.ts` says where his hands meet the shutter, and he walks along as it swings.
 
+### Women, and long skirts
+
+`woman.py` builds both from one description each (`WHO`). The next woman is a third one. What was new:
+
+- **Clothes are not bought but sewn.** The shift, the bodice, the skirt and the apron are made from the body itself: `half_open()` draws the neckline and the opening for the laces, `hang()` ties a skirt to its bones. So they fit every body, and nothing has to be let out.
+- **A skirt needs bones of its own**: twelve lines round the waist, four bones down each. `src/world/character/skirt.ts` moves them in the game: they hang, swing, and are pushed by the legs, the bench and the ground. It is pure and tested. A game without it would show legs walking through wool.
+- What went wrong with it: thighs were too thick at the hip, and the skirt stood off like a barrel. A leg that stood ahead made the cloth fold up over the knee, until every second point had to keep its distance too (`joined()`). And whoever sits needs to be told where her lap is, or the front of the skirt falls through the bench.
+- **An apron takes its weights from the wool below it** (`follow()`), never from its own place. Otherwise the folds come through as soon as she walks. Under it the wool steps back by 16 mm.
+- **Where two cloths meet, they must bend alike.** The linen at the armhole takes the weights of the wool near the edge. Before, it tore open in little stars.
+- **A headcloth hides most of the hair**, and what shows is swept back to it. Where the ear ends is measured along its outline: a rough guess left bald skin beside it.
+- **Freckles, red cheeks and earth** are painted with masks from the model. Both faces are wide awake at rest. A little `smile` belongs to Marta even when nobody looks.
+
+### Walls and windows
+
+- `skin()` divides a wall exactly at the edges of its openings. When two edges shared one line of points, one could look through the house beside its window.
+- A window on a wall without an opening sits before it: `deep=ON`.
+- What lies inside something else sees no light, and a short bar has points only at its two hidden ends. `lit_inside()` in `bake_village.py` gives them the light of their neighbours. Before, one bar of the table at the inn was black.
+
 ### Before the next one is finished
 
 1. `npx playwright test hands`: every step, both hands.
@@ -136,4 +158,4 @@ A hand is laid on a thing, never the other way round, and the thing must be wher
 3. Raise the arm as high as the work needs it, and look below the armpit: there the upper arm comes through first.
 4. Sit down: knees, elbow, the edge of the apron.
 5. Stand under a roof at noon. `shelter` tells how much sky reaches the person. Without it a bald head turns violet.
-6. `node scripts/measure.mjs high '?place=door&time=noon'`. Bram has 149,000 triangles on High and 41,000 on Low, and 2.9 MB. Nobody needs more.
+6. `node scripts/measure.mjs high '?place=door&time=noon'`. Bram has 149,000 triangles on High and 41,000 on Low, and 2.9 MB. Elsa has 155,000 and 37,000, Marta 158,000 and 35,000, 2.4 MB each. Nobody needs more. From seven metres on, everybody is drawn with the simple model, also on High.

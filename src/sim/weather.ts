@@ -112,3 +112,27 @@ export const letWeatherIn = (w: World): World => (w.begun ? w : { ...w, begun: t
 /** What the wind does to the fire at one moment: below 0 it holds it down, above 0 it blows into it. */
 export const gustAt = (seconds: number, wind: number): number =>
   wind <= W.gustFrom ? 0 : wind * (0.62 * Math.sin(seconds / 4.9) + 0.38 * Math.sin(seconds / 2.03 + 1.3))
+
+/** What a sky looks like to somebody who stands under it. */
+export function skyOf(air: Air): Weather {
+  if (air.thunder > 0.4) return 'storm'
+  if (air.rain > 0.3) return 'rain'
+  if (air.wind > 0.5) return 'wind'
+  if (air.mist > 0.5) return 'mist'
+  return air.cloud > 0.5 ? 'cloudy' : 'clear'
+}
+
+/** The hours at which somebody would look up tomorrow. */
+const LOOKS = [7, 9.5, 12, 14.5, 17, 19.5] as const
+const ROUGH: readonly Weather[] = ['storm', 'rain', 'wind', 'mist', 'cloudy', 'clear']
+/** Tomorrow, as it really will be: the roughest weather of the day, and whether it comes before noon or after. */
+export function tomorrow(w: World): { weather: Weather; early: boolean; late: boolean } {
+  const midnight = w.time - hourOf(w.time) + 24
+  let at = w
+  const skies = LOOKS.map((hour) => {
+    at = passTime(at, midnight + hour - at.time)
+    return skyOf(airOf(at))
+  })
+  const weather = ROUGH.find((kind) => skies.includes(kind))!
+  return { weather, early: skies.slice(0, 3).includes(weather), late: skies.slice(3).includes(weather) }
+}

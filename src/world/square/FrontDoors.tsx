@@ -1,0 +1,41 @@
+/** The doors of Elsa and Marta. They stand open as long as somebody is at home and awake, and one may look in. */
+import { useFrame } from '@react-three/fiber'
+import { useRef } from 'react'
+import * as THREE from 'three'
+import { hourOf } from '../../sim/day'
+import { airOf } from '../../sim/weather'
+import { useGame } from '../../state/game'
+import { elsaAt } from './elsa/mind'
+import { martaAt } from './marta/mind'
+import { houseOf } from './plan'
+import { useLoose } from './Square'
+import { women } from './women'
+
+const LIGHT = [0.05, 0.42, 0.2] as const
+/** Half as wide as each doorway, how deep the leaf hangs in it, which way it swings, and how far. art/herbalist.py and art/inn.py make the leaves. */
+const DOORS = [
+  { id: 'elsa', part: 'door_elsa', door: houseOf('herbalist').door, half: 0.6, deep: -0.05, way: 1, opens: 1.62 },
+  { id: 'marta', part: 'door_inn', door: houseOf('inn').door, half: 0.69, deep: 0.06, way: -1, opens: 1.7 },
+] as const
+
+function Leaf({ id, part, door, half, deep, way, opens }: (typeof DOORS)[number]) {
+  const { parts } = useLoose(part, LIGHT)
+  const hinge = useRef<THREE.Group>(null!)
+  const open = useRef(-1)
+  useFrame((_, dt) => {
+    const { world } = useGame.getState()
+    const awake = (id === 'elsa' ? elsaAt : martaAt)(hourOf(world.time), airOf(world)) === 'open'
+    const goal = awake || women[id].door < 1.4 ? 1 : 0
+    open.current = open.current < 0 ? goal : THREE.MathUtils.damp(open.current, goal, 2.6, Math.min(dt, 0.1))
+    hinge.current.rotation.y = way * opens * open.current
+  })
+  return (
+    <group ref={hinge} position={[door.x - half, 0.02, door.z + deep]}>
+      {parts.map((p) => (
+        <mesh key={p.name} geometry={p.geometry} material={p.material} />
+      ))}
+    </group>
+  )
+}
+
+export const FrontDoors = () => DOORS.map((d) => <Leaf key={d.id} {...d} />)

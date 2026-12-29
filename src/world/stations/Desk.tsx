@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { POTION_IDS } from '../../data/balance'
+import { FIRST_POTIONS } from '../../data/balance'
 import { useGame } from '../../state/game'
 import { loose } from '../art/Room'
 import { movingMaterial } from '../art/surfaces'
@@ -20,7 +20,7 @@ export function Desk() {
   const parts = useMemo(() => loose('letter'), [])
   const looks = useMemo(() => parts.map((p) => movingMaterial(p.name, level, p.name === 'wax' ? { roughness: 0.42 } : {})), [parts, level])
   // First the three that everything began with, and later as many as there are open orders.
-  const waiting = useGame((s) => (s.trade.day === null ? POTION_IDS.map((id) => (s.progress.requests[id].fulfilled ? '-' : id)).join() : [...s.trade.open.map((o) => o.id), ...(s.trade.work ? ['work'] : [])].join()))
+  const waiting = useGame((s) => (s.trade.day === null ? FIRST_POTIONS.map((id) => (s.progress.requests[id].fulfilled ? '-' : id)).join() : [...s.trade.open.map((o) => o.id), ...(s.trade.work ? ['work'] : [])].join()))
   return (
     <>
       <LedgerBook />

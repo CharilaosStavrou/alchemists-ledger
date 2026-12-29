@@ -3,6 +3,8 @@ import { expect, type Page } from '@playwright/test'
 /** Plays the game the way a person does: real keys, and only what the screen shows. */
 export class Player {
   readonly page: Page
+  /** What stood on the last bottle. */
+  label = ''
   private readonly down = new Set<string>()
 
   constructor(page: Page) {
@@ -56,7 +58,7 @@ export class Player {
       const p = await this.where()
       const dx = goal.x - p.x
       const dz = goal.z - p.z
-      if (Math.hypot(dx, dz) < close || (near && p.near === near && (near === 'bram' || Math.hypot(dx, dz) < 0.75))) {
+      if (Math.hypot(dx, dz) < close || (near && p.near === near && (['bram', 'elsa', 'marta', 'table'].includes(near) || Math.hypot(dx, dz) < 0.75))) {
         await this.press([])
         return
       }
@@ -91,6 +93,43 @@ export class Player {
       await this.along([-4.9, 11.6])
     }
     throw new Error('Bram was never near enough')
+  }
+
+  /** After Elsa or Marta, until she is within reach. Both walk about all day, so he goes to where she is now, over the open ground. */
+  async toWoman(who: 'elsa' | 'marta') {
+    const open = who === 'elsa' ? ([9.6, 7.6] as const) : ([8.9, 18.6] as const)
+    for (let i = 0; i < 30; i++) {
+      await this.along(open)
+      for (let k = 0; k < 40; k++) {
+        const { near, x, z } = await this.where()
+        if (near === who) return
+        const at = await this.page.evaluate((id) => (window as unknown as { ledger: { people: Record<string, { x: number; z: number; indoors: boolean }> } }).ledger.people[id]!, who)
+        const far = Math.hypot(at.x - x, at.z - z)
+        if (at.indoors || far > 6) break
+        // A step toward her, and then he looks again.
+        await this.step({ x: at.x, z: at.z })
+      }
+    }
+    throw new Error(`${who} was never near enough`)
+  }
+
+  /** One short step in that direction. Whatever stands in the way stops him, as it would stop anybody. */
+  private async step(goal: { x: number; z: number }) {
+    const p = await this.where()
+    const [dx, dz] = [goal.x - p.x, goal.z - p.z]
+    const [forward, side] = [-dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw), dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw)]
+    const reach = Math.hypot(forward, side) || 1
+    await this.press([...(forward / reach > 0.38 ? ['w'] : forward / reach < -0.38 ? ['s'] : []), ...(side / reach > 0.38 ? ['d'] : side / reach < -0.38 ? ['a'] : [])])
+    await this.page.waitForTimeout(120)
+    await this.press([])
+  }
+
+  /** To Marta's table, and down on the bench. */
+  async toTable() {
+    const zone = await this.page.evaluate(() => (window as unknown as { ledger: { STATIONS: Record<string, { zone: { x: number; z: number } }> } }).ledger.STATIONS.table!.zone)
+    await this.along([8.9, 18.2])
+    await this.walk(zone, 'table', 0.3)
+    await this.page.keyboard.press('e')
   }
 
   /** Out of the front door, or in again. */
@@ -130,7 +169,7 @@ export class Player {
   }
 
   /** `measures` for one bottle. For several he takes as many times more. */
-  async take(jar: 1 | 2 | 3, measures: number, bottles = 1) {
+  async take(jar: number, measures: number, bottles = 1) {
     await this.goTo('shelf')
     await expect(this.page.locator('.jars')).toBeVisible()
     await this.key(String(jar))
@@ -176,6 +215,72 @@ export class Player {
     await this.stepBack()
   }
 
+  /** One look at the fire: a log more or a log less, so that it stays between the two marks. */
+  private async tend(low: number, high: number, holding: number, most = 5) {
+    const temp = await this.temperature()
+    const logs = Number(await this.page.getByRole('meter', { name: 'Wood on the fire' }).getAttribute('aria-valuenow'))
+    const wanted = temp < low - 14 ? most : temp < low ? holding + 0.8 : temp > high ? holding - 1.2 : holding
+    if (logs < wanted - 0.5) await this.key('3')
+    else if (logs > wanted + 0.5) await this.key('4')
+    else await this.page.waitForTimeout(250)
+  }
+
+  /**
+   * A recipe of Elsa, made for the first time: he does what the line at the edge of the screen tells him, and nothing else.
+   * `steps` says what each hint asks for, by its first words.
+   */
+  async follow(ladles: number, fire: readonly [low: number, high: number, holding: number, most?: number], steps: Readonly<Record<string, () => Promise<unknown>>>) {
+    await this.goTo('cauldron')
+    await this.tool('Tip in').waitFor()
+    await this.key('2')
+    for (let i = 0; i < ladles; i++) await this.key('1')
+    const said: string[] = []
+    const ready = this.page.locator('.tools .board.main', { hasText: 'Ladle out' })
+    for (let i = 0; i < 900 && !(await ready.count()); i++) {
+      const hint = (await this.page.locator('.hint').allTextContents()).join(' ')
+      const step = Object.keys(steps).find((words) => hint.includes(words))
+      if (step && said.at(-1) !== step) said.push(step)
+      if (step) await steps[step]!()
+      else await this.tend(...fire)
+    }
+    await this.page.keyboard.up('Space')
+    await expect(ready).toHaveCount(1)
+    await this.key('e')
+    await this.stepBack()
+    return said
+  }
+  /** Lets the fire burn down to one small log. */
+  coolDown = async () => {
+    const logs = Number(await this.page.getByRole('meter', { name: 'Wood on the fire' }).getAttribute('aria-valuenow'))
+    if (logs > 1.1) await this.key('4')
+    else await this.page.waitForTimeout(250)
+  }
+  stir = async () => {
+    await this.page.keyboard.down('Space')
+    await this.page.waitForTimeout(400)
+  }
+
+  /** Through the settling jar: in, wait until it is clear, tilt, and stop in time. */
+  async settle() {
+    await this.goTo('bottling')
+    await this.tool('settling jar').click()
+    const jar = this.page.locator('.glass')
+    await expect.poll(async () => Number(await jar.getAttribute('data-settled')), { timeout: 90_000 }).toBeGreaterThan(0.95)
+    // He watches how far the jar leans: well over at first, and less and less as it gets empty.
+    for (let i = 0; i < 900; i++) {
+      const [poured, leans] = await jar.evaluate((glass) => [Number(glass.getAttribute('data-poured')), Number(/rotate\(([\d.]+)/.exec(glass.querySelector('g')!.getAttribute('transform')!)![1])] as const)
+      if (poured > 0.865) break
+      const wanted = poured < 0.45 ? 14 : 14 - ((poured - 0.45) / 0.45) * 8
+      if (leans < wanted) await this.page.keyboard.down('Space')
+      else await this.page.keyboard.up('Space')
+      await this.page.waitForTimeout(40)
+    }
+    await this.page.keyboard.up('Space')
+    await this.key('e')
+    await this.tool('Hold to pour').waitFor()
+    await this.stepBack()
+  }
+
   /** Strong flame to warm up, low flame to drip, cold water over the copper head now and then, stop at the red thread. */
   async distil() {
     await this.goTo('alembic')
@@ -207,6 +312,7 @@ export class Player {
     await score.waitFor({ timeout: 60_000 })
     await this.page.keyboard.up('e')
     const quality = Number(await score.getAttribute('data-quality'))
+    this.label = (await this.page.getByRole('dialog').innerText()).replace(/\s+/g, ' ')
     await this.page.getByRole('button', { name: /^Keep the bottles?$/ }).click()
     const lapse = this.page.locator('.lapse')
     await expect(lapse).toContainText('gone by')

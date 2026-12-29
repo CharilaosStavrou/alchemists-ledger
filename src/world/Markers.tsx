@@ -4,13 +4,16 @@ import * as THREE from 'three'
 import { canWalk, pointsToChain, useGame } from '../state/game'
 import { nextHint } from '../state/guide'
 import { CHAIN, DOOR, isStation, MORTAR, type Nearby, STATIONS } from './layout'
-import { bram, onScreen } from './runtime'
+import { onScreen, people } from './runtime'
 
 type Place = readonly [number, number, number]
 /** What a prompt belongs to, and where it floats. */
 function promptOf(near: Nearby): { look: Place; at: Place } {
   if (isStation(near)) return { look: STATIONS[near].camera.to, at: STATIONS[near].prompt }
-  if (near === 'bram') return { look: [bram.x, 1.1, bram.z], at: [bram.x, bram.sits ? 1.62 : 2.02, bram.z] }
+  if (near !== 'door' && near !== 'home') {
+    const { x, z, sits, tall } = people[near]
+    return { look: [x, 1.1, z], at: [x, tall + (sits ? 0.01 : 0.41), z] }
+  }
   return near === 'door' ? { look: [DOOR.x, 1.1, 2.95], at: [DOOR.x, 1.62, 2.84] } : { look: [DOOR.x, 1.2, 3.5], at: [DOOR.x, 1.86, 3.56] }
 }
 

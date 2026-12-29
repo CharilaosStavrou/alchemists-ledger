@@ -447,6 +447,252 @@ export const letters = {
     best: 'We have drawn it, and we were alone, and it was glorious. Then we put it back. One should not overdo it. (I saw it. I was behind the hedge that looks like him. I will say it only here: I was proud. The steward.)',
   },
 
+  /* What came after the three recipes of Elsa. Each of them only comes to somebody who can make it. */
+
+  /* Marta goes on: three children, one cabbage called Margaret, and a cradle that nobody mentions. */
+  marta21: {
+    letter: 'My cook has hands like the bark of an oak, from the washing-up of two hundred wedding guests. Now the dough complains. She says that a cook\'s hands may be hard. The carter says nothing, he only holds them, and winces. A pot of balm, please.',
+    thanks: 'Soft again. The dough has stopped complaining, and so has he.',
+    best: 'She put it on at night, and in the morning she could not hold a pan. It slid straight through. We have laughed for two days, and eaten cold.',
+  },
+  marta22: {
+    letter: 'The carter\'s three children have found out that an inn has stairs, and that stairs have a sound, and that every step has its own. They play it like an organ, after midnight, with their feet. My guests know the tune by now. Something gentle before bedtime?',
+    thanks: 'Asleep before the third step. The guests asked what was wrong.',
+    best: 'They fell asleep on the stairs, one above the other, like washing. I have never seen anything so peaceful. I walked round them until noon.',
+  },
+  marta23: {
+    letter: 'It has happened. The paviours have laid stones, for an entire morning, on their knees. Now they cannot get up, and they are very proud and very loud about it. I have put the ale on the floor. That cannot be a lasting answer.',
+    thanks: 'They stand. They stand and look at what they have done, and it is nearly a whole square metre.',
+    best: 'They got up without a groan and went straight back to work. I had to sit down. Somebody ought to write it on a wall.',
+  },
+  marta24: {
+    letter: 'The singer with the duck has come back, and the duck has grown to ninety verses. He practises lying down. The rooms on both sides of him are full of people who also lie down, and do nothing else. Could you help all of them at once?',
+    thanks: 'He dropped off in verse eleven. Somebody has carved the date into the doorpost.',
+    best: 'The whole inn slept until ten, the singer, the guests, and the cock. He says that he dreamed a better ending. We have asked him to keep it to himself.',
+  },
+  marta25: {
+    letter: 'The carter builds something in the shed, by night, with my good saw. He has splinters in all ten fingers and says that it is a trough. It has curved feet. I have been in this trade for thirty years, and I have never seen a trough that rocks.',
+    thanks: 'The splinters are out. He has begun to paint small cabbages on the trough. I look the other way, so hard that it hurts.',
+    best: 'His hands are whole, and the thing is finished. It rocks at a breath. The cook found it, and then they both sat in the shed for a long time. I took the soup off the fire myself.',
+  },
+  marta26: {
+    letter: 'The cook is well, everything is as it should be, and the carter has not shut an eye for nine nights. He lies there and listens whether she breathes. She does. She breathes at him quite sharply by now. Make it a good one, for a very large and very frightened man.',
+    thanks: 'He slept like a sack of flour. She lay awake then and listened to him. They take turns, it seems.',
+    best: 'He slept through the thunder, the bell, and the horse. When he woke he had a beard and a plan. The plan is another cradle, to be on the safe side.',
+  },
+  marta27: {
+    letter: 'She is here. She has the carter\'s ears and the cook\'s opinion of soup, and her name is Margaret. We have told the cabbage. The whole village comes to look, and half of them have hands like rasps. Nobody touches that child before he has been buttered with your balm.',
+    thanks: 'Forty people, and all of them soft as butter. Bram held her. He did not breathe until he had given her back.',
+    best: 'Not one scratch, and she smells of comfrey and pie. She took hold of my finger, and that is why this letter is so late. I had only the one hand to write with.',
+  },
+
+  /* Elsa goes on: seven black seeds, a mint that makes plans, and labels that write themselves. */
+  elsa21: {
+    letter: 'Seven black seeds want seven holes, and each hole wanted to be dug by hand. The spade was not good enough for them. I have been on my knees for three days, and my knees have now asked for a word with me. You learned the balm from me. Let us see what I was good for.',
+    thanks: 'It is my own recipe, and I had no idea how well it works on me. I shall raise my prices.',
+    best: 'Smooth as a pebble, and not one lump in it. I showed it to the mole. He has knees as well, one forgets that.',
+  },
+  elsa22: {
+    letter: 'The mint whispers at night. It is only the leaves, I know that. But it whispers in the direction of the vegetable bed, and in the morning the leeks look guilty. I lie there and listen for words. I should stop that before I hear one.',
+    thanks: 'I slept, and heard nothing. The leeks have moved a little to the left. I have decided not to notice.',
+    best: 'Nine hours, like a stone in a brook. When I got up, the mint stood to attention. I think it had been worried.',
+  },
+  elsa23: {
+    letter: 'All my labels have run in the rain. What used to say POISON now says POSY, and what used to say POSY says nothing that I would trust. I must write everything new before somebody makes tea. The black kind, please, that stays where one puts it.',
+    thanks: 'Everything has its name again. Two of the jars were surprised, and so was I.',
+    best: 'It bites into the paper and does not let go. I held a label under the pump, for fun, and then the pump wanted one too.',
+  },
+  elsa24: {
+    letter: 'All seven seeds have come up, in one night, and each of them leans another way. I sit with them in the evening, and then the owl sits with me, and at some point it is four in the morning and we are all looking at each other. Somebody has to begin with sleeping.',
+    thanks: 'I slept. The owl did not, but she kept count of the leaves for me. There are forty.',
+    best: 'I slept, the owl slept, and in the morning the seven were leaning on each other like old friends. So that is what they were looking for.',
+  },
+  elsa25: {
+    letter: 'I am writing it all down: what the garden likes, what it only pretends to like, and what one must never say in front of the parsley. It is meant for whoever comes after me. Not soon. But the paper is good, and your best ink would be better than anything I have to say.',
+    thanks: 'Forty pages, and only two of them are about the mint. I had to be strict with myself.',
+    best: 'It dries like night on snow. I turned back to the first page, and somebody had written YES under it, in black, in a hand that I know. The ink was still wet.',
+  },
+
+  /* Bram goes on: two nephews, one weathercock, and what lies in bed four. */
+  bram21: {
+    letter: 'Today the boys have learned what is sharp. That leaves only what is far away, and then they know everything I do. Four thumbs, and all of them bandaged with my good shirt. Elsa says that you make her balm now. I would like my shirt back.',
+    thanks: 'The thumbs are well. I got the shirt back in small pieces.',
+    best: 'Healed so fast that they went and learned it again, to be sure. I have hidden the chisels in the turnips.',
+  },
+  bram22: {
+    letter: 'The weathercock squeaks. Only when the wind comes from the hills, and only at three in the morning, and only in my ears. Aldous hears nothing. I made that bird. I know what he means by it. Until I can get up there, give me something so that we do not have to talk.',
+    thanks: 'I slept right through him. He looks a little hurt.',
+    best: 'I slept so deeply that I dreamed I was up there and he was in my bed. We both had a point. I shall oil him all the same.',
+  },
+  bram23: {
+    letter: 'A cart horse has stood on my foot. She did not mean it. She thought about it, and then she stood there a while longer, because it was warm. I hop. A smith who hops frightens the customers, and the iron does not take him seriously.',
+    thanks: 'I can stand on both again. I have shown it to the horse, politely.',
+    best: 'The foot is better than the other one now. I have thought of asking her about the left.',
+  },
+  bram24: {
+    letter: 'A hare comes at night to bed four. I have sat up for a week to have a word with him. He sits on his side of the fence and I on mine, and he has more patience. Then I hammer all day with my eyes shut. The boys say that one hears it. Something for all three of us.',
+    thanks: 'We slept, all three. The hare has eaten the sign that says BEDS. That was the least good part of the garden anyway.',
+    best: 'I slept until the sun was on my nose, and beside me on the bench sat the hare, and he slept too. I have not told anybody. I am telling you.',
+  },
+  bram25: {
+    letter: 'The boys have made their first nail. It took both of them a week, and it is a ring. They want to make a second, to match. Their hands look like a map of the hills. I would say stop, but they whistle while they do it, and I have forgotten how one says that.',
+    thanks: 'Their hands are whole, and the second one looks like the first. That is harder than it sounds.',
+    best: 'They made a whole chain, eleven links, from pure high spirits. I have hung it where the customers can see it, and I stand beside it, by chance.',
+  },
+  bram26: {
+    letter: 'My sister has come for the feast, and she snores. I had always thought that it was me. The tongs fall off the wall. Tobias has sent word that his bowls are walking about. At dusk, please, and one for her and one for whoever is nearest.',
+    thanks: 'Quiet. So quiet that I got up to see if she was well. She threw a boot.',
+    best: 'She slept like a lamb and told everybody that my smithy is a restful place. I have asked her for that in writing.',
+  },
+  bram27: {
+    letter: 'The day of the harvest fair, and we carry the anvil to the green, for the contest. Whoever lifts it wins a ham. Nobody lifts it. But all of them try, and in the evening they stand before my door, crooked as old nails. I would like to be ready for them, from early on.',
+    thanks: 'All straight again. The ham stays with me, as it does every year. I am beginning to think that is what they are angry about.',
+    best: 'The miller\'s wife lifted it. With one hand, and in the other she had the pie. I have the feeling that I now understand about the turnips.',
+  },
+
+  /* Tobias goes on: a swan in the window, a girl with a duck, and a letter with six beginnings. */
+  tobias21: {
+    letter: 'One does not think about it, but glass is made with the lips. Mine are now like the crust of a loaf. I can say neither swan nor window, and those are the words I use most. Something soft, please, and clear if possible. I shall wear it where people can see it.',
+    thanks: 'I can say it all again. I have been standing at my door since, and saying it.',
+    best: 'So soft that the next bowl came out as thin as a thought. It broke when somebody admired it. I do not blame them.',
+  },
+  tobias22: {
+    letter: 'I cannot sleep for looking at the swan. By moonlight he is even better. I go down, I look, I go up, I wonder if I have seen it properly, I go down. The stairs have begun to shine. My aunt says that this is not love, it is draughts.',
+    thanks: 'I slept. In the morning he was still there. I had not expected that of him.',
+    best: 'I slept and dreamed that he had flown. Then I came down, and a feather lay on the sill. It was from a pigeon. I am almost sure.',
+  },
+  tobias23: {
+    letter: 'People keep asking what the swan costs. I would like a sign that says he is not for sale. It should be large enough to be read, but not so large that one looks at the sign. And it must not run in the rain, or he will be for sale after all.',
+    thanks: 'The sign hangs. Now they ask what the sign costs.',
+    best: 'Black as the inside of a boot, and not one letter has moved, in all this rain. Two people came only for the lettering. I showed them the swan as a comfort.',
+  },
+  tobias24: {
+    letter: 'My aunt has come to live with me until the furnace is mended. She has looked at the swan, for a long time, and then she asked where his feet are. I have pointed out to her that he is swimming. I pointed so often that my elbow is swollen. The balm is for the elbow. For the rest there is no cure.',
+    thanks: 'The elbow bends. She has knitted him a pair of feet.',
+    best: 'Good as new. And last night I found her in front of the window, with a candle. She said that she had lost a stitch. She was smiling at him.',
+  },
+  tobias25: {
+    letter: 'I wish to write a letter to somebody two doors along, who sews. It is only about buttons. I have begun it six times, and each time the ink was too pale for what I meant, or I was. Give me the kind that one cannot take back.',
+    thanks: 'It is written. I pushed it under the door and it came out on the other side. I have pushed it again.',
+    best: 'There came an answer, in a very neat hand. It is also only about buttons. It is three pages long. I have had it framed, behind my best glass.',
+  },
+  tobias26: {
+    letter: 'The girl with the duck may blow her first real glass tomorrow. She has told everybody, and the duck, and the well. Now she cannot sleep, and I had already forgotten that one can be so glad of a thing. I find that I cannot sleep either. It must be the draught.',
+    thanks: 'She slept. It is a bubble with a foot. She calls it a cup, and I drink out of it every day.',
+    best: 'She slept until noon, came in, and blew a neck. A real one, on the first try. I went out and looked at my flowers until my face was in order again.',
+  },
+  tobias27: {
+    letter: 'The furnace is new, the floor is new, and the whole wall behind it as well. We carried every stone in by hand, and by hand I mean by mine, and those of my helpers, and one tailor\'s, who insisted. Ten sore hands. I counted twice, and one pair is really very fine.',
+    thanks: 'All ten are well. The furnace burns, and it is warmer in here than it has ever been.',
+    best: 'They healed overnight. I am sorry for it, in one case. One had to hold still and be looked after, and one did it very nicely.',
+  },
+
+  /* Rowan goes on: spectacles, a long letter about buttons, and a coat for somebody who is far away. */
+  rowan21: {
+    letter: 'Since I have had the glasses, I see how often I prick myself. It used to be a surprise, and now I can watch it coming. My fingers look like a pincushion that has given up. A small pot, please, and no scent. The wool remembers everything.',
+    thanks: 'All healed. I now sew so carefully that I am always the last to finish. I also begin before everybody else.',
+    best: 'Like new. I have looked at each finger through both glasses. The left one is a good glass, I must say. Somebody has taken great trouble.',
+  },
+  rowan22: {
+    letter: 'I found my order book, and with the glasses I can read it for the first time. It is not an order book. It is the baker\'s. That explains the trousers. I want to begin a new one, in very black ink, and to write as if my aunt were looking.',
+    thanks: 'Everything is written down properly now. The baker has his book back, and I have forty loaves on order.',
+    best: 'It stands on the page like a good black seam. I wrote the name of a glassblower in it, to try it out. Several times. In different sizes.',
+  },
+  rowan23: {
+    letter: 'There is a moth in my workshop. I have not seen it, I only see where it has been. So I sit up with a candle and wait, and the moth waits until I nod off. In the morning I have one more hole and one night less. I would like to give it a fair chance and sleep.',
+    thanks: 'I slept, and it came and ate the baker\'s trousers. I regard the matter as settled.',
+    best: 'I slept so well that I forgave it. I have left it a sock. In the morning the sock was gone, all of it, and folded.',
+  },
+  rowan24: {
+    letter: 'The new robes are lovely, and they scratch. The choir has not complained. They have only begun to sing with their shoulders. I have now lined every collar, but the necks are red as beets, and on Sunday the bishop will be there. He sits very near.',
+    thanks: 'They sing with their mouths again. The bishop kept time with one foot.',
+    best: 'Smooth as cream, all eleven necks. The tenor has asked if one can also put it on the voice. I said that he should try it.',
+  },
+  rowan25: {
+    letter: 'A letter came to me, about buttons. I have answered it. Then there was an answer to that, and so on, and by now we are both out of buttons, out of paper and out of ink. I can get paper. It would be a pity to stop just now. It was about to become interesting.',
+    thanks: 'We are writing again. It is about hooks and eyes now. He understands a great deal about eyes.',
+    best: 'So black, and so clear, that I can read it without the glasses. I did not tell him. He had just written that they suit me.',
+  },
+  rowan26: {
+    letter: 'I have a coat on the table, for your master. Aldous had his measure from an old laundry list. Four countries and a goat, it must be a warm one. I sew on it every night, and when I lie down I sew on in my head, and there I always run out of thread. Something good, please.',
+    thanks: 'I slept without a needle in my hand. The coat has got on quite well without me. I had finished it, it turned out.',
+    best: 'Ten hours, and in the morning I knew what was missing. A pocket on the inside, exactly as large as a book. He knows why.',
+  },
+  rowan27: {
+    letter: 'I shall be asked to dance at the harvest fair. I do not know that. I only sew the jacket that he is going to wear, and there was a note in the pocket, for practice. My feet have not danced in years, and they have told me so. Your finest, please. It is not for me, it is for his feet, when I step on them.',
+    thanks: 'We danced. I stepped on him nine times. He said that he had counted only eight, and that one of them was the music.',
+    best: 'Not one false step, all evening. People say that we shone. That was the lantern, it was his. But we stood very close to it.',
+  },
+
+  /* Brother Aldous goes on: no ink, a novice who walks at night, and the last page of the nineteenth book. */
+  aldous21: {
+    letter: 'We have run out of ink. The last of it went into a sermon on thrift. A monastery without ink is only a cold house with good singing. Our recipe was borrowed, by your master, naturally. But Elsa knows where the oak galls lie, and what the iron does to them. Would you ask her? I shall write smaller until then.',
+    thanks: 'I have written the word Amen, only to see it dry. Then I sat there for a while. Thank you.',
+    best: 'It turned black before my eyes, like a night that makes up its mind. Pip has put his whole sleeve in it. We are all very happy.',
+  },
+  aldous22: {
+    letter: 'Pip is learning to copy. He has a fine round hand, and he leaves nothing out, and that is the trouble. He copied the fly. He copied the stain, and the name of the man who made the stain. We are at page two, and the bottle is empty.',
+    thanks: 'He has finished a whole psalm, and the fly in it is really very well done.',
+    best: 'The letters stand there like monks in the choir, straight and black and nearly awake. I have told him so. He copied that as well.',
+  },
+  aldous23: {
+    letter: 'Our novice walks in his sleep. Last night he shelved forty books, with his eyes shut, and all of them correctly. By day he cannot find his own shoes. I am of two minds, but he has now begun to carry the ladder. At night, please, before he gets to the top shelf.',
+    thanks: 'He slept in his bed, all night. I have had to put the rest of the books away myself.',
+    best: 'He slept without stirring, and at breakfast he told me where everything is. I have made him librarian of the lower shelves.',
+  },
+  aldous24: {
+    letter: 'The mouse has walked through the open inkwell and then over a page of Saint Augustine. I have looked at it for a long time. It is not a stain, there are lines in it, and I believe that it is an objection. I would like to give her clean ink, and see how she goes on.',
+    thanks: 'She has walked over two more pages. It is a very fair summary, but she leaves out the grace.',
+    best: 'In good black ink one can see it clearly. She has underlined a passage. I have read it forty times in my life, and never once noticed it.',
+  },
+  aldous25: {
+    letter: 'It is called the scribe\'s thumb, and it is a noble complaint. It swells, it burns, and it points at things by itself. In the middle of the prayer for the mayor it pointed at the mayor. He has asked what I meant. Please help me before Sunday.',
+    thanks: 'It points only where I want it to. The mayor has been pointed at in a friendly way.',
+    best: 'Cured in one night. I miss it a little. It was so often right.',
+  },
+  aldous26: {
+    letter: 'The page about the blue flower is fading. When I found it I could read every word, and now there are only the words that one already knew. I must copy it while the light is good, and the ink has to outlast me, Pip, and probably the roof. Your cleanest, please.',
+    thanks: 'It is saved. I left out nothing, not even the ring of the mug. I think that it belongs to the text.',
+    best: 'As I wrote the last line, the old page turned quite white, like somebody who may finally sit down. The new one smells of wet boots. I have stopped asking.',
+  },
+  aldous27: {
+    letter: 'I have read the eighteen books that came back, all of them, in order, and they are one story. And the end is in the nineteenth. I lie awake and invent endings, and Pip lies awake because I invent them aloud. In the last one everybody was a pumpkin. Help us both.',
+    thanks: 'We have slept. In the light of day the pumpkins were not so bad.',
+    best: 'I slept, and dreamed the ending, and it was perfect. I woke up and wrote it down at once. It says: do not forget the milk.',
+  },
+  aldous28: {
+    letter: 'I am writing to your master about the book. A first letter was too friendly, a second too short, and the third had a stain on it that looked like tears. It was soup. I shall now write a firm letter, and I shall need a good deal of ink for the polite parts.',
+    thanks: 'It has gone off, with the goat. It is nine pages long. The word please occurs on all of them.',
+    best: 'It looked so splendid, in this black, that I nearly kept it. Pip has made a copy. And a copy of the goat.',
+  },
+  aldous29: {
+    letter: 'We have carried the whole library outside, to dust it, and in again before the rain. Four thousand books. Nobody has complained. They only lie on the floor, in rows, in alphabetical order, and hum. I would like to have them upright again by the morning prayer.',
+    thanks: 'All of them stand, and all of the books as well. We are missing one brother under M. He has turned up under N.',
+    best: 'They got up as if they were twenty. Brother Anselm has done a handstand. He is eighty-one. We have agreed that it was a vision.',
+  },
+  aldous30: {
+    letter: 'The nineteenth book has come. With the goat. The last page is empty, and in the margin your master has written: this one was never mine to finish. So we have thought about it, the whole village has, and we would like to write down who came through his door with a key and three letters. It ought to be your best.',
+    thanks: 'It is written. It is only one page, for the time being. There is a good deal of room below it.',
+    best: 'It is written, and it will never fade. Everybody has signed: Marta with a stain, Bram with a hammer, the mouse in person. Then we turned the page. There are a hundred more, and all of them are empty. We think that he counted them.',
+  },
+
+  /* And the nobleman, who has heard of all this. */
+  lord21: {
+    letter: 'We sleep badly, for we are too important. Affairs of state walk through our head in heavy boots. Send us sleep, and let it be heavy. (It was cheese. I have locked the cheese away, but he has found the key. The steward.)',
+    thanks: 'We slept, and the state is still there. We are astonished. (So am I. I slept as well, on a chair, for the first time in years. The steward.)',
+    best: 'We slept for eleven hours and ruled better than ever. (It was the quietest morning since he was born. The household lit a candle for you. The steward.)',
+  },
+  lord22: {
+    letter: 'We are writing our memoirs, in nine volumes. The first is about our birth, at which we were present. Send ink, a great deal, and as dark as our youth was. (He was a cheerful child. He had a goat. I think that it is the same one. The steward.)',
+    thanks: 'Volume the first is finished. It ends with our first word, which was us. (It was goat. The steward.)',
+    best: 'What a black! Our signature alone fills a page. (He has written one kind thing about me. It is on page forty. I have read it only a few times. The steward.)',
+  },
+  lord23: {
+    letter: 'Our likeness in the hedge has suffered in the wind, and we suffer with it, at the same places. We both demand to be rubbed with balm. We shall hold still. The hedge has been told to. (Please send enough for the hedge. He checks. The steward.)',
+    thanks: 'We feel leafier. (The hedge has a very good complexion. The thrush slid off. The steward.)',
+    best: 'We are smooth, supple, and evergreen. (He went for a walk without his chair. He came back with a daisy and gave it to the cook. Nobody has spoken since. The steward.)',
+  },
+
   /* Short notes, for whoever has told every story. They may come again. */
   martaFever: { letter: 'Somebody always has something, and he always comes to me with it. You know what I need. M.', thanks: 'It arrived in time, as always. There is soup for you.', best: 'You spoil us. There is soup, and there is pie.' },
   martaRust: { letter: 'Pans again. I would say that it is the last time, but we both have eyes.', thanks: 'Clean pans, quiet kitchen. Thank you.', best: 'They shine more than my guests do.' },
@@ -463,6 +709,14 @@ export const letters = {
   rowanTonic: { letter: 'The woad is hungry, and I have promised somebody a blue scarf.', thanks: 'The scarf is on its way. It is blue. I looked twice.', best: 'Such a blue. I have put a little aside for you.' },
   aldousFever: { letter: 'Pip has been kind to the sick again. The usual result, and the usual request.', thanks: 'He is up, and already on his way with the soup.', best: 'Well in an hour. He calls it a miracle, and I let him.' },
   aldousTonic: { letter: 'The saint\'s tree is tired. So was the saint, towards the end. A little help, please.', thanks: 'It has put out new leaves. Pip has been told to stay on the ground.', best: 'It blossoms, out of season and without permission.' },
+  martaSleep: { letter: 'A full house, and all of it awake. You know how it is. You know what helps.', thanks: 'Not a sound until breakfast. There is soup for you.', best: 'They slept so long that I got breakfast to myself. There is pie.' },
+  martaBalm: { letter: 'Hot pans, cold water, and hands in between. The usual pot, when you have a moment.', thanks: 'Better already. The pans send their regards.', best: 'Like velvet. I have shaken hands with everybody, just because.' },
+  elsaInk: { letter: 'Rain again, and again my labels are swimming. A little of the black, if you would.', thanks: 'All the jars know who they are again.', best: 'So black that even the nightshade was impressed.' },
+  bramBalm: { letter: 'Sparks, boys, thumbs. I will not go into it.', thanks: 'Everything back on, everything works.', best: 'So good that they do it on purpose now. I have had a word with them.' },
+  tobiasInk: { letter: 'The sign in the window has been read so often that it has got thin.', thanks: 'One can see it again from the well.', best: 'Even the swan looks round at it.' },
+  rowanBalm: { letter: 'Long seams, short winter days. My fingers would like to see you.', thanks: 'They are in one piece, and so is the coat.', best: 'Fit for silk. I have bought some, only to feel it.' },
+  rowanSleep: { letter: 'I am counting stitches again, in bed, in the dark. I am at nine thousand.', thanks: 'I stopped at four. Four stitches, not four in the morning.', best: 'I dreamed of nothing at all. It fitted perfectly.' },
+  aldousInk: { letter: 'Pip has reached the Book of Numbers. You can imagine what that takes.', thanks: 'He has counted it. There was enough, to the drop.', best: 'Page after page, black as a good conscience is not.' },
 } satisfies Record<LetterId, LetterText>
 
 interface Manner {

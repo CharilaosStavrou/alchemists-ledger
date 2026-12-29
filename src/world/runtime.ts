@@ -37,7 +37,7 @@ export const grinding = { now: 0 }
 /** Direction of the pestle, so the drag and the animation agree. */
 export const pestle = { angle: 0 }
 
-export type Pulse = 'blow' | 'blowSoft' | 'smithPump' | 'smithHiss' | 'smithDoor' | 'smithStep' | 'pump' | 'splash' | 'cool' | 'log' | 'unlog' | 'stack' | 'damper' | 'tip' | 'ladle' | 'cork' | 'post' | 'scoop' | 'reach' | 'bloom' | 'poof' | 'peacock' | 'rise' | 'coins' | 'step' | 'drip'
+export type Pulse = 'lid' | 'pinch' | 'innDoor' | 'elsaDoor' | 'elsaStep' | 'martaStep' | 'blow' | 'blowSoft' | 'smithPump' | 'smithHiss' | 'smithDoor' | 'smithStep' | 'pump' | 'splash' | 'cool' | 'log' | 'unlog' | 'stack' | 'damper' | 'tip' | 'ladle' | 'cork' | 'post' | 'scoop' | 'reach' | 'bloom' | 'poof' | 'peacock' | 'rise' | 'coins' | 'step' | 'drip'
 const pulses = new Map<Pulse, number>()
 
 const listeners = new Set<(what: Pulse) => void>()
@@ -67,8 +67,21 @@ export function placePlayer(spot: { x: number; z: number; yaw: number }): void {
 /** How full the bottle is while pouring, 0 to 1. */
 export const pouring = { share: 0, active: false }
 
-/** Where Bram is, for whoever wants to talk to him, look at him or hear him. */
-export const bram = { x: 0, z: 0, yaw: 0, indoors: true, sits: false }
+/** Where the people outside are, for whoever wants to talk to them, look at them or hear them. `tall` is the height of their eyes. */
+export interface Whereabouts {
+  x: number
+  z: number
+  yaw: number
+  indoors: boolean
+  sits: boolean
+  tall: number
+}
+export const people: Record<'bram' | 'elsa' | 'marta', Whereabouts> = {
+  bram: { x: 0, z: 0, yaw: 0, indoors: true, sits: false, tall: 1.61 },
+  elsa: { x: 0, z: 0, yaw: 0, indoors: true, sits: false, tall: 1.57 },
+  marta: { x: 0, z: 0, yaw: 0, indoors: true, sits: false, tall: 1.53 },
+}
+export const { bram } = people
 
 /** Where things in the room appear on the page, in CSS pixels. Updated every frame. */
 export const onScreen = {

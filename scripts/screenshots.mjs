@@ -54,7 +54,7 @@ const scenes = {
   'square-noon': { place: 'square', stand: { x: 0.2, z: 5.9, yaw: Math.PI - 0.3 }, world: outside(12.5, 'clear') },
   valley: { place: 'square', stand: { x: -7.6, z: 6.6, yaw: Math.PI / 2 }, world: outside(10, 'clear'), at: [[-7.9, 1.9, 5.7], [-20, 1.0, 5], 58] },
   bram: { place: 'square', stand: { x: -2.3, z: 14.6, yaw: 1.2 }, world: outside(10.4, 'clear'), work: ['anvil', 'hammer', 3, 1.45], at: [[-4.75, 1.56, 13.35], [-6.45, 1.12, 12.3], 44] },
-  talk: { place: 'square', near: 1.2, world: outside(9.4, 'rain'), talk: { lines: ['rainRoof', 'rustWaits', 'bye'], at: 0 } },
+  talk: { place: 'square', near: 1.2, world: outside(9.4, 'rain'), talk: { who: 'bram', lines: ['rainRoof', 'rustWaits', 'bye'], at: 0 } },
   bench: { place: 'square', stand: { x: -5.2, z: 6.4, yaw: 1.9 }, world: outside(18.9, 'clear'), at: [[-6.95, 1.35, 6.75], [-8.45, 0.86, 8.4], 46] },
   'square-storm': { place: 'square', stand: { x: 1.2, z: 6.2, yaw: Math.PI + 0.12 }, world: outside(14, 'storm') },
   'square-night': { place: 'square', stand: { x: 0.6, z: 8.6, yaw: Math.PI / 2 + 0.75 }, world: outside(21.6, 'clear') },
@@ -64,7 +64,15 @@ const scenes = {
   thanks: { trade, answer: { inPerson: false, answer: { kind: 'done', id: 'marta5', sent: [81, 93], points: 93, lateDays: 0, kept: true, bill: { bottles: 12, better: 4, wish: 4, late: 0, total: 20 } } } },
   things: { trade: { ...trade, owned: all }, brewery: { ...pot({ temp: 88, fire: 0.9 }), ...still() }, stand: { x: 2.4, z: 1.9, yaw: 0 }, world: outside(16.5, 'clear'), at: [[0.75, 1.62, 1.05], [-0.1, 0.72, -1.7], 62] },
   journeyman: { trade, risen: { from: 3, to: 4, rank: 'journeyman' }, stand: { x: 0.83, z: 1.82, yaw: 0.4 }, world: outside(16.5, 'clear') },
-  counter: { place: 'square', near: 1.2, world: outside(10.4, 'clear'), trade, talk: { lines: ['clear', 'counter', 'bye'], at: 1, counter: { sold: null } } },
+  counter: { place: 'square', near: 1.2, world: outside(10.4, 'clear'), trade, talk: { who: 'bram', lines: ['clear', 'counter', 'bye'], at: 1, counter: { sold: null } } },
+  // Elsa, Marta and the three recipes. `her` holds one of them at one moment of what she does.
+  elsa: { place: 'square', stand: { x: 3, z: 12, yaw: 0 }, world: outside(10.6, 'clear'), her: ['elsa', 'table', 'sort', 3.4], at: [[10.35, 1.62, 6.55], [11.75, 1.18, 3.9], 44] },
+  marta: { place: 'square', stand: { x: 3, z: 12, yaw: 0 }, world: outside(9.2, 'clear'), her: ['marta', 'near', 'wipe', 3.2], at: [[11.9, 1.62, 17.95], [10.1, 1.0, 20.2], 46] },
+  garden: { place: 'square', stand: { x: 3, z: 12, yaw: 0 }, world: outside(9.2, 'clear'), her: ['elsa', 'path', 'water', 3.4], at: [[9.7, 1.75, 8.3], [7.9, 0.75, 5.2], 50] },
+  lesson: { place: 'square', near: 1.2, world: outside(11.2, 'clear'), trade: { ...trade, knows: ['comfreyBalm'], stock: { comfreyRoot: 3 } }, talk: { who: 'elsa', lines: ['clear', 'lesson', 'bye'], at: 1, counter: { sold: null } } },
+  balm: { station: 'cauldron', trade: { ...trade, knows: ['comfreyBalm'], stock: { comfreyRoot: 3, beeswax: 2 } }, progress: done, world: outside(15.4, 'clear'), brewery: pot({ charge: { ingredient: 'comfreyRoot', measures: 3, fineness: 0.34 }, fuel: 1, fire: 0.3, temp: 57, ironTemp: 60, extracted: 0.94, stir: 1, craft: { added: { beeswax: 2 }, melted: 1, set: 0.45, lumps: 0.02, lost: 0, bitten: 0, froth: 0, clots: 0 } }) },
+  jar: { station: 'bottling', trade: { ...trade, knows: ['comfreyBalm', 'sleepCordial'] }, progress: done, world: outside(16.2, 'clear'), brewery: { jar: { brew: { ...brew, ingredient: 'chamomile', cloud: 0.6, craft: { added: { valerian: 1, honey: 2 }, melted: 0, set: 0, lumps: 0, lost: 0.05, bitten: 0, froth: 0, clots: 0 } }, settled: 0.96, tilt: 0.5, poured: 0.42, drawn: 0 } } },
+  'inn-evening': { place: 'square', stand: { x: 3, z: 9, yaw: 0 }, world: outside(19.6, 'clear'), at: [[7.3, 1.8, 15.2], [10.6, 1.9, 22.4], 58] },
   // One batch for three bottles, and the hours that a brew takes. Those would go by while the picture is taken, so they have not begun yet.
   batch: { station: 'bottling', trade, progress: done, hand: { kind: 'brew', brew: { ...brew, measures: 9, water: 12 } }, pour: 0.62 },
   crate: { trade, hand: { kind: 'bottle', count: 3, brew, report }, stand: { x: 0.2, z: 0.6, yaw: 0 }, world: outside(15.4, 'clear'), at: [[1.05, 1.72, -1.15], [0.2, 1.24, 0.6], 40] },
@@ -94,7 +102,7 @@ for (const [name, scene] of Object.entries(scenes)) {
   await page.evaluate(
     ([start, scene]) => {
       const { useGame, player, view, closeUp, STATIONS } = window.ledger
-      const { at, stand, near: _near, work: _work, pour, trade, ...shown } = scene
+      const { at, stand, near: _near, work: _work, her: _her, pour, trade, ...shown } = scene
       if (pour) window.ledger.pouring.share = pour
       closeUp.at = at ? { eye: at[0], to: at[1], fov: at[2] } : null
       const clean = JSON.parse(start)
@@ -107,22 +115,31 @@ for (const [name, scene] of Object.entries(scenes)) {
     [start, scene],
   )
   if (scene.near) {
-    // Up to Bram first, wherever his work has taken him, and only then they talk.
+    // Up to them first, wherever their work has taken them, and only then they talk.
     await page.evaluate(() => window.ledger.useGame.setState({ talk: null }))
     await page.waitForTimeout(1500)
     await page.evaluate(([away, talk]) => {
-      const { bram, player, useGame } = window.ledger
-      Object.assign(player, { x: bram.x + away, z: bram.z + 0.4 })
+      const { people, player, useGame } = window.ledger
+      const who = people[talk.who]
+      Object.assign(player, talk.who === 'bram' ? { x: who.x + away, z: who.z + 0.4 } : { x: who.x - 0.3, z: who.z + (talk.who === 'elsa' ? 1.6 : -1.4) })
       useGame.setState({ talk })
     }, [scene.near, scene.talk])
   }
   // In the square nothing but the square, and time for the dark of the door to pass.
   if (scene.place && !scene.talk) await page.addStyleTag({ content: '.whisper, .hint { display: none !important }' })
   if (scene.place) await page.waitForFunction(() => Number(document.querySelector('.passage').style.opacity) < 0.01, null, { timeout: 90_000 })
-  // `work` holds Bram at one moment of what he does.
-  await page.evaluate((work) => {
-    const { smith, SPOTS } = window.ledger
+  // `work` holds Bram at one moment of what he does, and `her` Elsa or Marta.
+  await page.evaluate(([work, her]) => {
+    const { smith, SPOTS, women, HERS } = window.ledger
     cancelAnimationFrame(window.holding)
+    if (her) {
+      const [who, at, busy, since] = her
+      const hold = () => {
+        Object.assign(women[who].mind, HERS[who][at], { at, busy, since, going: false, way: [], indoors: false, speed: 0 })
+        window.holding = requestAnimationFrame(hold)
+      }
+      return hold()
+    }
     if (!work) return
     const [at, busy, step, since] = work
     const hold = () => {
@@ -130,7 +147,7 @@ for (const [name, scene] of Object.entries(scenes)) {
       window.holding = requestAnimationFrame(hold)
     }
     hold()
-  }, scene.work)
+  }, [scene.work, scene.her])
   // Without a graphics card a frame can take seconds, and the camera needs a few.
   await page.waitForTimeout(name === 'closing' ? 9000 : 4500 * Number(process.env.SCALE ?? 1))
   await page.screenshot({ path: `${folder}/${name}.jpg`, type: 'jpeg', quality: 86 })

@@ -10,6 +10,18 @@ import type { Light } from './hours'
 export const WINDOW = { x: -3.93, y: 1.86, z: 1.97, w: 0.545, h: 0.462 } as const
 /** Things on this layer stop the light. */
 export const BLOCKS = 1
+/**
+ * The simple bodies that throw the shadows are not seen themselves. three.js would draw them in the picture all the same, only
+ * without colour. Here they lose all their corners for exactly that moment.
+ */
+export function onlyForShadows(mesh: THREE.Mesh): void {
+  mesh.onBeforeRender = (_gl, _scene, camera, geometry) => {
+    if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) geometry.drawRange.count = 0
+  }
+  mesh.onAfterRender = (_gl, _scene, _camera, geometry) => {
+    geometry.drawRange.count = Infinity
+  }
+}
 const SIZE = 1024
 const HALF = 0.78
 const LONG = 12

@@ -5,12 +5,35 @@
  * A day begins when the letters come. Prices are in silver pennies, quality is out of 100.
  */
 import type { DayPart } from '../sim/day'
-import type { PotionId } from './balance'
+import { BALANCE, type ExtraId, type FirstPotionId, type IngredientId, type PotionId, type TaughtId } from './balance'
 
 export type PersonId = 'marta' | 'elsa' | 'bram' | 'tobias' | 'rowan' | 'aldous' | 'lord'
 export type RankId = 'apprentice' | 'journeyman' | 'adept' | 'master' | 'grand'
 export type RewardId = 'tobias' | 'rowan' | 'hat' | 'aldous' | 'larger' | 'lord'
 export type ThingId = 'mortar' | 'rack' | 'marks' | 'bellows' | 'coil' | 'cauldron'
+/** What is bought by the handful, and used up. The three old ingredients are not among them: they cost nothing. */
+export type WareId = Exclude<IngredientId, 'willowBark' | 'woodAsh' | 'vinegar'> | ExtraId
+/** Who sells by the handful. */
+export type SellerId = 'elsa' | 'marta'
+
+export interface Ware {
+  from: SellerId
+  /** What it is for. Nobody offers him anything that he could not use. */
+  recipe: TaughtId
+  /** So much of it is enough for one bottle, and that costs so many pennies. */
+  portion: number
+  price: number
+}
+
+/** What Elsa teaches. */
+export interface Lesson {
+  recipe: TaughtId
+  price: number
+  /** The level from which on she offers it. */
+  level: number
+  /** She only comes to speak of it once this letter has been written. */
+  after?: 'aldous21'
+}
 
 export interface Letter {
   who: PersonId
@@ -29,16 +52,16 @@ export interface Letter {
   usual?: true
 }
 
-/** The masterpiece for a new rank: one bottle of each potion, and three villagers who judge them. */
+/** The masterpiece for a new rank: one bottle of each of the three old potions, and three villagers who judge them. */
 export interface Masterpiece {
   rank: RankId
   least: number
-  judges: Record<PotionId, PersonId>
+  judges: Record<FirstPotionId, PersonId>
 }
 
 const ask = (who: PersonId, potion: PotionId, bottles: 1 | 2 | 3, least: number, price: number, days: number, wish?: DayPart): Letter => ({ who, potion, bottles, least, price, days, ...(wish ? { wish } : {}) })
 const usual = (who: PersonId, potion: PotionId, bottles: 1 | 2 | 3, price: number): Letter => ({ who, potion, bottles, least: 45, price, days: 3, usual: true })
-const [FEVER, TONIC, RUST] = ['feverDraught', 'fieldTonic', 'rustRemover'] as const
+const [FEVER, TONIC, RUST, BALM, SLEEP, INK] = ['feverDraught', 'fieldTonic', 'rustRemover', 'comfreyBalm', 'sleepCordial', 'ironGallInk'] as const
 
 /** Each person tells one story after the other, in this order. */
 const LETTERS = {
@@ -133,6 +156,60 @@ const LETTERS = {
   lord5: ask('lord', TONIC, 2, 76, 30, 4, 'dusk'),
   lord6: ask('lord', RUST, 2, 76, 32, 3, 'night'),
 
+  // The recipes of Elsa. Everybody has a second thread of their story for these.
+  marta21: ask('marta', BALM, 1, 45, 9, 4),
+  marta22: ask('marta', SLEEP, 1, 45, 10, 3, 'dusk'),
+  marta23: ask('marta', BALM, 2, 45, 8, 4, 'evening'),
+  marta24: ask('marta', SLEEP, 2, 50, 10, 3, 'night'),
+  marta25: ask('marta', BALM, 2, 55, 9, 4),
+  marta26: ask('marta', SLEEP, 1, 65, 13, 3, 'dusk'),
+  marta27: ask('marta', BALM, 3, 60, 9, 5),
+
+  elsa21: ask('elsa', BALM, 1, 45, 9, 4),
+  elsa22: ask('elsa', SLEEP, 1, 50, 10, 3, 'night'),
+  elsa23: ask('elsa', INK, 1, 50, 12, 4),
+  elsa24: ask('elsa', SLEEP, 2, 60, 11, 3, 'dusk'),
+  elsa25: ask('elsa', INK, 1, 76, 18, 4, 'night'),
+
+  bram21: ask('bram', BALM, 1, 45, 9, 4),
+  bram22: ask('bram', SLEEP, 1, 45, 10, 3, 'night'),
+  bram23: ask('bram', BALM, 1, 50, 10, 3, 'evening'),
+  bram24: ask('bram', SLEEP, 2, 55, 10, 3, 'dusk'),
+  bram25: ask('bram', BALM, 2, 55, 9, 4),
+  bram26: ask('bram', SLEEP, 2, 65, 11, 2, 'dusk'),
+  bram27: ask('bram', BALM, 3, 60, 9, 5, 'dawn'),
+
+  tobias21: ask('tobias', BALM, 1, 45, 9, 4, 'day'),
+  tobias22: ask('tobias', SLEEP, 1, 50, 10, 3, 'night'),
+  tobias23: ask('tobias', INK, 1, 50, 13, 4, 'day'),
+  tobias24: ask('tobias', BALM, 1, 60, 11, 3),
+  tobias25: ask('tobias', INK, 1, 65, 15, 3, 'evening'),
+  tobias26: ask('tobias', SLEEP, 2, 65, 11, 3, 'dusk'),
+  tobias27: ask('tobias', BALM, 2, 60, 10, 4),
+
+  rowan21: ask('rowan', BALM, 1, 45, 9, 4),
+  rowan22: ask('rowan', INK, 1, 45, 12, 4, 'day'),
+  rowan23: ask('rowan', SLEEP, 1, 50, 10, 3, 'dusk'),
+  rowan24: ask('rowan', BALM, 2, 55, 9, 4),
+  rowan25: ask('rowan', INK, 2, 60, 12, 4),
+  rowan26: ask('rowan', SLEEP, 1, 70, 14, 2, 'night'),
+  rowan27: ask('rowan', BALM, 1, 76, 15, 4, 'evening'),
+
+  aldous21: ask('aldous', INK, 1, 45, 13, 9),
+  aldous22: ask('aldous', INK, 2, 50, 12, 4, 'day'),
+  aldous23: ask('aldous', SLEEP, 1, 50, 11, 3, 'night'),
+  aldous24: ask('aldous', INK, 1, 60, 14, 3),
+  aldous25: ask('aldous', BALM, 1, 55, 11, 4),
+  aldous26: ask('aldous', INK, 1, 70, 16, 3, 'day'),
+  aldous27: ask('aldous', SLEEP, 2, 60, 12, 3, 'dusk'),
+  aldous28: ask('aldous', INK, 2, 65, 14, 4),
+  aldous29: ask('aldous', BALM, 3, 60, 10, 5, 'dawn'),
+  aldous30: ask('aldous', INK, 1, 84, 24, 5, 'day'),
+
+  lord21: ask('lord', SLEEP, 2, 65, 26, 4, 'night'),
+  lord22: ask('lord', INK, 2, 70, 30, 4, 'day'),
+  lord23: ask('lord', BALM, 2, 76, 32, 4, 'dusk'),
+
   martaFever: usual('marta', FEVER, 1, 6),
   martaRust: usual('marta', RUST, 2, 6),
   martaTonic: usual('marta', TONIC, 1, 6),
@@ -148,6 +225,14 @@ const LETTERS = {
   rowanTonic: usual('rowan', TONIC, 2, 7),
   aldousFever: usual('aldous', FEVER, 2, 7),
   aldousTonic: usual('aldous', TONIC, 1, 7),
+  martaSleep: usual('marta', SLEEP, 1, 10),
+  martaBalm: usual('marta', BALM, 1, 9),
+  elsaInk: usual('elsa', INK, 1, 12),
+  bramBalm: usual('bram', BALM, 2, 9),
+  tobiasInk: usual('tobias', INK, 1, 13),
+  rowanBalm: usual('rowan', BALM, 1, 10),
+  rowanSleep: usual('rowan', SLEEP, 1, 11),
+  aldousInk: usual('aldous', INK, 2, 12),
 } as const satisfies Record<string, Letter>
 
 export type LetterId = keyof typeof LETTERS
@@ -158,6 +243,8 @@ export const TRADE = {
     /** Points for the first step up, and how many more each next one takes. */
     first: 100,
     more: 50,
+    /** What the three recipes of Elsa teach on the way is asked for on top, from these levels on. So nobody gets a rank sooner by it. */
+    besides: { 4: 150, 5: 200, 6: 300, 7: 400, 8: 450 } as Readonly<Record<number, number>>,
     /** What a bottle brings besides its quality. */
     perfect: 50,
     storm: 25,
@@ -214,10 +301,35 @@ export const TRADE = {
     /** One push fills it with so much air, 1 being all it holds. While it blows, heat goes through the iron so much faster, and less of it is left to come late. */
     bellows: { price: 150, push: 1, through: 1.6 },
     /** The still may run this much faster before dirt comes over, and then less of it does. A full still fills the coil as well, and it helps less, by this power of the amount. */
-    coil: { price: 250, clean: 1.8, dirt: 0.4, full: 0.55 },
+    coil: { price: 280, clean: 1.8, dirt: 0.4, full: 0.55 },
     /** Good heat changes this much slower: down at any time, and up in the last few degrees before the brew would spoil. */
-    cauldron: { price: 380, changes: 0.35, near: 6 },
+    cauldron: { price: 440, changes: 0.35, near: 6 },
   },
+
+  /**
+   * What Elsa teaches, and what she and Marta sell. The first recipe comes soon after one has met her, the ink when Brother Aldous has none left.
+   * With each lesson comes enough of everything for one bottle, for practice.
+   */
+  lessons: [
+    { recipe: 'comfreyBalm', price: 8, level: 2 },
+    { recipe: 'sleepCordial', price: 36, level: 4 },
+    { recipe: 'ironGallInk', price: 60, level: 5, after: 'aldous21' },
+  ] as readonly Lesson[],
+  /** Points for a new recipe. */
+  lesson: 150,
+  wares: {
+    comfreyRoot: { from: 'elsa', recipe: 'comfreyBalm', portion: 3, price: 3 },
+    beeswax: { from: 'marta', recipe: 'comfreyBalm', portion: 2, price: 3 },
+    chamomile: { from: 'elsa', recipe: 'sleepCordial', portion: 3, price: 3 },
+    valerian: { from: 'elsa', recipe: 'sleepCordial', portion: 1, price: 1 },
+    honey: { from: 'marta', recipe: 'sleepCordial', portion: 2, price: 3 },
+    oakGalls: { from: 'elsa', recipe: 'ironGallInk', portion: 3, price: 4 },
+    /** Nobody knows beforehand how many pinches it will be. This is enough for the strongest galls, with one to spare. */
+    ironVitriol: { from: 'elsa', recipe: 'ironGallInk', portion: 8, price: 3 },
+    gum: { from: 'elsa', recipe: 'ironGallInk', portion: 1, price: 2 },
+  } satisfies Record<WareId, Ware> as Readonly<Record<WareId, Ware>>,
+  /** So much of one ware fits on the shelf. */
+  shelf: 60,
 
   letters: LETTERS as Readonly<Record<LetterId, Letter>>,
 } as const
@@ -225,3 +337,13 @@ export const TRADE = {
 export const PEOPLE: readonly PersonId[] = ['marta', 'elsa', 'bram', 'tobias', 'rowan', 'aldous', 'lord']
 export const THINGS = Object.keys(TRADE.things) as ThingId[]
 export const LETTER_IDS = Object.keys(LETTERS) as LetterId[]
+export const WARES = Object.keys(TRADE.wares) as WareId[]
+/** Everything that one bottle of a recipe needs. */
+export const needsOf = (recipe: TaughtId): WareId[] => WARES.filter((id) => TRADE.wares[id].recipe === recipe)
+/** What the things for one bottle cost, all together. */
+export const costOf = (recipe: TaughtId): number => needsOf(recipe).reduce((sum, id) => sum + TRADE.wares[id].price, 0)
+/** How much of it one bottle takes, as the recipe says. */
+export const measureOf = (id: WareId): number => {
+  const recipe = BALANCE.potions[TRADE.wares[id].recipe]
+  return id === recipe.ingredient ? recipe.measures : (recipe.extras?.[id as ExtraId] ?? TRADE.wares[id].portion)
+}

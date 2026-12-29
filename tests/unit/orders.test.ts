@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { BALANCE, POTION_IDS, type PotionId } from '../../src/data/balance'
+import { BALANCE, FIRST_POTIONS, type FirstPotionId, type PotionId } from '../../src/data/balance'
 import { TRADE, type LetterId } from '../../src/data/trade'
 import { olderTrade, parseSave, SAVE_VERSION, strangers } from '../../src/save/save'
 import { newBrewery } from '../../src/sim/brewery'
 import { scoreBrew } from '../../src/sim/scoring'
 import { newWorld } from '../../src/sim/weather'
-import { advanceWorld, buyThing, closeAnswer, closeReply, counterOpen, dampOf, finishClosing, finishRising, goalsFor, greetBram, handOver, isPaused, lateWishes, lookAtCounter, nextLine, openLedger, sendBottle, sendOff, turnTo, useGame, type GameState } from '../../src/state/game'
+import { advanceWorld, buyGoods, closeAnswer, closeReply, counterOpen, dampOf, finishClosing, finishRising, goalsFor, greet, handOver, isPaused, lateWishes, lookAtCounter, nextLine, openLedger, sendBottle, sendOff, turnTo, useGame, type GameState } from '../../src/state/game'
 import { nextHint } from '../../src/state/guide'
 import { newProgress } from '../../src/state/progress'
 import { pointsFor } from '../../src/trade/levels'
@@ -15,7 +15,7 @@ import { levelNow, newTrade, type Trade } from '../../src/trade/trade'
 import { carefulFever } from './helpers'
 
 const { getState: get, setState: set } = useGame
-const done = (sent = 88) => ({ ...newProgress(), requests: Object.fromEntries(POTION_IDS.map((id) => [id, { read: true, fulfilled: true, sent }])) as GameState['progress']['requests'] })
+const done = (sent = 88) => ({ ...newProgress(), requests: Object.fromEntries(FIRST_POTIONS.map((id) => [id, { read: true, fulfilled: true, sent }])) as GameState['progress']['requests'] })
 const bottle = (potion: PotionId, quality: number): GameState['hand'] => {
   const brew = carefulFever()
   return { kind: 'bottle', brew, report: { ...scoreBrew(brew), potion, quality } }
@@ -103,7 +103,7 @@ describe('a day with orders', () => {
   })
 
   it('gives a new rank a moment of its own, in which nothing else happens', () => {
-    const work = { good: ['feverDraught', 'fieldTonic'] as PotionId[], waits: {}, tries: 1 }
+    const work = { good: ['feverDraught', 'fieldTonic'] as FirstPotionId[], waits: {}, tries: 1 }
     set({ trade: { ...newTrade(4), day: 1, points: pointsFor(4), work }, hand: bottle('rustRemover', 85) })
     sendOff({ to: 'work' })
     expect(get().answer?.answer).toMatchObject({ kind: 'judged', accepted: true })
@@ -136,7 +136,7 @@ describe('Bram', () => {
   beforeEach(() => at(10, { place: 'square', trade: { ...newTrade(4), day: 1, points: 300, coins: 30, open: [order('bram5')] } }))
   it('takes his bottle from hand to hand', () => {
     set({ hand: bottle('rustRemover', 95) })
-    greetBram()
+    greet('bram')
     expect(get().talk!.lines).toContain('rustCarried')
     handOver()
     expect(get()).toMatchObject({ hand: null, answer: { inPerson: true, answer: { id: 'bram5', kept: true } } })
@@ -146,21 +146,21 @@ describe('Bram', () => {
   it('does not ask for a bottle that he did not order, or that is not good enough', () => {
     for (const hand of [bottle('feverDraught', 95), bottle('rustRemover', TRADE.letters.bram5.least - 1)]) {
       set({ hand, talk: null })
-      greetBram()
+      greet('bram')
       expect(get().talk!.lines).not.toContain('rustCarried')
       handOver()
       expect(get().hand).toBe(hand)
     }
   })
   it('sells by day, while he works, and only from the talk', () => {
-    expect(counterOpen(get())).toBe(true)
-    buyThing('mortar')
+    expect(counterOpen(get(), 'bram')).toBe(true)
+    buyGoods('mortar')
     expect(get().trade.owned).toEqual([])
-    greetBram()
+    greet('bram')
     lookAtCounter(true)
-    buyThing('mortar')
+    buyGoods('mortar')
     expect(get()).toMatchObject({ trade: { owned: ['mortar'], coins: 30 - TRADE.things.mortar.price }, talk: { counter: { sold: 'mortar' } } })
-    buyThing('rack')
+    buyGoods('rack')
     expect(get().trade.owned).toEqual(['mortar'])
     lookAtCounter(false)
     for (let i = 0; i < 3; i++) nextLine()
@@ -168,18 +168,18 @@ describe('Bram', () => {
   })
   it('sends the rack, and the logs that lay in its place are on it', () => {
     set({ trade: { ...get().trade, coins: 90 }, brewery: { ...newBrewery(), drying: { logs: 2, damp: 0.5 } } })
-    greetBram()
+    greet('bram')
     lookAtCounter(true)
-    buyThing('rack')
+    buyGoods('rack')
     expect(get().brewery).toEqual(newBrewery())
     expect(dampOf({ ...get(), world: { ...get().world, damp: 1 } })).toBe(0)
   })
   it('has his counter closed in the evening, for a beggar, and when it is empty', () => {
     const { trade, world } = get()
-    expect(counterOpen({ ...get(), world: { ...world, time: 24 + 19 } })).toBe(false)
-    expect(counterOpen({ ...get(), trade: { ...trade, points: 0 } })).toBe(false)
-    expect(counterOpen({ ...get(), trade: { ...trade, owned: ['mortar', 'rack', 'marks', 'bellows', 'coil', 'cauldron'] } })).toBe(false)
-    expect(counterOpen({ ...get(), place: 'workshop' })).toBe(false)
+    expect(counterOpen({ ...get(), world: { ...world, time: 24 + 19 } }, 'bram')).toBe(false)
+    expect(counterOpen({ ...get(), trade: { ...trade, points: 0 } }, 'bram')).toBe(false)
+    expect(counterOpen({ ...get(), trade: { ...trade, owned: ['mortar', 'rack', 'marks', 'bellows', 'coil', 'cauldron'] } }, 'bram')).toBe(false)
+    expect(counterOpen({ ...get(), place: 'workshop' }, 'bram')).toBe(false)
   })
 })
 
@@ -205,7 +205,7 @@ describe('saves', () => {
   })
   it('from the very first version, which did not yet know how good each bottle was, are not treated worse', () => {
     const progress = done()
-    for (const id of POTION_IDS) progress.requests[id] = { read: true, fulfilled: true }
+    for (const id of FIRST_POTIONS) progress.requests[id] = { read: true, fulfilled: true }
     progress.notes.feverDraught = { best: 90, brewed: 2 }
     expect(olderTrade(progress, 2).points).toBe(90 + 2 * BALANCE.acceptFrom)
   })

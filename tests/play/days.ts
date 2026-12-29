@@ -2,15 +2,15 @@
  * Thirty days in the life of a player, with the real rules and the real brewing. Only his hands and his feet are made up.
  * Nothing here is part of the game: it tells whether the numbers in src/data/trade.ts are fair.
  */
-import { BALANCE, POTION_IDS, type PotionId } from '../../src/data/balance'
-import { THINGS, TRADE, type PersonId, type ThingId } from '../../src/data/trade'
+import { BALANCE, FIRST_POTIONS, isTaught, type PotionId, type TaughtId } from '../../src/data/balance'
+import { needsOf, THINGS, TRADE, type PersonId, type SellerId, type ThingId, type WareId } from '../../src/data/trade'
 import { hoursFor } from '../../src/sim/batch'
 import { hourOf, hoursIn, nextTime, partOf } from '../../src/sim/day'
 import { gearOf } from '../../src/sim/gear'
 import { airOf, letWeatherIn, newWorld, passTime, type World } from '../../src/sim/weather'
 import { newMorning } from '../../src/trade/mornings'
 import { mailDay } from '../../src/trade/today'
-import { buy, chapelTakes, firstDelivery, giveAway, levelNow, mayBuy, newTrade, ordersFor, sendTo, sendWork, wishOf, workNeeds, workNow, type Now, type Order, type Trade } from '../../src/trade/trade'
+import { buy, chapelTakes, enoughFor, firstDelivery, giveAway, knows, learn, lessonsFor, levelNow, mayBuy, mayStock, newTrade, ordersFor, sendTo, sendWork, stockOf, stockUp, useUp, wishOf, workNeeds, workNow, type Now, type Order, type Trade } from '../../src/trade/trade'
 import { brewOne, dice, type Skill } from './hands'
 
 export interface Day {
@@ -21,6 +21,9 @@ export interface Day {
   points: number
   coins: number
   bought: ThingId[]
+  /** Recipes that he learned from Elsa, and how much silver went into herbs, honey, wax and iron. */
+  learned: TaughtId[]
+  herbs: number
   brews: number
   bottles: number
   /** The hour when the last of the work was done. */
@@ -44,7 +47,7 @@ export interface Life {
 }
 
 /** Real seconds that things take which are not brewing. These are estimates: how long one reads a letter, crosses the room, or watches the cat. */
-const TAKES = { walk: 26, shelf: 8, bottle: 9, label: 8, box: 7, reply: 11, letter: 15, choose: 8, bram: 95, rest: 13, lapse: 5, intro: 70, explores: 180, looks: 40 } as const
+const TAKES = { walk: 26, shelf: 8, bottle: 9, label: 8, box: 7, reply: 11, letter: 15, choose: 8, bram: 95, elsa: 60, marta: 50, rest: 13, lapse: 5, intro: 70, explores: 180, looks: 40 } as const
 /** Of these he walks about, and only then the clock runs. */
 const WALKS = 26
 
@@ -68,7 +71,32 @@ export function live(skill: Skill, seed: number, days = 30): Life {
     t = next
     for (let l = 1; l <= levelNow(t); l++) reached[l] ??= seconds / 60
   }
+  /** Over to whoever has what is missing. He buys for a few bottles at once, as far as his silver goes, and keeps some of it. */
+  const fetch = (potion: TaughtId, count: number): boolean => {
+    for (const from of ['elsa', 'marta'] as SellerId[]) {
+      const missing = needsOf(potion).filter((id) => TRADE.wares[id].from === from && stockOf(t, id) < TRADE.wares[id].portion * count)
+      if (missing.length === 0) continue
+      spend(TAKES[from], from === 'elsa' ? 22 : 34)
+      for (let round = 0; round < count + 2; round++)
+        for (const id of missing) {
+          const { portion } = TRADE.wares[id]
+          if (stockOf(t, id) >= portion * (round < count ? count : count + 2) || !mayStock(t, id)) continue
+          t = stockUp(t, id)
+          today.herbs += TRADE.wares[id].price
+        }
+    }
+    return enoughFor(t, potion) >= count
+  }
+  const lesson = () => {
+    const next = lessonsFor(t).find((l) => l.price <= t.coins)
+    if (!next || hourOf(world.time) > BALANCE.elsa.bed - 0.5) return
+    spend(TAKES.elsa + 25, 22)
+    const learned = learn(t, next.recipe)!
+    note(learned.trade)
+    today.learned.push(next.recipe)
+  }
   const make = (potion: PotionId, count = 1): number => {
+    if (isTaught(potion)) for (const id of needsOf(potion)) t = useUp(t, id, id === 'ironVitriol' ? Math.min(stockOf(t, id), 6 * count) : (TRADE.wares[id as WareId].portion) * count)
     const air = airOf(world)
     // In the beginning nobody knows how long the heat takes to arrive.
     const fresh = 1 + 0.6 * Math.exp(-brewed / 5)
@@ -87,11 +115,11 @@ export function live(skill: Skill, seed: number, days = 30): Life {
   }
 
   for (let n = 0; n < days; n++) {
-    today = { day: n + 1, minutes: 0, level: 0, points: 0, coins: 0, bought: [], brews: 0, bottles: 0, until: 0, wishes: 0, best: 0, worst: 100, orders: 0, late: 0, chapel: 0, open: 0, tries: 0, from: [] }
+    today = { day: n + 1, minutes: 0, level: 0, points: 0, coins: 0, bought: [], learned: [], herbs: 0, brews: 0, bottles: 0, until: 0, wishes: 0, best: 0, worst: 100, orders: 0, late: 0, chapel: 0, open: 0, tries: 0, from: [] }
     if (n === 0) {
       // The first three letters, which are the same for everybody.
       seconds += TAKES.intro + 3 * TAKES.letter * skill.strolls
-      for (const potion of POTION_IDS)
+      for (const potion of FIRST_POTIONS)
         for (let good = false; !good; ) {
           const quality = make(potion)
           good = quality >= BALANCE.acceptFrom
@@ -116,15 +144,27 @@ export function live(skill: Skill, seed: number, days = 30): Life {
         const list = [...t.open].sort((a, b) => a.day + TRADE.letters[a.id].days - b.day - TRADE.letters[b.id].days || TRADE.letters[a.id].least - TRADE.letters[b.id].least)
         // He knows what he can do, and leaves alone what is far beyond it, as long as there is anything else.
         const hope = skill.name === 'weak' ? 55 : skill.name === 'average' ? 72 : 100
-        const order = list.find((o) => TRADE.letters[o.id].least <= hope + t.owned.length * 2) ?? list[0]
+        // What he has no silver for waits until he has earned some, as long as somebody wants anything else.
+        const can = (o: Order): boolean => {
+          const { potion } = TRADE.letters[o.id]
+          if (!isTaught(potion)) return true
+          return knows(t, potion) && (enoughFor(t, potion) > 0 || needsOf(potion).reduce((n, id) => n + (stockOf(t, id) < TRADE.wares[id].portion ? TRADE.wares[id].price : 0), 0) <= t.coins)
+        }
+        const able = list.filter(can)
+        const order = able.find((o) => TRADE.letters[o.id].least <= hope + t.owned.length * 2) ?? able[0]
         const due = workNow(t)
-        const work = due ? POTION_IDS.find((p) => workNeeds(t, p)) : undefined
+        const work = due ? FIRST_POTIONS.find((p) => workNeeds(t, p)) : undefined
         // First what somebody waits for. The judges have time, but he does want that hat.
         const potion = work ?? (order && potions(order))
         if (!potion) return false
         const left = order ? order.wants - order.sent.length : 1
         // Several bottles in one batch, unless he does not trust himself with it.
-        const count = work ? 1 : d.roll() < skill.dares ? left : 1
+        let count = work ? 1 : d.roll() < skill.dares ? left : 1
+        if (isTaught(potion) && enoughFor(t, potion) < count && !fetch(potion, count)) {
+          // Not enough silver for all of them: as many as he has got the things for.
+          count = Math.min(count, enoughFor(t, potion))
+          if (count < 1) return false
+        }
         // Whoever would be done too late leaves it for tomorrow.
         if (hourOf(world.time) + hoursFor(potion, count) + 0.6 > skill.stays) return false
         const quality = make(potion, count)
@@ -156,7 +196,8 @@ export function live(skill: Skill, seed: number, days = 30): Life {
       }
       // Across the square, when there is silver enough for something, and only while Bram works.
       const shop = () => {
-        if (!THINGS.some((id) => mayBuy(t, id)) || hourOf(world.time) > BALANCE.bram.ends - 0.8 || hourOf(world.time) < BALANCE.bram.starts) return
+        // What Elsa has to teach comes first. He saves for it.
+        if (lessonsFor(t).length > 0 || !THINGS.some((id) => mayBuy(t, id)) || hourOf(world.time) > BALANCE.bram.ends - 0.8 || hourOf(world.time) < BALANCE.bram.starts) return
         spend(TAKES.bram, 45)
         for (let id = THINGS.find((i) => mayBuy(t, i)); id; id = THINGS.find((i) => mayBuy(t, i))) {
           t = buy(t, id)
@@ -164,8 +205,12 @@ export function live(skill: Skill, seed: number, days = 30): Life {
         }
       }
       const morning = mailDay(world.time)
+      lesson()
       shop()
-      while (mailDay(world.time) === morning && hourOf(world.time) >= 6 && serve()) shop()
+      while (mailDay(world.time) === morning && hourOf(world.time) >= 6 && serve()) {
+        lesson()
+        shop()
+      }
       today.until = hourOf(world.time)
     }
     // Nobody only works. In the first days there is a square to discover, and later still a cat, a window and a valley.

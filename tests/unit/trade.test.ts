@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { POTION_IDS } from '../../src/data/balance'
+import { FIRST_POTIONS, isTaught, TAUGHT } from '../../src/data/balance'
 import { LETTER_IDS, THINGS, TRADE, type LetterId } from '../../src/data/trade'
 import { lateDays, newMorning, writers } from '../../src/trade/mornings'
 import { pointsFor } from '../../src/trade/levels'
@@ -135,8 +135,8 @@ describe('mornings', () => {
         expect(newMorning({ ...learned(level, made), seed, day: 1, wrote }, 2).open.map((o) => TRADE.letters[o.id].who)).toContain(who)
       }
   })
-  it('tell each story in its order, and none of them twice', () => {
-    let t: Trade = learned(9, 2)
+  it.each([[[]], [TAUGHT]] as const)('tell each story in its order, and none of them twice, for whoever knows %j', (knows) => {
+    let t: Trade = { ...learned(9, 2), knows }
     const read: LetterId[] = []
     for (let day = 1; day < 30; day++) {
       t = newMorning(t, day)
@@ -146,8 +146,11 @@ describe('mornings', () => {
     const stories = read.filter((id) => !TRADE.letters[id].usual)
     expect(new Set(stories).size).toBe(stories.length)
     for (const who of writers(9)) {
-      const parts = stories.filter((id) => TRADE.letters[id].who === who).map((id) => LETTER_IDS.indexOf(id))
-      expect(parts).toEqual([...parts].sort((a, b) => a - b))
+      // Everybody has two threads: one for the old potions, and one for those that Elsa teaches.
+      for (const taught of [false, true]) {
+        const parts = stories.filter((id) => TRADE.letters[id].who === who && isTaught(TRADE.letters[id].potion) === taught).map((id) => LETTER_IDS.indexOf(id))
+        expect(parts).toEqual([...parts].sort((a, b) => a - b))
+      }
     }
   })
   it('go on for years', () => {
@@ -188,7 +191,7 @@ describe('mornings', () => {
 
 describe('masterpieces', () => {
   const asked = (): Trade => newMorning(learned(4, 0), 1)
-  const fine = (quality: number) => POTION_IDS.map((potion) => ({ potion, quality }))
+  const fine = (quality: number) => FIRST_POTIONS.map((potion) => ({ potion, quality }))
   it('are asked for in the morning, once he knows enough', () => {
     expect(newMorning(learned(3, 0), 1).work).toBeNull()
     expect(levelNow(asked())).toBe(3)
@@ -204,7 +207,7 @@ describe('masterpieces', () => {
       ;({ trade: t, risen } = sent)
     }
     expect(kinds).toEqual(['waits', 'waits', 'judged'])
-    expect(risen).toEqual({ from: 3, to: 5, rank: 'journeyman' })
+    expect(risen).toEqual({ from: 3, to: 4, rank: 'journeyman' })
     expect([rankNow(t), t.made, t.work]).toEqual(['journeyman', 1, null])
     expect(rewardsBetween(3, 5)).toEqual(['hat', 'aldous'])
   })
@@ -250,7 +253,7 @@ describe('the first three', () => {
     expect(firstDelivery(trade, { potion: 'feverDraught', quality: 90 }, noon, false).trade).toMatchObject({ points: 170, coins: pennies })
   })
   it('are worth the same to somebody who did them before there were orders', () => {
-    const sent = POTION_IDS.map((potion) => ({ potion, quality: 88 }))
+    const sent = FIRST_POTIONS.map((potion) => ({ potion, quality: 88 }))
     let t = newTrade(9)
     for (const bottle of sent) t = firstDelivery(t, bottle, noon, true).trade
     expect(tradeOf(sent, 9)).toEqual(t)

@@ -119,10 +119,17 @@ export function drawSun(gl: THREE.WebGLRenderer, scene: THREE.Scene, still: THRE
   gl.setRenderTarget(before.target)
 }
 
+/** Points spread evenly over a disc. They are turned by another angle for every pixel, all of them at once: a sine and a cosine for each point would cost more than looking them up. */
+const disc = (n: number, wide: number): string => `vec2[${n}](${Array.from({ length: n }, (_, i) => { const [r, a] = [Math.sqrt((i + 0.5) / n) * wide, i * 2.399963]; return `vec2(${(Math.cos(a) * r).toFixed(7)}, ${(Math.sin(a) * r).toFixed(7)})` }).join(', ')})`
+
 /** How much of the sun arrives at a place, for every shader outdoors. Its disc makes the edge of a shadow softer than one point of the map. */
 export const SUNSHINE = /* glsl */ `
 uniform vec3 sunLight, sunFrom; uniform mat4 sunView, folkView;
 uniform highp sampler2DShadow sunMap, folkMap;
+#ifndef PLAIN
+  const vec2 SUN_DISC[7] = ${disc(7, 0.05 / HALF)};
+  const vec2 FOLK_DISC[5] = ${disc(5, 0.014 / NEAR)};
+#endif
 float sunAtPlace(vec3 at) {
   vec3 p = (sunView * vec4(at, 1.0)).xyz;
   vec2 rim = abs(p.xy - 0.5);
@@ -131,19 +138,16 @@ float sunAtPlace(vec3 at) {
   #ifdef PLAIN
     return texture(sunMap, vec3(p.xy, p.z - 0.0009));
   #else
-    for (int i = 0; i < 7; i++) {
-      float r = sqrt((float(i) + 0.5) / 7.0), a = turn + float(i) * 2.399963;
-      s += texture(sunMap, vec3(p.xy + vec2(cos(a), sin(a)) * r * ${(0.05 / HALF).toFixed(6)}, p.z - 0.00055));
-    }
-    s /= 7.0;
+    float c_ = cos(turn), s_ = sin(turn); mat2 spin = mat2(c_, s_, -s_, c_);
+    // From fourteen metres on the soft edge is narrower than two pixels, and every second point is enough.
+    vec3 off = at - cameraPosition; int step_ = dot(off, off) > 196.0 ? 2 : 1;
+    for (int i = 0; i < 7; i += step_) s += texture(sunMap, vec3(p.xy + spin * SUN_DISC[i], p.z - 0.00055));
+    s /= step_ == 2 ? 4.0 : 7.0;
     vec3 q = (folkView * vec4(at, 1.0)).xyz;
     rim = abs(q.xy - 0.5);
     if (s > 0.0 && max(rim.x, rim.y) < 0.49) {
       float f = 0.0;
-      for (int i = 0; i < 5; i++) {
-        float r = sqrt((float(i) + 0.5) / 5.0), a = turn + float(i) * 2.399963;
-        f += texture(folkMap, vec3(q.xy + vec2(cos(a), sin(a)) * r * ${(0.014 / NEAR).toFixed(6)}, q.z - 0.00012));
-      }
+      for (int i = 0; i < 5; i++) f += texture(folkMap, vec3(q.xy + spin * FOLK_DISC[i], q.z - 0.00012));
       s *= f / 5.0;
     }
     return s;

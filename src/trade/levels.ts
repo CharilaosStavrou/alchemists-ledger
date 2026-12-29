@@ -3,10 +3,20 @@ import { TRADE, type Masterpiece, type RankId } from '../data/trade'
 
 const L = TRADE.levels
 
-/** Points in all that a level needs. Level 1 needs none, level 20 needs 10,450. */
-export const pointsFor = (level: number): number => {
+/** What a level needed before there was anything to learn from Elsa. */
+const once = (level: number): number => {
   const steps = Math.max(0, level - 1)
   return steps * L.first + (L.more * steps * (steps - 1)) / 2
+}
+/** Points in all that a level needs. Level 1 needs none, level 20 needs 10,900. */
+export const pointsFor = (level: number): number => once(level) + (L.besides[Math.min(level, 8)] ?? 0)
+
+/** Points from a game that was saved before that: as many as keep him on the same level, and as far on the way to the next. */
+export function movedUp(points: number): number {
+  let level = 1
+  while (level < L.last && points >= once(level + 1)) level++
+  const on = (points - once(level)) / (once(level + 1) - once(level))
+  return Math.ceil(pointsFor(level) + on * (pointsFor(level + 1) - pointsFor(level)))
 }
 
 /** The level that so many points are worth, before anybody asks for a masterpiece. */

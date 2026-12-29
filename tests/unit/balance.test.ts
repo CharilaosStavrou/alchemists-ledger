@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BALANCE, INGREDIENT_IDS, POTION_IDS, type IngredientId } from '../../src/data/balance'
+import { BALANCE, FIRST_POTIONS, POTION_IDS, type IngredientId } from '../../src/data/balance'
 import { setFlame, stepAlembic, takeBrew as takeStill } from '../../src/sim/alembic'
 import { addLog, stepCauldron, takeBrew as takePot } from '../../src/sim/cauldron'
 import { grind } from '../../src/sim/mortar'
@@ -66,11 +66,12 @@ function* routines(): Generator<Routine> {
 }
 
 describe('balance', () => {
-  it('no lazy routine scores above 70 on all three potions, nor a fine grade on two', () => {
+  /** Those of Elsa are in craft.test.ts. */
+  it('no lazy routine scores above 70 on all three old potions, nor a fine grade on two', () => {
     let bestAll = { score: 0, what: '' }
     let bestPair = { score: 0, what: '' }
     for (const r of routines()) {
-      const runs = INGREDIENT_IDS.map((id) => qualities(id, r))
+      const runs = FIRST_POTIONS.map((id) => qualities(BALANCE.potions[id].ingredient, r))
       for (let i = 0; i < runs[0]!.length; i++) {
         const sorted = runs.map((q) => q[i]!).sort((a, b) => b - a)
         const what = `${JSON.stringify(r)} for ${(i + 1) * CHECK_EVERY} s: ${runs.map((q) => q[i]).join(' / ')}`

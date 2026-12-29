@@ -1,6 +1,6 @@
 /** Whole brews by human hands, see tests/play/hands.ts: careless ones, average ones and very good ones, with everything Bram sells and without. */
 import { describe, expect, it } from 'vitest'
-import { BALANCE, POTION_IDS } from '../../src/data/balance'
+import { BALANCE, isTaught, POTION_IDS } from '../../src/data/balance'
 import { THINGS, type ThingId } from '../../src/data/trade'
 import { gearOf } from '../../src/sim/gear'
 import { scoreBrew } from '../../src/sim/scoring'
@@ -29,6 +29,11 @@ describe.each(PLAYERS.map((p) => [p.name, p] as const))('a %s player', (name, sk
         const lost = [...one!, ...two!, ...three!].filter((b) => b.quality < BALANCE.acceptFrom)
         expect(lost.length / (3 * BREWS)).toBeLessThan(0.06)
         for (const { brew } of lost) {
+          // With the recipes of Elsa there is more that can go wrong. Whatever it was stands on the label.
+          if (isTaught(potion)) {
+            expect(scoreBrew(brew).notes.some((n) => !n.good)).toBe(true)
+            continue
+          }
           const spoiled = 1 - (1 - brew.bitter) * (1 - brew.scorched) * (1 - brew.cloud) * (1 - brew.carried)
           expect(spoiled).toBeGreaterThan(BALANCE.scoring.spoiledFrom - 0.02)
           expect(scoreBrew(brew).notes.find((n) => n.about === 'purity')).toMatchObject({ good: false, reason: brew.vessel === 'alembic' ? 'rushed' : 'hot' })

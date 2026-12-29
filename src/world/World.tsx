@@ -17,11 +17,13 @@ import { Picture } from './Picture'
 import { DETAIL, QualityControl, useLevel } from './quality'
 import { bare } from './runtime'
 import { Firmament } from './sky/Firmament'
+import { Lives } from './square/Lives'
 import { BramLife } from './square/bram/Life'
 import { Doorway } from './square/Doorway'
 import { Square } from './square/Square'
 import { Alembic } from './stations/Alembic'
 import { Bottling } from './stations/Bottling'
+import { SettlingJar } from './stations/ElsasTools'
 import { Cauldron } from './stations/Cauldron'
 import { Delivery } from './stations/Delivery'
 import { Desk } from './stations/Desk'
@@ -46,6 +48,7 @@ export function World() {
       <Lights />
       <Doorway />
       <BramLife />
+      <Lives />
       {/* Only one of the two places is drawn. The lamps stay outside both: if one came or went, every material would have to be made anew. */}
       <group visible={indoors}>
         <Room />
@@ -58,6 +61,7 @@ export function World() {
         <Cauldron />
         <Alembic />
         <Bottling />
+        <SettlingJar />
         <Delivery />
         <Things />
         {!bare && <Fireside />}

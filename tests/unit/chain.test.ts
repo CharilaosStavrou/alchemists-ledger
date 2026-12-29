@@ -41,14 +41,14 @@ describe('the chain of the damper', () => {
 
   it('is not pointed out for ever to someone who looks at it and does not want it', () => {
     let shown = 0
-    for (; points() && shown < 500; shown += BALANCE.clock.step) advanceBrewery(1, 0)
+    for (; points() && shown < 500; shown += BALANCE.clock.step) advanceBrewery(1, {})
     expect(shown).toBeGreaterThan(BALANCE.weather.chainSeconds * 0.8)
     expect(shown).toBeLessThan(BALANCE.weather.chainSeconds * 1.2)
   })
 
   it('waits for someone who was busy elsewhere', () => {
     under('wind', null)
-    for (let t = 0; t < BALANCE.weather.chainSeconds * 2; t += BALANCE.clock.step) advanceBrewery(1, 0)
+    for (let t = 0; t < BALANCE.weather.chainSeconds * 2; t += BALANCE.clock.step) advanceBrewery(1, {})
     expect(useGame.getState().world.chain ?? 0).toBe(0)
   })
 })

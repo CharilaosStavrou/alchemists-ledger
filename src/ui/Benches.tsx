@@ -1,35 +1,45 @@
 /** The tools that appear at the bottom of the screen while a station is in use. */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { BALANCE, INGREDIENT_IDS, type IngredientId, type PotionId, type Window } from '../data/balance'
-import { BREW_COLOUR, brewRgb, cssRgb } from '../data/look'
+import { BALANCE, EXTRA_IDS, type ExtraId, FIRST_POTIONS, type FirstPotionId, type IngredientId, isTaught, type PotionId, type Window } from '../data/balance'
+import { BREW_COLOUR, brewRgb, cssRgb, sedimentRgb } from '../data/look'
 import { t } from '../i18n'
-import { THINGS, TRADE } from '../data/trade'
+import { THINGS, TRADE, type WareId } from '../data/trade'
 import { bottlesOf, hoursFor } from '../sim/batch'
 import { useStationActions, type StationAction } from '../input/actions'
 import { dampShare } from '../sim/cauldron'
 import { type Gear, gearOf } from '../sim/gear'
 import { hourOf, partOf } from '../sim/day'
 import { cleanRate, contents as inStill } from '../sim/alembic'
+import { ironShare } from '../sim/craft'
 import { grindWord, GRIND_WORDS } from '../sim/mortar'
-import { headedPot, headedStill, potLook, stillLook } from '../sim/readings'
+import { flaskLook, headedPot, headedStill, potLook, stillLook } from '../sim/readings'
 import { gradeOf } from '../sim/scoring'
+import type { CauldronState, JarState } from '../sim/types'
 import { airOf } from '../sim/weather'
-import { mayBuy, tooGoodFor, wishOf, workNow } from '../trade/trade'
+import { enoughFor, isWare, knows, mayBuy, stockOf, tooGoodFor, wishOf, workNow } from '../trade/trade'
 import {
   bottlesNow,
   dampOf,
   dryLogs,
   emptyHands,
+  extraNow,
   firstDays,
   gearNow,
   lateWishes,
   goalsFor,
+  jarEmpty,
+  jarFill,
+  jarTake,
+  jarWaits,
   ladlesFor,
   type Goal,
   leaveStation,
   mayRest,
   mostBottles,
+  onShelf,
+  plentyOf,
   potAddCharge,
+  potAddExtra,
   potAddLog,
   potAddWater,
   potEmpty,
@@ -37,7 +47,9 @@ import {
   potRemoveLog,
   potTake,
   potTurnDamper,
+  potTurnLid,
   pointsToChain,
+  putBack,
   restUntil,
   roomNow,
   scoopFromMortar,
@@ -109,16 +121,16 @@ function ToolButton({ tool }: { tool: Tool }) {
   )
 }
 
-/** `beside` stands on the panel: the thermometer on its left, the recipe on its right, whatever its height. */
-function Bench({ says, tools, children, beside, back = t.station.back }: { says?: string | null; tools: Tool[]; children?: ReactNode; beside?: ReactNode; back?: string }) {
+/** `beside` stands on the panel: the thermometer on its left, the recipe on its right, whatever its height. `crowded` asks for the compact layout on a small screen, and what is `minor` is not said there. */
+function Bench({ says, tools, children, beside, crowded, minor, back = t.station.back }: { says?: string | null; tools: Tool[]; children?: ReactNode; beside?: ReactNode; crowded?: boolean; minor?: boolean; back?: string }) {
   useStationActions(tools)
   const panel = useRef<HTMLDivElement>(null)
   useRoomAbove(panel)
   return (
-    <div className={`bench${tools.length > 8 ? ' is-full' : tools.length > 7 ? ' is-fuller' : ''}`} ref={panel}>
+    <div className={`bench${tools.length > 8 || crowded ? ' is-full' : tools.length > 7 ? ' is-fuller' : ''}`} ref={panel}>
       {beside}
       <div className="facts">
-        {says && <p className="says">{says}</p>}
+        {says && <p className={`says${minor ? ' is-minor' : ''}`}>{says}</p>}
         {children}
       </div>
       <div className="tools">
@@ -176,15 +188,29 @@ function Plan({ potion, bottles }: { potion: PotionId; bottles: number }) {
   )
 }
 
+/** The first thing that is missing for a recipe of Elsa, and who has it. */
+function missingFor(trade: Parameters<typeof knows>[0], potion: PotionId | null): string | null {
+  if (!potion || !isTaught(potion) || !knows(trade, potion) || enoughFor(trade, potion) > 0) return null
+  const { ingredient, extras } = BALANCE.potions[potion]
+  const needs: WareId[] = [ingredient as WareId, ...EXTRA_IDS.filter((id) => extras?.[id] || (potion === 'ironGallInk' && id === 'ironVitriol'))]
+  const id = needs.find((ware) => stockOf(trade, ware) < TRADE.wares[ware].portion)
+  return id ? t.station.cauldron.out(t.ingredients[id].name, t.people[TRADE.wares[id].from].name) : null
+}
+
 function ShelfBench() {
   const hand = useGame((s) => s.hand)
   const open = useGame((s) => nextOpenRequest(s.progress) ?? benchPotion(s.trade))
   const order = useGame((s) => s.trade.open.find((o) => o.id === s.trade.chosen))
-  const [picked, setPicked] = useState<IngredientId>(open ? BALANCE.potions[open].ingredient : 'willowBark')
+  const trade = useGame((s) => s.trade)
+  const jars = onShelf({ trade })
+  const wanted = open ? BALANCE.potions[open].ingredient : 'willowBark'
+  const [held, setPicked] = useState<IngredientId>(wanted)
+  const picked = jars.includes(held) ? held : 'willowBark'
   const [measures, setMeasures] = useState(3)
   const [bottles, setBottles] = useState(1)
   const most = useGame(mostBottles)
-  const room = useGame(roomNow)
+  // As much as he can carry, and as much as there is.
+  const room = Math.min(useGame(roomNow), plentyOf({ trade }, picked))
   const text = t.ingredients[picked]
   // For several bottles everything grows alike, so what he has measured out for one is taken as often.
   const change = (by: number) => setMeasures((n) => Math.max(bottles, Math.min(room, n + by * bottles)))
@@ -192,30 +218,31 @@ function ShelfBench() {
     setMeasures((m) => Math.max(n, Math.min(room, Math.round(m / bottles) * n)))
     setBottles(n)
   }
+  const take = Math.min(measures, room)
 
   if (hand) {
     const own = hand.kind === 'ingredient'
-    return <Bench says={`${t.station.handsFull} ${describeHand(hand)}.`} tools={[{ key: 'E', label: own ? t.station.putBack : t.station.pourAway, run: emptyHands }]} />
+    return <Bench says={`${t.station.handsFull} ${describeHand(hand)}.`} tools={[{ key: 'E', label: own ? t.station.putBack : t.station.pourAway, run: own ? putBack : emptyHands }]} />
   }
   return (
     <Bench
-      says={order ? t.orders.bench(t.people[TRADE.letters[order.id].who].name, orderOf({ id: order.id, wants: order.wants - order.sent.length }), TRADE.letters[order.id].least) : null}
+      says={missingFor(trade, isWare(picked) ? potionOf(picked) : (open ?? null)) ?? (order ? t.orders.bench(t.people[TRADE.letters[order.id].who].name, orderOf({ id: order.id, wants: order.wants - order.sent.length }), TRADE.letters[order.id].least) : null)}
       tools={[
-        { key: '←', label: t.station.shelf.less, run: () => change(-1), disabled: measures <= bottles },
+        { key: '←', label: t.station.shelf.less, run: () => change(-1), disabled: take <= bottles },
         { key: '→', label: t.station.shelf.more, run: () => change(1), disabled: measures + bottles > room },
-        { key: 'E', label: t.station.shelf.take(`${text.measure(measures)}`), run: () => takeIngredient(picked, measures), main: true },
-        ...INGREDIENT_IDS.map((id, i) => ({ key: String(i + 1), label: t.ingredients[id].name, run: () => setPicked(id), silent: true })),
+        { key: 'E', label: t.station.shelf.take(text.measure(take)), run: () => takeIngredient(picked, take), main: true },
+        ...jars.map((id, i) => ({ key: String(i + 1), label: t.ingredients[id].name, run: () => setPicked(id), silent: true })),
         ...(most > 1 ? [{ key: 'B', label: t.batch.howMany, run: () => makeFor((bottles % most) + 1), silent: true }] : []),
       ]}
     >
-      <div className="jars" role="radiogroup" aria-label={t.stations.shelf.name}>
-        {INGREDIENT_IDS.map((id, i) => (
-          <button key={id} type="button" role="radio" aria-checked={picked === id} className={`jar${picked === id ? ' is-picked' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => setPicked(id)}>
+      <div className={`jars${jars.length > 3 ? ' is-many' : ''}`} role="radiogroup" aria-label={t.stations.shelf.name}>
+        {jars.map((id, i) => (
+          <button key={id} type="button" role="radio" aria-checked={picked === id} data-jar={id} className={`jar${picked === id ? ' is-picked' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => setPicked(id)}>
             <strong>
               {t.ingredients[id].name}
               <Key name={String(i + 1)} />
             </strong>
-            <span>{t.ingredients[id].about}</span>
+            <span>{jars.length > 3 ? (isWare(id) ? t.station.shelf.there(t.ingredients[id].measure(stockOf(trade, id))) : t.station.shelf.plenty) : t.ingredients[id].about}</span>
           </button>
         ))}
       </div>
@@ -297,6 +324,14 @@ const fillsOf = (g: ReturnType<typeof useGame.getState>, vessel: 'cauldron' | 'a
   return n > 1 ? `, ${t.batch.fills(n)}` : ''
 }
 
+const wantedOf = (potion: PotionId | null, id: ExtraId): number => (potion ? (BALANCE.potions[potion].extras?.[id] ?? 0) : 0)
+const bottlesIn = (measures: number, potion: PotionId | null): number => (potion ? Math.max(1, Math.round(measures / BALANCE.potions[potion].measures)) : 1)
+/** What the brew on the fire still needs, and is not in the house. */
+function missingNow(trade: Parameters<typeof knows>[0], pot: CauldronState, potion: PotionId): string | null {
+  const id = EXTRA_IDS.find((x) => (wantedOf(potion, x) > 0 || (potion === 'ironGallInk' && x === 'ironVitriol')) && !pot.craft?.added[x] && stockOf(trade, x) === 0)
+  return id ? t.station.cauldron.out(t.ingredients[id].name, t.people[TRADE.wares[id].from].name) : null
+}
+
 function CauldronBench() {
   const pointed = useGame(pointsToChain)
   const windy = useGame((g) => airOf(g.world).wind > BALANCE.weather.windy)
@@ -313,27 +348,50 @@ function CauldronBench() {
   const holding = hand?.kind === 'ingredient' ? hand.portion : null
   const potion = charge ? potionOf(charge.ingredient) : holding ? potionOf(holding.ingredient) : null
   const text = t.station.cauldron
+  // What a recipe of Elsa asks for on the way. Only what is in the house, and only as long as it is needed.
+  const trade = useGame((g) => g.trade)
+  const portions = useGame((g) => EXTRA_IDS.map((id) => extraNow(g, id)).join())
+  const amounts = portions.split(',').map(Number)
+  const extras = EXTRA_IDS.flatMap((id, i) => (id !== 'ironVitriol' && amounts[i]! > 0 && (s.craft?.added[id] ?? 0) < wantedOf(potion, id) * bottlesIn(charge?.measures ?? 0, potion) ? [{ id, n: amounts[i]! }] : []))
+  const iron = amounts[EXTRA_IDS.indexOf('ironVitriol')]!
+  const waxed = potion === 'comfreyBalm' && s.craft?.added.beeswax !== undefined
+  useEffect(() => () => void (controls.hold = false), [])
+  /** Each recipe of Elsa has its own trick on the longest key. For all others that is the bellows. */
+  const trick: Tool = waxed
+    ? { key: 'Space', label: text.stir, hold: (down) => void (controls.hold = down), main: s.temp < BALANCE.balm.sets[0] + 1 && (s.craft?.melted ?? 0) > 0.9 && (s.craft?.set ?? 0) < 0.96 }
+    : charge && potion === 'sleepCordial'
+      ? { key: 'Space', label: s.lid ? text.lidOff : text.lidOn, run: potTurnLid, on: s.lid === true }
+      : iron > 0 && s.extracted > 0.5
+        ? { key: 'Space', label: text.iron(iron), run: () => potAddExtra('ironVitriol') }
+        : { key: 'Space', label: text.bellows, run: potPump }
+  const added = EXTRA_IDS.flatMap((id) => (s.craft?.added[id] ? [t.ledger.of(t.ingredients[id].measure(s.craft.added[id]), t.ingredients[id].name)] : []))
   const contents = charge
-    ? text.contents(t.ingredients[charge.ingredient].measure(charge.measures), t.ingredients[charge.ingredient].name, t.water(s.water)) + fills
+    ? text.contents(t.ingredients[charge.ingredient].measure(charge.measures), t.ingredients[charge.ingredient].name, t.water(s.water)) + (added.length > 0 ? text.with(added) : '') + fills
     : s.water > 0
       ? text.onlyWater(t.water(s.water))
       : text.emptyPot
-  const done = charge !== null && s.extracted >= BALANCE.scoring.potReady
+  const lacks = charge && potion && isTaught(potion) ? missingNow(trade, s, potion) : null
+  const drawn = charge !== null && s.extracted >= BALANCE.scoring.potReady
+  const done = drawn && (potion === 'comfreyBalm' ? (s.craft?.set ?? 0) > 0.96 : potion === 'ironGallInk' ? ironShare(s) > BALANCE.ink.black && s.craft?.added.gum !== undefined : true)
   return (
       <Bench
         beside={
           <>
             <Thermometer temp={s.temp} ahead={gear.marks ? headedPot(s, gear) : null} edges={BALANCE.cauldron.zones} words={t.station.thermometer.pot} wanted={potion && BALANCE.potions[potion].vessel === 'cauldron' ? BALANCE.potions[potion].idealTemp : null} />
-            {potion && <Slip potion={potion} {...(charge ? { now: cssRgb(brewRgb(charge.ingredient, potLook(s))) } : {})} />}
+            {potion && <Slip potion={potion} {...(charge && !s.lid ? { now: cssRgb(brewRgb(charge.ingredient, potLook(s))) } : {})} />}
           </>
         }
-        says={contents}
+        says={lacks ?? contents}
+        crowded={charge !== null && potion !== null && isTaught(potion)}
+        minor={lacks === null && charge !== null && isTaught(potionOf(charge.ingredient))}
         tools={[
           { key: '1', label: ladles > 1 ? text.waterMore(ladles) : text.water, run: potAddWater, disabled: s.water >= room, main: charge !== null && s.water === 0 },
-          { key: '2', label: text.charge, run: potAddCharge, disabled: !holding || charge !== null, main: holding !== null && charge === null },
+          // What the pot has already gets makes room for what it still needs.
+          ...(extras.length > 0 ? [] : [{ key: '2', label: text.charge, run: potAddCharge, disabled: !holding || charge !== null, main: holding !== null && charge === null }]),
+          ...extras.map(({ id, n }, i) => ({ key: i === 0 ? '2' : String(6 + i), label: text.add(t.ledger.of(t.ingredients[id].measure(n), t.ingredients[id].name)), run: () => potAddExtra(id) })),
           { key: '3', label: text.addLog, run: potAddLog, disabled: s.fuel >= BALANCE.cauldron.maxLogs },
           { key: '4', label: text.removeLog, run: potRemoveLog, disabled: s.fuel <= 0 },
-          { key: 'Space', label: text.bellows, run: potPump },
+          trick,
           // Only offered when the weather asks for them, so on a clear day there is nothing more to learn.
           ...(damp ? [{ key: '5', label: text.dry, run: dryLogs, disabled: drying >= BALANCE.cauldron.dryingLogs }] : []),
           ...(windy || s.damper ? [{ key: '6', label: text.damper, run: potTurnDamper, on: s.damper === true, fresh: pointed }] : []),
@@ -437,10 +495,93 @@ function Flame({ level }: { level: number }) {
 function BottlingBench() {
   const hand = useGame((s) => s.hand)
   const n = useGame(bottlesNow)
+  const jar = useGame((s) => s.brewery.jar)
+  const waits = useGame(jarWaits)
+  const text = t.station.bottling
   useEffect(() => () => void (controls.hold = false), [])
-  if (hand?.kind === 'brew')
-    return <Bench says={`${describeHand(hand)}${n > 1 ? `, ${t.batch.fills(n)}` : ''}`} tools={[{ key: 'E', label: t.station.bottling.pour, hold: (down) => void (controls.hold = down), main: true }]} />
+  const pour = (down: boolean) => void (controls.hold = down)
+  if (hand?.kind === 'brew') {
+    const what = `${describeHand(hand)}${n > 1 ? `, ${t.batch.fills(n)}` : ''}`
+    if (waits)
+      return (
+        <Bench
+          says={`${what}. ${text.cloudy}`}
+          tools={[
+            { key: 'E', label: text.toJar, run: jarFill, main: true },
+            { key: 'Space', label: text.pour, hold: pour },
+          ]}
+        />
+      )
+    return <Bench says={what} tools={[{ key: 'E', label: text.pour, hold: pour, main: true }]} />
+  }
+  if (jar) {
+    const clear = jar.settled > 0.93
+    return (
+      <Bench
+        beside={<Slip potion={potionOf(jar.brew.ingredient)} />}
+        says={hand ? t.station.handsFull : clear ? text.settled : text.settling}
+        tools={[
+          { key: 'Space', label: text.tilt, hold: pour, main: clear && jar.poured < 0.75, disabled: jar.poured >= 1 },
+          { key: 'E', label: text.takeClear, run: jarTake, disabled: hand !== null || jar.poured < 0.2, main: jar.poured >= 0.75 },
+          { key: 'X', label: text.emptyJar, run: jarEmpty },
+        ]}
+      >
+        <JarGlass jar={jar} />
+      </Bench>
+    )
+  }
   return <Bench says={hand?.kind === 'bottle' ? t.station.bottling.already : t.station.bottling.empty} tools={[]} />
+}
+
+/** The settling jar from the side: clear above, the sediment below, and how much has run into the flask beside it. */
+function JarGlass({ jar: { brew, settled, poured, drawn, tilt } }: { jar: JarState }) {
+  const [clear, murky] = [cssRgb(brewRgb(brew.ingredient, flaskLook(brew, 0))), cssRgb(sedimentRgb(brew.ingredient, flaskLook(brew, brew.cloud)))]
+  const top = 12 + 66 * poured * 0.86
+  // The sediment gathers at the bottom, and the line above it gets lower and sharper.
+  const line = 12 + 66 * (0.12 + 0.72 * settled)
+  const cloudy = Math.min(1, (drawn / Math.max(poured, 0.05)) * 1.4 + (1 - settled) * 0.8)
+  return (
+    <div className="gauge glass" role="img" aria-label={t.station.bottling.jar} data-settled={settled.toFixed(2)} data-poured={poured.toFixed(2)}>
+      <svg width="190" height="92" viewBox="0 0 190 92" aria-hidden="true">
+        <g transform={`rotate(${tilt * 26} 78 84)`}>
+          <clipPath id="settling">
+            <path d="M22 8h56v60c0 10-6 14-14 14H36c-8 0-14-4-14-14z" />
+          </clipPath>
+          <g clipPath="url(#settling)">
+            <rect x="10" y={top} width="80" height="80" fill={clear} />
+            <rect x="10" y={Math.max(top, line)} width="80" height="80" fill={murky} opacity={0.35 + 0.65 * settled} />
+            <rect x="10" y={top} width="80" height="80" fill={murky} opacity={(1 - settled) * 0.85} />
+          </g>
+          <path d="M22 8h56v60c0 10-6 14-14 14H36c-8 0-14-4-14-14zM17 8h66" fill="none" stroke="#f2dfb2" strokeWidth="2.600" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+        <clipPath id="poured">
+          <rect x="110" y={82 - 48 * poured} width="70" height="60" />
+        </clipPath>
+        <path d="M138 20v16c-22 10-22 46-4 46h26c18 0 18-36-4-46V20z" fill={clear} clipPath="url(#poured)" />
+        <path d="M138 20v16c-22 10-22 46-4 46h26c18 0 18-36-4-46V20z" fill={murky} opacity={cloudy} clipPath="url(#poured)" />
+        <path d="M138 20v16c-22 10-22 46-4 46h26c18 0 18-36-4-46V20M133 20h28" fill="none" stroke="#f2dfb2" strokeWidth="2.600" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </div>
+  )
+}
+
+/** At Marta's table, until evening. */
+function TableBench() {
+  const text = t.station.fireside
+  const resting = useGame((s) => s.rest !== null)
+  const time = useGame((s) => hourOf(s.world.time))
+  const part = partOf(useGame((s) => s.world.time))
+  const { dayEnd, parts } = BALANCE.day
+  // Marta sends everybody home before midnight. So one sits here until evening, or until it is dark.
+  const until = [['evening', dayEnd], ['dusk', parts.dusk + 0.1], ['night', parts.night + 0.1]] as const
+  const ahead = until.filter(([, hour]) => time >= BALANCE.day.parts.dawn && time < hour - 0.2)
+  return (
+    <Bench
+      says={resting ? `${text.resting} ${t.day[part]}.` : ahead.length > 0 ? text.outside : text.late}
+      tools={ahead.map(([name, hour], i) => ({ key: i === 0 ? 'E' : String(i + 1), label: text[name], run: () => restUntil(hour), disabled: resting, main: i === 0 }))}
+      back={text.up}
+    />
+  )
 }
 
 function FiresideBench() {
@@ -486,12 +627,15 @@ function GoalsBench() {
   return <Bench says={says()} tools={goals.map((g, i) => ({ key: i === 0 ? 'E' : String(i + 1), label: nameOf(g), run: () => sendOff(g), main: i === 0 }))} />
 }
 
+const isFirst = (id: PotionId): id is FirstPotionId => (FIRST_POTIONS as readonly PotionId[]).includes(id)
+
 function DeliveryBench() {
   const hand = useGame((s) => s.hand)
   const first = useGame(firstDays)
   if (hand?.kind !== 'bottle') return <Bench says={t.station.delivery.empty} tools={[]} />
   if (!first) return <GoalsBench />
   const { potion } = hand.report
+  if (!isFirst(potion)) return <GoalsBench />
   const { from } = t.requests[potion]
   return <Bench says={t.station.delivery.wants(from, t.potions[potion].name)} tools={[{ key: 'E', label: t.station.delivery.send(from), run: () => sendBottle(), main: true }]} />
 }
@@ -513,6 +657,7 @@ const BENCHES: Record<Exclude<StationId, 'desk'>, () => ReactNode> = {
   bottling: BottlingBench,
   delivery: DeliveryBench,
   fireside: FiresideBench,
+  table: TableBench,
 }
 
 export function StationBench() {

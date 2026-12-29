@@ -1,13 +1,13 @@
 /** The pages of the Ledger that came with the orders: the letters, the purse, and what he has learned. */
 import { type ReactNode, useState } from 'react'
-import { POTION_IDS, type PotionId } from '../data/balance'
-import { type LetterId, THINGS, TRADE, type ThingId } from '../data/trade'
+import { FIRST_POTIONS, type FirstPotionId, isTaught, type PotionId } from '../data/balance'
+import { type LetterId, THINGS, TRADE, type ThingId, type WareId, WARES } from '../data/trade'
 import { t } from '../i18n'
 import { hoursFor } from '../sim/batch'
 import { chooseOrder, declineOrder, useGame } from '../state/game'
 import { pointsFor } from '../trade/levels'
 import { lateDays } from '../trade/mornings'
-import { dueNow, levelNow, mayDecline, type Order, rankNow, rewardsBetween, type Trade, whimOf, wishOf, workNow } from '../trade/trade'
+import { dueNow, levelNow, mayDecline, type Order, rankNow, rewardsBetween, stockOf, type Trade, whimOf, wishOf, workNow } from '../trade/trade'
 import { Coin, Quill, Sprig } from './icons'
 
 export const signed = (id: LetterId): string => {
@@ -64,7 +64,7 @@ function WorkLetter({ trade }: { trade: Trade }) {
   const due = workNow(trade)!
   const { good, waits } = trade.work!
   const text = t.masterpieces[due.rank as keyof typeof t.masterpieces]
-  const how = (id: PotionId): string => (good.includes(id) ? t.orders.accepted : waits[id] !== undefined ? t.orders.waits : t.orders.missing)
+  const how = (id: FirstPotionId): string => (good.includes(id) ? t.orders.accepted : waits[id] !== undefined ? t.orders.waits : t.orders.missing)
   return (
     <article className="request order is-work" data-order="work">
       <header>
@@ -73,7 +73,7 @@ function WorkLetter({ trade }: { trade: Trade }) {
       <p className="body">{trade.work!.tries > 0 ? text.again : text.letter}</p>
       <p className="signed">{text.from}</p>
       <ul className="pieces">
-        {POTION_IDS.map((id) => (
+        {FIRST_POTIONS.map((id) => (
           <li key={id} className={how(id) === t.orders.missing ? undefined : 'is-done'}>
             <span>{t.potions[id].name}</span>
             <span>{how(id)}</span>
@@ -135,12 +135,15 @@ function OrderPage({ side }: { side: 0 | 1 }) {
 }
 
 /** What a line in the purse book is about. */
-function entryName(what: LetterId | ThingId | PotionId): string {
+function entryName(what: LetterId | ThingId | PotionId | WareId): string {
   if (what in TRADE.letters) {
     const { who, potion } = TRADE.letters[what as LetterId]
     return `${t.people[who].name}, ${t.potions[potion].name}`
   }
-  return what in TRADE.things ? `Bram, ${t.counter.things[what as ThingId].short}` : t.purse.first(t.potions[what as PotionId].name)
+  if (what in TRADE.things) return `Bram, ${t.counter.things[what as ThingId].short}`
+  if (what in TRADE.wares) return `${t.people[TRADE.wares[what as WareId].from].name}, ${t.ingredients[what as WareId].name.toLowerCase()}`
+  const { name } = t.potions[what as PotionId]
+  return isTaught(what as PotionId) ? t.purse.learned(name) : t.purse.first(name)
 }
 
 export function PursePages(): [ReactNode, ReactNode] {
@@ -172,7 +175,9 @@ function PurseLeft() {
 }
 
 function PurseRight() {
-  const { owned } = useGame((s) => s.trade)
+  const trade = useGame((s) => s.trade)
+  const { owned } = trade
+  const stock = WARES.filter((id) => stockOf(trade, id) > 0)
   const next = THINGS.find((id) => !owned.includes(id))
   return (
     <>
@@ -187,6 +192,19 @@ function PurseRight() {
         ))}
       </ul>
       <p className="use">{next ? t.purse.more(t.counter.things[next].short, TRADE.things[next].price) : t.purse.all}</p>
+      {stock.length > 0 && (
+        <>
+          <h3>{t.purse.house}</h3>
+          <ul className="book stock">
+            {stock.map((id) => (
+              <li key={id} data-stock={id}>
+                <span>{t.ingredients[id].name}</span>
+                <span>{t.ingredients[id].measure(stockOf(trade, id))}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </>
   )
 }

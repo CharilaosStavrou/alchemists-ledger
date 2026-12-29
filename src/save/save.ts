@@ -1,18 +1,20 @@
-import { BALANCE, INGREDIENT_IDS, POTION_IDS, type IngredientId, type PotionId } from '../data/balance'
-import { LETTER_IDS, type LetterId, PEOPLE, THINGS, type ThingId, TRADE } from '../data/trade'
+import { BALANCE, EXTRA_IDS, FIRST_POTIONS, type FirstPotionId, INGREDIENT_IDS, POTION_IDS, TAUGHT, type IngredientId, type PotionId } from '../data/balance'
+import { LETTER_IDS, type LetterId, PEOPLE, THINGS, type ThingId, TRADE, WARES } from '../data/trade'
 import { emptyAlembic } from '../sim/alembic'
 import { newBrewery, type Brewery } from '../sim/brewery'
 import { newWorld, WEATHERS, type Weather, type World } from '../sim/weather'
 import { emptyCauldron } from '../sim/cauldron'
 import { scoreBrew } from '../sim/scoring'
-import type { AlembicState, Brew, BrewRecord, CauldronState, DryingLogs, Portion } from '../sim/types'
+import { newCraft } from '../sim/craft'
+import { movedUp } from '../trade/levels'
+import type { AlembicState, Brew, BrewRecord, CauldronState, Craft, DryingLogs, JarState, Portion } from '../sim/types'
 import type { Hand } from '../state/hand'
 import { allFulfilled, newProgress, type Progress } from '../state/progress'
 import { newMorning } from '../trade/mornings'
 import { type Entry, newTrade, type Order, type Trade, tradeOf, type Work } from '../trade/trade'
 import { DOOR, type Place, ROOM, SPAWN } from '../world/layout'
 import { isFree, settle } from '../world/navigation'
-import { LINES, type LineId, REMEMBERED } from '../world/square/bram/words'
+import { LINES, type LineId, REMEMBERED, type VillagerId, VILLAGERS } from '../world/square/words'
 import { OUTSIDE } from '../world/square/walk'
 
 export const SAVE_VERSION = 1
@@ -28,11 +30,9 @@ export interface PlayerSpot {
 }
 
 /** What he and the villagers know of each other. */
-export interface Folk {
-  /** How often he talked with Bram, and what Bram said lately, oldest first. */
-  bram: { talks: number; heard: readonly LineId[] }
-}
-export const strangers = (): Folk => ({ bram: { talks: 0, heard: [] } })
+/** How often he talked with each of them, and what they said lately, oldest first. */
+export type Folk = Record<VillagerId, { talks: number; heard: readonly LineId[] }>
+export const strangers = (): Folk => ({ bram: { talks: 0, heard: [] }, elsa: { talks: 0, heard: [] }, marta: { talks: 0, heard: [] } })
 
 export interface SaveData {
   progress: Progress
@@ -98,15 +98,23 @@ const readRecord = (v: unknown) => numbers<BrewRecord>(v, { seconds: [0, LONG], 
 
 function readPortion(v: unknown): Portion | undefined {
   if (!isDict(v) || !isIngredient(v.ingredient)) return undefined
-  const n = numbers<Omit<Portion, 'ingredient'>>(v, { measures: [1, MAX_MEASURES], fineness: SHARE })
-  return n && { ingredient: v.ingredient, ...n }
+  const n = numbers<Omit<Portion, 'ingredient' | 'rich'>>(v, { measures: [1, MAX_MEASURES], fineness: SHARE })
+  return n && { ingredient: v.ingredient, ...n, ...(isNumber(v.rich, 0.5, 1.5) ? { rich: v.rich } : {}) }
 }
 
 /** `null` is a valid charge (an empty vessel), so it must be told apart from a damaged one. */
 const readCharge = (v: unknown): Portion | null | undefined => (v === null ? null : readPortion(v))
 
+/** What belongs to a recipe of Elsa. Whatever is damaged begins again, so that nobody loses the pot for it. */
+function readCraft(v: unknown): { craft: Craft } | undefined {
+  if (!isDict(v)) return undefined
+  const n = numbers<Omit<Craft, 'added'>>(v, { melted: SHARE, set: SHARE, lumps: SHARE, lost: SHARE, bitten: [0, 200], froth: SHARE, clots: SHARE })
+  const added = Object.fromEntries(EXTRA_IDS.flatMap((id) => (isDict(v.added) && isNumber(v.added[id], 0.01, 200) ? [[id, v.added[id]]] : [])))
+  return { craft: { ...newCraft(), ...n, added } }
+}
+
 function readCauldron(v: unknown): CauldronState {
-  const n = numbers<Omit<CauldronState, 'charge' | 'record' | 'damp' | 'damper'>>(v, {
+  const n = numbers<Omit<CauldronState, 'charge' | 'record' | 'damp' | 'damper' | 'craft' | 'lid' | 'stir'>>(v, {
     water: [0, MAX_WATER],
     fuel: [0, BALANCE.cauldron.maxLogs],
     air: SHARE,
@@ -121,8 +129,9 @@ function readCauldron(v: unknown): CauldronState {
   const charge = readCharge((v as Dict | undefined)?.charge)
   const record = readRecord((v as Dict | undefined)?.record)
   if (!n || charge === undefined || !record) return emptyCauldron()
-  const { damp, damper } = v as Dict
-  return { ...n, charge, record, ...(isNumber(damp, 0.001, BALANCE.cauldron.maxLogs) ? { damp } : {}), ...(damper === true ? { damper } : {}) }
+  const { damp, damper, lid } = v as Dict
+  const taught = charge !== null && BALANCE.potions[BALANCE.ingredients[charge.ingredient].potion].extras !== undefined
+  return { ...n, charge, record, ...(isNumber(damp, 0.001, BALANCE.cauldron.maxLogs) ? { damp } : {}), ...(damper === true ? { damper } : {}), ...(lid === true ? { lid } : {}), ...(taught ? (readCraft((v as Dict).craft) ?? { craft: newCraft() }) : {}) }
 }
 
 function readAlembic(v: unknown): AlembicState {
@@ -141,10 +150,17 @@ function readAlembic(v: unknown): AlembicState {
   return n && charge !== undefined && record ? { ...n, charge, record, ...(isNumber(cold, 0.001, 1) ? { cold } : {}) } : emptyAlembic()
 }
 
+function readJar(v: unknown): JarState | undefined {
+  const n = numbers<Omit<JarState, 'brew'>>(v, { settled: SHARE, tilt: SHARE, poured: SHARE, drawn: [0, 10] })
+  const brew = isDict(v) ? readBrew(v.brew) : undefined
+  return n && brew && { brew, ...n }
+}
+
 function readBrewery(v: unknown): Brewery {
   if (!isDict(v)) return newBrewery()
   const drying = numbers<DryingLogs>(v.drying, { logs: [1, BALANCE.cauldron.dryingLogs], damp: SHARE })
-  return { mortar: readPortion(v.mortar) ?? null, cauldron: readCauldron(v.cauldron), alembic: readAlembic(v.alembic), ...(drying ? { drying } : {}) }
+  const jar = readJar(v.jar)
+  return { mortar: readPortion(v.mortar) ?? null, cauldron: readCauldron(v.cauldron), alembic: readAlembic(v.alembic), ...(drying ? { drying } : {}), ...(jar ? { jar } : {}) }
 }
 
 const isWeather = (v: unknown): v is Weather => WEATHERS.includes(v as Weather)
@@ -161,12 +177,12 @@ function readWorld(v: unknown): World | undefined {
 /** The clock of a save from before there was one: the dusk that the workshop always had. Whoever has sent a potion already gets weather. */
 export const olderWorld = (p: Progress): World => {
   const world = newWorld(BALANCE.day.title)
-  return POTION_IDS.some((id) => p.requests[id].fulfilled) ? { ...world, begun: true, until: world.time + BALANCE.weather.firstChange } : world
+  return FIRST_POTIONS.some((id) => p.requests[id].fulfilled) ? { ...world, begun: true, until: world.time + BALANCE.weather.firstChange } : world
 }
 
 /** What the first deliveries would have brought, for a save from before there were orders. Older ones do not even know how good each bottle was. */
 export function olderTrade(p: Progress, today: number): Trade {
-  const sent = POTION_IDS.flatMap((potion) => {
+  const sent = FIRST_POTIONS.flatMap((potion) => {
     const { fulfilled, sent } = p.requests[potion]
     return fulfilled ? [{ potion, quality: Math.max(BALANCE.acceptFrom, sent ?? p.notes[potion].best) }] : []
   })
@@ -177,7 +193,10 @@ export function olderTrade(p: Progress, today: number): Trade {
 
 const isLetter = (v: unknown): v is LetterId => LETTER_IDS.includes(v as LetterId)
 const isThing = (v: unknown): v is ThingId => THINGS.includes(v as ThingId)
-const isPotion = (v: unknown): v is PotionId => POTION_IDS.includes(v as PotionId)
+const oneOf = <T extends string>(ids: readonly T[]) => (v: unknown): v is T => (ids as readonly unknown[]).includes(v)
+const isPotion = oneOf<PotionId>(POTION_IDS)
+const isFirst = oneOf<FirstPotionId>(FIRST_POTIONS)
+const isGoods = oneOf(WARES)
 const listOf = <T>(v: unknown, fits: (x: unknown) => x is T): T[] => (Array.isArray(v) ? [...new Set(v.filter(fits))] : [])
 const isQuality = (v: unknown): v is number => isNumber(v, 0, 100)
 
@@ -189,14 +208,14 @@ function readOrder(v: unknown): Order[] {
 
 function readWork(v: unknown): Work | null {
   if (!isDict(v)) return null
-  const good = listOf(v.good, isPotion)
-  const waits = Object.fromEntries(Object.entries(isDict(v.waits) ? v.waits : {}).filter(([id, q]) => isPotion(id) && !good.includes(id) && isQuality(q))) as Work['waits']
+  const good = listOf(v.good, isFirst)
+  const waits = Object.fromEntries(Object.entries(isDict(v.waits) ? v.waits : {}).filter(([id, q]) => isFirst(id) && !good.includes(id) && isQuality(q))) as Work['waits']
   // With everything there the judges would have met. So something is wrong with this one, and it begins again.
-  return good.length + Object.keys(waits).length < POTION_IDS.length ? { good, waits, tries: isNumber(v.tries, 0, LONG) ? Math.floor(v.tries) : 0 } : { good: [], waits: {}, tries: 0 }
+  return good.length + Object.keys(waits).length < FIRST_POTIONS.length ? { good, waits, tries: isNumber(v.tries, 0, LONG) ? Math.floor(v.tries) : 0 } : { good: [], waits: {}, tries: 0 }
 }
 
 const readEntry = (v: unknown): Entry[] =>
-  isDict(v) && isNumber(v.day, -1e6, 1e6) && isNumber(v.pennies, -1e6, 1e6) && (isLetter(v.what) || isThing(v.what) || isPotion(v.what)) ? [{ day: v.day, what: v.what, pennies: v.pennies }] : []
+  isDict(v) && isNumber(v.day, -1e6, 1e6) && isNumber(v.pennies, -1e6, 1e6) && (isLetter(v.what) || isThing(v.what) || isPotion(v.what) || isGoods(v.what)) ? [{ day: v.day, what: v.what, pennies: v.pennies }] : []
 
 function readTrade(v: unknown): Trade | undefined {
   if (!isDict(v) || (v.day !== null && !isNumber(v.day, -1e6, 1e6))) return undefined
@@ -205,9 +224,11 @@ function readTrade(v: unknown): Trade | undefined {
   const orders = (Array.isArray(v.open) ? v.open : []).flatMap(readOrder)
   const open = orders.filter((o, i) => orders.findIndex((other) => other.id === o.id) === i).slice(0, TRADE.mornings.open)
   const wrote = Object.fromEntries(Object.entries(isDict(v.wrote) ? v.wrote : {}).filter(([who, day]) => (PEOPLE as readonly string[]).includes(who) && isNumber(day, -1e6, 1e6))) as Trade['wrote']
+  const knows = listOf(v.knows, oneOf(TAUGHT))
+  const stock = Object.fromEntries(WARES.flatMap((id) => (isDict(v.stock) && isNumber(v.stock[id], 1, TRADE.shelf) ? [[id, Math.floor(v.stock[id])]] : [])))
   return {
     ...newTrade(n.seed),
-    points: Math.floor(n.points),
+    points: v.count === 2 ? Math.floor(n.points) : movedUp(Math.floor(n.points)),
     made: Math.floor(n.made),
     coins: Math.floor(n.coins),
     day: v.day === null ? null : Math.floor(v.day as number),
@@ -220,12 +241,15 @@ function readTrade(v: unknown): Trade | undefined {
     unread: v.unread === true && open.length > 0,
     work: readWork(v.work),
     book: (Array.isArray(v.book) ? v.book : []).flatMap(readEntry).slice(0, 20),
+    ...(knows.length > 0 ? { knows } : {}),
+    ...(Object.keys(stock).length > 0 ? { stock } : {}),
+    ...(isLetter(v.rumour) ? { rumour: v.rumour } : {}),
   }
 }
 
 function readBrew(v: unknown): Brew | undefined {
   if (!isDict(v) || !isIngredient(v.ingredient) || (v.vessel !== 'cauldron' && v.vessel !== 'alembic')) return undefined
-  const n = numbers<Omit<Brew, 'ingredient' | 'vessel' | 'record'>>(v, {
+  const n = numbers<Omit<Brew, 'ingredient' | 'vessel' | 'record' | 'craft' | 'rich' | 'poured'>>(v, {
     measures: [1, MAX_MEASURES],
     water: [0, MAX_WATER],
     fineness: SHARE,
@@ -237,7 +261,7 @@ function readBrew(v: unknown): Brew | undefined {
     collected: SHARE,
   })
   const record = readRecord(v.record)
-  return n && record && { vessel: v.vessel, ingredient: v.ingredient, ...n, record }
+  return n && record && { vessel: v.vessel, ingredient: v.ingredient, ...n, record, ...readCraft(v.craft), ...(isNumber(v.rich, 0.5, 1.5) ? { rich: v.rich } : {}), ...(isNumber(v.poured, 0, 1) ? { poured: v.poured } : {}) }
 }
 
 /** A bottle is stored with the brew it came from, and scored again when loaded. */
@@ -258,9 +282,11 @@ function readProgress(v: unknown): Progress | undefined {
   const { requests, notes } = v
   if (!isDict(requests) || !isDict(notes)) return undefined
   const out = newProgress()
-  for (const id of POTION_IDS) {
+  for (const id of FIRST_POTIONS) {
     const request = requests[id]
     if (isDict(request)) out.requests[id] = { read: request.read === true, fulfilled: request.fulfilled === true, ...(isNumber(request.sent, 0, 100) ? { sent: request.sent } : {}) }
+  }
+  for (const id of POTION_IDS) {
     const note = numbers<Progress['notes'][typeof id]>(notes[id], { best: [0, 100], brewed: [0, LONG] })
     if (note) out.notes[id] = note
   }
@@ -282,9 +308,15 @@ function readPlayer(v: unknown): PlayerSpot {
 }
 
 function readFolk(v: unknown): Folk | undefined {
-  const bram = isDict(v) ? v.bram : undefined
-  if (!isDict(bram) || !isNumber(bram.talks, 0, LONG) || !Array.isArray(bram.heard)) return undefined
-  return { bram: { talks: Math.floor(bram.talks), heard: bram.heard.filter((id): id is LineId => LINES.includes(id as LineId)).slice(-REMEMBERED) } }
+  if (!isDict(v)) return undefined
+  // Whoever is not in the save has not met him yet.
+  const out = strangers()
+  for (const who of VILLAGERS) {
+    const p = v[who]
+    if (!isDict(p) || !isNumber(p.talks, 0, LONG) || !Array.isArray(p.heard)) continue
+    out[who] = { talks: Math.floor(p.talks), heard: p.heard.filter((id): id is LineId => (LINES[who] as readonly unknown[]).includes(id)).slice(-REMEMBERED) }
+  }
+  return VILLAGERS.some((who) => out[who].talks > 0) ? out : undefined
 }
 
 /** Reads a stored save. Returns null when there is nothing trustworthy to continue from. */

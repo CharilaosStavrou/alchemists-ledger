@@ -27,6 +27,9 @@ function floodFrom(start: { x: number; z: number }) {
   return { seen, has: (x: number, z: number) => seen.has(key(Math.round(x / CELL), Math.round(z / CELL))) }
 }
 
+/** The table at the inn stands in the square, see square.test.ts. */
+const indoors = Object.values(STATIONS).filter((s) => !s.outside)
+
 describe('walking', () => {
   it('starts in a free spot', () => {
     expect(isFree(SPAWN.x, SPAWN.z)).toBe(true)
@@ -84,7 +87,7 @@ describe('walking', () => {
 
   it('can walk to every station', () => {
     const { has } = floodFrom(SPAWN)
-    for (const s of Object.values(STATIONS)) {
+    for (const s of indoors) {
       expect(has(s.zone.x, s.zone.z), `${s.id} zone`).toBe(true)
       expect(has(s.stand.x, s.stand.z), `${s.id} stand`).toBe(true)
     }
@@ -93,7 +96,7 @@ describe('walking', () => {
 
 describe('stations', () => {
   it('offers the station you stand at, and only that one', () => {
-    for (const s of Object.values(STATIONS)) {
+    for (const s of indoors) {
       expect(nearestStation(s.zone.x, s.zone.z)).toBe(s.id)
       expect(nearestStation(s.stand.x, s.stand.z)).toBe(s.id)
     }
@@ -138,7 +141,7 @@ describe('camera', () => {
   })
 
   it('keeps the close-up cameras inside the room too', () => {
-    for (const s of Object.values(STATIONS)) {
+    for (const s of indoors) {
       const [x, y, z] = s.camera.from
       expect(x > ROOM.minX && x < ROOM.maxX && z > ROOM.minZ && z < ROOM.maxZ && y < ROOM.height, s.id).toBe(true)
     }

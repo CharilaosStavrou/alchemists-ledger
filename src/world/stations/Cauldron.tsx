@@ -15,6 +15,7 @@ import { chance, Instances } from '../fx/Instances'
 import { SoftPuffs } from '../fx/SoftPuffs'
 import { Sparks } from '../fx/Sparks'
 import { HEARTH_FLOOR, POT } from '../layout'
+import { PotTools } from './ElsasTools'
 import { useLevel } from '../quality'
 import { useGreatBellows } from '../Things'
 import { turned } from '../art/glassware'
@@ -203,6 +204,7 @@ export function Cauldron() {
       <Bubbles at={[POT.x, POT.z]} count={level === 'low' ? 30 : 70} state={() => brew} mirror={mirror} />
       <Logs embers={embers} />
       <Bellows />
+      <PotTools />
       <Fire at={FIRE_FOOT} radius={level === 'low' ? 0.33 : 0.27} height={level === 'low' ? 0.8 : 0.72} count={level === 'low' ? 4 : 7} power={firePower} drawn />
       {level !== 'low' && <Blaze at={FIRE_FOOT} power={firePower} steps={level === 'high' ? 18 : 12} />}
       <Sparks at={FIRE_FOOT} count={level === 'low' ? 16 : 56} power={firePower} rush={() => Math.max(0, 1 - since('pump'))} burst={() => (firePower() < 0.03 ? 99 : Math.min(since('pump'), since('log')))} />
@@ -231,7 +233,7 @@ export function Cauldron() {
         place={({ at: o, colour: c }, i, time) => {
           const { charge, extracted } = useGame.getState().brewery.cauldron
           if (!charge || BALANCE.ingredients[charge.ingredient].liquid || i >= 6 + charge.measures * 4) return false
-          const a = chance(i, 1) * 6.3 + time * (0.05 + brew.boil * 0.3) * (0.6 + chance(i, 6) * 0.8)
+          const a = chance(i, 1) * 6.3 + time * (0.05 + brew.boil * 0.3 + (useGame.getState().brewery.cauldron.stir ?? 0) * 1.6) * (0.6 + chance(i, 6) * 0.8)
           const r = (0.12 + chance(i, 2) * 0.74) * brew.radius * (0.95 + 0.05 * Math.sin(time + i))
           const size = THREE.MathUtils.lerp(0.016, 0.0035, charge.fineness) * (0.6 + chance(i, 7) * 0.9) * (1 - extracted * 0.4)
           o.position.set(POT.x + Math.cos(a) * r, height.current + 0.0015 + Math.sin(time * 1.6 + i) * 0.002, POT.z + Math.sin(a) * r)
@@ -247,7 +249,9 @@ export function Cauldron() {
         count={level === 'low' ? 12 : 26}
         colour="#aab0b4"
         place={(p, i, time) => {
-          const amount = steaming(useGame.getState().brewery.cauldron.temp)
+          const { temp, lid } = useGame.getState().brewery.cauldron
+          // Under the lid only a thread of it finds its way out.
+          const amount = steaming(temp) * (lid ? 0.22 : 1)
           if (brew.level === null || amount < 0.05 || i > 4 + amount * 22) return false
           const life = (time * (0.13 + amount * 0.13) + chance(i, 7)) % 1
           const a = chance(i, 1) * 6.3 + life * 1.2

@@ -21,10 +21,12 @@ export interface Art {
   probe: THREE.Texture
 }
 
-/** The square, and Bram. Fetched while one is still in the workshop. */
+/** The square, and the people in it. Fetched while one is still in the workshop. */
 export interface Village {
   scene: THREE.Object3D
   smith: GLTF
+  elsa: GLTF
+  marta: GLTF
   /** The square seen from its middle, for puddles: red forge, green sky, blue lamps, and alpha where there is no sky. */
   round: THREE.Texture
   /** Names of the pictures that only the square needs. */
@@ -38,7 +40,7 @@ export const VILLAGE_BYTES = Object.values(OUTSIDE).reduce((a, b) => a + b, 0)
 export const DOWNLOAD_BYTES = Object.values(FIRST).reduce((a, b) => a + b, 0)
 
 /** Surfaces repeat over walls and floors. Sheets, where each thing has its own corner, do not. */
-const SHEETS = new Set(['props', 'props2', 'furniture', 'herbs', 'paper', 'skin', 'hair', 'eye', 'robe', 'room', 'fire', 'web', 'stain', 'dusk', 'sawn', 'rug', 'apron', 'ledger', 'page', 'fur', 'greens', 'sign', 'smithskin', 'smithhair', 'smithhide', 'smitheye', 'village'])
+const SHEETS = new Set(['props', 'props2', 'furniture', 'herbs', 'paper', 'skin', 'hair', 'eye', 'robe', 'room', 'fire', 'web', 'stain', 'dusk', 'sawn', 'rug', 'apron', 'ledger', 'page', 'fur', 'greens', 'sign', 'smithskin', 'smithhair', 'smithhide', 'smitheye', 'elsaskin', 'elsaeye', 'martaskin', 'martaeye', 'womanhair', 'village'])
 
 async function fetchAll(list: Record<string, number>, report: (share: number) => void): Promise<Map<string, ArrayBuffer>> {
   let arrived = 0
@@ -80,12 +82,16 @@ const loaderOf = (gl: THREE.WebGLRenderer) => new KTX2Loader().setTranscoderPath
 /** `tex/stone.normal.ktx2` is `stone.normal`. */
 const nameOf = (file: string) => /(\w+\.\w+)\.ktx2$/.exec(file)![1]!
 
+const GROUND = new Set(['cobble', 'mud', 'turf', 'sand'])
+
 function dress(t: THREE.Texture, name: string, gl: THREE.WebGLRenderer): THREE.Texture {
   // Sharp floors at a low angle cost a weak machine a lot.
   const plain = useSettings.getState().quality === 'low'
   const [set, kind] = name.split('.') as [string, string]
   if (!SHEETS.has(set)) t.wrapS = t.wrapT = THREE.RepeatWrapping
-  t.anisotropy = !plain && (kind === 'colour' || kind === 'normal') ? Math.min(8, gl.capabilities.getMaxAnisotropy()) : 1
+  // The ground outside mixes four kinds of stone and earth, and fills half the picture: there half as sharp is sharp enough.
+  const sharp = GROUND.has(set) ? (kind === 'colour' ? 4 : 2) : 8
+  t.anisotropy = !plain && (kind === 'colour' || kind === 'normal') ? Math.min(sharp, gl.capabilities.getMaxAnisotropy()) : 1
   if (plain && t.mipmaps.length > 1) t.minFilter = THREE.LinearMipmapNearestFilter
   t.name = name
   return t
@@ -156,16 +162,19 @@ export function loadVillage(gl: THREE.WebGLRenderer): Promise<void> {
     ktx.dispose()
     const square = await gltf.parseAsync(await opened(data.get('village/village.glb.gz')!), '')
     await frame()
-    const smith = await gltf.parseAsync(await opened(data.get('village/smith.glb.gz')!), '')
-    await frame()
-    for (const { scene } of [square, smith]) widen(scene)
+    const people = {} as Record<'smith' | 'elsa' | 'marta', GLTF>
+    for (const who of ['smith', 'elsa', 'marta'] as const) {
+      people[who] = await gltf.parseAsync(await opened(data.get(`village/${who}.glb.gz`)!), '')
+      await frame()
+    }
+    for (const { scene } of [square, ...Object.values(people)]) widen(scene)
     square.scene.updateMatrixWorld(true)
     const image = await createImageBitmap(new Blob([data.get('village/round.png')!]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', imageOrientation: 'flipY' })
     const round = new THREE.Texture(image)
     round.flipY = false
     round.wrapS = THREE.RepeatWrapping
     round.needsUpdate = true
-    useLoading.setState({ village: { scene: square.scene, smith, round, own } })
+    useLoading.setState({ village: { scene: square.scene, ...people, round, own } })
   })().catch((e: unknown) => {
     village = null
     throw e

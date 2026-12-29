@@ -7,7 +7,11 @@ from mathutils import Vector
 OUT, SAMPLES, WIDTH, *views = sys.argv[sys.argv.index('--') + 1:]
 SAVED = os.environ.get('SAVE')
 VIEWS = {'door': ((-.3, 1.75, 4.2), (1.0, 1.35, 12), 54), 'smithy': ((-.6, 2.0, 8.6), (-7.2, 1.2, 12.6), 54), 'home': ((1.6, 1.9, 12.8), (-.6, 2.5, 3.4), 60), 'well': ((.8, 1.9, 10.4), (6.4, 1.0, 14.6), 54), 'bram': ((-4.7, 1.62, 11.4), (-7.2, 1.35, 12.6), 44),
-         'west': ((-2.2, 1.9, 5.2), (-10, 1.2, 6.8), 56), 'east': ((1.5, 1.9, 8), (12, 2, 9), 56), 'north': ((4.4, 1.9, 8.4), (5.8, 1.6, 1), 56), 'yard': ((-7.6, 1.8, 6.0), (-4.6, 1.6, .5), 60), 'gate': ((-7.9, 1.9, 5.7), (-20, 1.0, 5), 58), 'top': ((4, 30, 34), (3.5, 0, 12), 50)}
+         'west': ((-2.2, 1.9, 5.2), (-10, 1.2, 6.8), 56), 'east': ((1.5, 1.9, 8), (12, 2, 9), 56), 'north': ((4.4, 1.9, 8.4), (5.8, 1.6, 1), 56), 'yard': ((-7.6, 1.8, 6.0), (-4.6, 1.6, .5), 60), 'gate': ((-7.9, 1.9, 5.7), (-20, 1.0, 5), 58), 'top': ((4, 30, 34), (3.5, 0, 12), 50),
+         'elsa': ((7.6, 1.8, 10.4), (10.6, 1.35, 4.0), 56), 'herbs': ((11.6, 1.65, 7.4), (11.7, 1.35, 4.2), 52), 'door_elsa': ((9.3, 1.6, 6.4), (9.45, 1.25, 2.6), 46), 'garden': ((9.6, 1.9, 8.2), (7.4, .5, 5.2), 52),
+         'hearth_elsa': ((9.5, 1.55, 4.6), (9.95, .55, 1.9), 34), 'hearth_inn': ((9.3, 1.5, 21.2), (8.9, .5, 24.0), 36), 'hat': ((6.2, 1.25, 21.9), (6.85, .5, 20.2), 26),
+         'cart': ((7.6, 1.8, 10.4), (5.0, 1.1, 1.6), 20), 'cart_near': ((7.6, 1.65, 6.4), (4.9, 1.1, 1.6), 44),
+         'inn': ((8.4, 1.9, 14.2), (9.9, 2.2, 22), 62), 'tables': ((9.2, 1.8, 17.6), (11.4, .7, 21.0), 56), 'door_inn': ((9.6, 1.6, 19.0), (9.6, 1.35, 23.5), 50), 'barrels': ((9.3, 1.7, 18.4), (6.8, .7, 21.6), 52), 'eastside': ((6.4, 1.9, 9.0), (13.6, 2, 12.4), 62), 'south': ((3.4, 1.9, 13.6), (1.0, 1.6, 23), 60)}
 t0 = time.time()
 if SAVED and os.path.exists(SAVED):
     bpy.ops.wm.open_mainfile(filepath=SAVED)
@@ -41,7 +45,7 @@ else:
     l = bpy.data.lights.new('sun', 'SUN'); l.energy = 4.2; l.angle = .01; l.color = (1, .92, .78); o = bpy.data.objects.new('sun', l); s.collection.objects.link(o); o.rotation_euler = (math.radians(48), 0, math.radians(38))
     if SAVED: bpy.ops.wm.save_as_mainfile(filepath=SAVED)
 s = bpy.context.scene
-s.render.engine = 'CYCLES'; s.cycles.samples = int(SAMPLES); s.cycles.use_denoising = True; s.cycles.max_bounces = 4; s.cycles.transparent_max_bounces = 16; s.view_settings.view_transform = 'AgX'; s.view_settings.look = 'AgX - Medium High Contrast' if False else 'None'
+s.render.engine = 'CYCLES'; s.cycles.samples = int(SAMPLES); s.cycles.use_denoising = True; s.cycles.max_bounces = 4; s.cycles.transparent_max_bounces = 16; s.view_settings.view_transform = 'AgX'; s.view_settings.exposure = float(os.environ.get('EXPOSURE', 0)); s.view_settings.look = 'AgX - Medium High Contrast' if False else 'None'
 s.render.resolution_x = int(WIDTH); s.render.resolution_y = int(int(WIDTH) * 1032 / 1920)
 print('BUILT', round(time.time() - t0))
 c = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', c); s.collection.objects.link(co); s.camera = co; c.sensor_fit = 'VERTICAL'; c.clip_start = .05; c.clip_end = 300

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { BALANCE, POTION_IDS, type PotionId } from '../data/balance'
+import { BALANCE, EXTRA_IDS, type FirstPotionId, isTaught, POTION_IDS, type PotionId } from '../data/balance'
 import { BREW_COLOUR } from '../data/look'
 import { t } from '../i18n'
 import { gradeOf } from '../sim/scoring'
@@ -7,7 +7,7 @@ import { hoursFor } from '../sim/batch'
 import { closeLedger, mostBottles, turnTo, useGame, type LedgerPage } from '../state/game'
 import { nextOpenRequest } from '../state/progress'
 import { TRADE } from '../data/trade'
-import type { Trade } from '../trade/trade'
+import { enoughFor, knows, type Trade } from '../trade/trade'
 import { Key, RecipeDrawing, TurnIcon } from './icons'
 import { OrderPages, PursePages, RankPages } from './Orders'
 
@@ -18,12 +18,23 @@ export const benchPotion = ({ chosen }: Trade): PotionId | null => (chosen ? TRA
 
 /** The mix as the recipe writes it: "3 handfuls of willow bark to 4 ladles of water". */
 export function recipeMix(potion: PotionId): string {
-  const { ingredient, measures, water } = BALANCE.potions[potion]
-  return t.ledger.recipeMix(t.ingredients[ingredient].measure(measures), t.ingredients[ingredient].name, t.water(water))
+  const { ingredient, measures, water, extras } = BALANCE.potions[potion]
+  const more = EXTRA_IDS.flatMap((id) => (extras?.[id] ? [t.ledger.of(t.ingredients[id].measure(extras[id]), t.ingredients[id].name)] : []))
+  return t.ledger.recipeMix(t.ingredients[ingredient].measure(measures), t.ingredients[ingredient].name, t.water(water), potion === 'ironGallInk' ? [...more, t.ledger.byEye] : more)
 }
 
 /** Once he may make several bottles at once: how long that takes, and what changes. */
 const Larger = ({ children }: { children: ReactNode }) => (useGame((s) => mostBottles(s) > 1) ? <p className="takes">{children}</p> : null)
+
+/** How many bottles what he has bought is enough for. */
+const House = ({ potion }: { potion: PotionId }) => {
+  const n = useGame((s) => (isTaught(potion) ? enoughFor(s.trade, potion) : 0))
+  return isTaught(potion) ? (
+    <p className="takes" data-house={n}>
+      {t.ledger.learned} {t.ledger.house(n)}
+    </p>
+  ) : null
+}
 
 function Recipes({ potion }: { potion: PotionId }): [ReactNode, ReactNode] {
   const p = t.potions[potion]
@@ -34,6 +45,7 @@ function Recipes({ potion }: { potion: PotionId }): [ReactNode, ReactNode] {
       <RecipeDrawing potion={potion} />
       <p className="takes">{t.time.takes(hoursFor(potion, 1))}</p>
       <Larger>{t.batch.longer(hoursFor(potion, 2), hoursFor(potion, 3))}</Larger>
+      <House potion={potion} />
     </>,
     <>
       <p className="mix">{recipeMix(potion)}</p>
@@ -51,7 +63,7 @@ function Recipes({ potion }: { potion: PotionId }): [ReactNode, ReactNode] {
   ]
 }
 
-function Request({ potion }: { potion: PotionId }) {
+function Request({ potion }: { potion: FirstPotionId }) {
   const { fulfilled } = useGame((s) => s.progress.requests[potion])
   const r = t.requests[potion]
   return (
@@ -105,16 +117,27 @@ function Jotting({ potion }: { potion: PotionId }) {
   )
 }
 
-function Notes(): [ReactNode, ReactNode] {
+/** The recipe that he has not tried yet, or else the first. */
+const newest = (trade: Trade): PotionId => recipesOf(trade).findLast((id) => isTaught(id) && useGame.getState().progress.notes[id].brewed === 0) ?? 'feverDraught'
+
+/** A page for each recipe that he knows. */
+export const recipesOf = (trade: Trade): PotionId[] => POTION_IDS.filter((id) => knows(trade, id))
+
+function Notes({ recipes }: { recipes: readonly PotionId[] }): [ReactNode, ReactNode] {
+  // The introduction takes about as much room as one of them.
+  const left = Math.floor((recipes.length - 1) / 2)
   return [
     <>
       <h2>{t.ledger.notes}</h2>
       <p className="use">{t.ledger.notesIntro}</p>
-      <Jotting potion="feverDraught" />
+      {recipes.slice(0, left).map((id) => (
+        <Jotting key={id} potion={id} />
+      ))}
     </>,
     <>
-      <Jotting potion="fieldTonic" />
-      <Jotting potion="rustRemover" />
+      {recipes.slice(left).map((id) => (
+        <Jotting key={id} potion={id} />
+      ))}
     </>,
   ]
 }
@@ -131,7 +154,10 @@ function OpenLedger({ page }: { page: LedgerPage }) {
   // The purse and the rank have a page once there is something on it.
   const started = useGame((s) => s.trade.points > 0)
   const pages = started ? PAGES : PAGES.slice(0, 3)
-  const [recipe, setRecipe] = useState(open ? POTION_IDS.indexOf(open) : 0)
+  const trade = useGame((s) => s.trade)
+  const recipes = recipesOf(trade)
+  // He has just learned something: that is what he wants to read.
+  const [recipe, setRecipe] = useState(() => Math.max(0, recipes.indexOf(open ?? newest(trade))))
   const [turn, setTurn] = useState<{ id: number; back: boolean } | null>(null)
   const book = useRef<HTMLDivElement>(null)
 
@@ -150,13 +176,13 @@ function OpenLedger({ page }: { page: LedgerPage }) {
   }
   const leafThrough = (by: number) => {
     const next = recipe + by
-    if (next < 0 || next >= POTION_IDS.length) return
+    if (next < 0 || next >= recipes.length) return
     flip(by < 0)
     setRecipe(next)
   }
 
-  const potion = POTION_IDS[recipe]!
-  const [left, right] = page === 'recipes' ? Recipes({ potion }) : page === 'requests' ? (daily ? OrderPages() : Requests()) : page === 'purse' ? PursePages() : page === 'rank' ? RankPages() : Notes()
+  const potion = recipes[recipe]!
+  const [left, right] = page === 'recipes' ? Recipes({ potion }) : page === 'requests' ? (daily ? OrderPages() : Requests()) : page === 'purse' ? PursePages() : page === 'rank' ? RankPages() : Notes({ recipes })
   return (
     <div className="veil tome-veil" onPointerDown={(e) => e.target === e.currentTarget && closeLedger()}>
       <div className="tome" role="dialog" aria-modal="true" aria-label={t.ledger.label} ref={book} tabIndex={-1}>
@@ -183,7 +209,7 @@ function OpenLedger({ page }: { page: LedgerPage }) {
             <button type="button" className="turner" aria-label={t.ledger.previous} disabled={recipe === 0} onClick={() => leafThrough(-1)}>
               <TurnIcon back />
             </button>
-            <button type="button" className="turner" aria-label={t.ledger.next} disabled={recipe === POTION_IDS.length - 1} onClick={() => leafThrough(1)}>
+            <button type="button" className="turner" aria-label={t.ledger.next} disabled={recipe === recipes.length - 1} onClick={() => leafThrough(1)}>
               <TurnIcon />
             </button>
           </div>

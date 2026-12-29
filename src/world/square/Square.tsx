@@ -12,10 +12,12 @@ import { player } from '../runtime'
 import { SKY, skyNow } from '../sky/sky'
 import { mirrorOf, domeNow } from './air'
 import { Bram } from './Bram'
+import { FrontDoors } from './FrontDoors'
 import { Lamps, Smoke } from './Fires'
 import { bakeOf, openAir, outdoorMaterial } from './outdoor'
 import { Rain } from './Rain'
 import { Smithy } from './Smithy'
+import { Woman } from './Woman'
 
 const base = (name: string) => name.split(/[@#]/)[0]!
 /** What one stands close to comes first and hides the rest. The ground comes last, and after it only the sky. */
@@ -25,6 +27,9 @@ const FLAT = new Set(['ground', 'groundfar', 'panes', 'water', 'coal', 'dark'])
 
 /** What throws the shadows of the sun: the simple version of every piece. */
 export const still = new THREE.Scene()
+
+/** From so many metres on, a piece is drawn in its simple version, also on High. It comes back a little sooner than it goes, so that nothing flickers between the two. */
+const FAR = { goes: 11, comes: 9.8 } as const
 
 function sphereOf(mesh: THREE.Mesh): void {
   const ball = mesh.userData.ball as [number, number, number, number] | undefined
@@ -53,6 +58,8 @@ function useShadows(root: THREE.Object3D): void {
 }
 /** Leaves are holes with a rim: their shadow needs the picture. */
 const outdoorShadow = (): THREE.Material => new THREE.MeshBasicMaterial({ map: outdoorMaterial('greens', 'low').uniforms.map!.value as THREE.Texture, alphaTest: 0.5, colorWrite: false, side: THREE.DoubleSide })
+
+const whole = new THREE.Sphere()
 
 /** The whole sky, behind everything. The far hills and the village in the valley are painted on it. */
 function Dome({ level }: { level: Level }) {
@@ -119,7 +126,13 @@ export function Square({ shown }: { shown: boolean }) {
   const pieces = useMemo(() => {
     const list = meshesOf(village.scene, level).filter(({ name }) => !name.startsWith('loose/'))
     for (const { mesh } of list) sphereOf(mesh)
-    return list
+    if (level === 'low') return list.map((p) => ({ ...p, plain: null }))
+    const simple = new Map(meshesOf(village.scene, 'far').map((p) => [p.name, p.mesh]))
+    return list.map((p) => {
+      const plain = simple.get(p.name) ?? null
+      if (plain) sphereOf(plain)
+      return { ...p, plain }
+    })
   }, [level, village])
   const materials = useMemo(() => {
     const made = new Map<string, THREE.ShaderMaterial>()
@@ -128,6 +141,17 @@ export function Square({ shown }: { shown: boolean }) {
   }, [pieces, level])
   useEffect(() => () => materials.forEach((m) => m.dispose()), [materials])
   useShadows(village.scene)
+  const drawn = useRef<{ fine: THREE.Mesh | null; plain: THREE.Mesh | null }[]>([])
+  useFrame(() => {
+    if (!shown) return
+    for (const d of drawn.current) {
+      if (!d?.fine || !d.plain) continue
+      const away = whole.copy(d.fine.geometry.boundingSphere!).applyMatrix4(d.fine.matrixWorld).distanceToPoint(camera.position)
+      const near = away < (d.fine.visible ? FAR.goes : FAR.comes)
+      d.fine.visible = near
+      d.plain.visible = !near
+    }
+  })
 
   // While he is still indoors, the shaders are translated in the background. They need to know that they draw into Picture.tsx, or to the screen on Low.
   useEffect(() => {
@@ -147,13 +171,21 @@ export function Square({ shown }: { shown: boolean }) {
 
   return (
     <group ref={root} visible={shown}>
-      {pieces.map(({ name, mesh }) => (
-        <mesh key={`${level}-${nameOf(mesh)}`} geometry={mesh.geometry} material={materials.get(base(name))} matrixAutoUpdate={false} matrix={mesh.matrixWorld} renderOrder={ORDER[base(name)] ?? 0} />
-      ))}
+      {pieces.flatMap(({ name, mesh, plain }, i) => {
+        const place = (drawn.current[i] ??= { fine: null, plain: null })
+        const how = { material: materials.get(base(name))!, matrixAutoUpdate: false, renderOrder: ORDER[base(name)] ?? 0 }
+        return [
+          <mesh key={`${level}-${nameOf(mesh)}`} ref={(m) => void (place.fine = m)} geometry={mesh.geometry} matrix={mesh.matrixWorld} {...how} />,
+          plain && <mesh key={`${level}-${nameOf(mesh)}-plain`} ref={(m) => void (place.plain = m)} visible={false} geometry={plain.geometry} matrix={plain.matrixWorld} {...how} />,
+        ]
+      })}
       <Dome level={level} />
       <Leaf />
       <Smithy shown={shown} />
       <Bram shown={shown} />
+      <FrontDoors />
+      <Woman who="elsa" shown={shown} />
+      <Woman who="marta" shown={shown} />
       <Lamps />
       <Smoke count={level === 'low' ? 5 : 11} />
       <Rain level={level} />
