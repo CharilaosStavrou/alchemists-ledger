@@ -18,7 +18,7 @@ const outside = (hour, weather) => ({ time: 24 + hour, weather, before: weather,
 
 /** Somebody who has been at it for a few days. */
 const order = (id, wants, sent = [], more = {}) => ({ id, day: 5, wants, sent, ...more })
-const all = ['mortar', 'rack', 'marks', 'bellows', 'coil', 'cauldron']
+const all = ['mortar', 'rack', 'marks', 'bellows', 'coil', 'cauldron', 'lens', 'tall', 'head']
 const trade = { seed: 1, day: 5, points: 620, made: 1, coins: 147, owned: ['mortar', 'rack'], open: [order('marta5', 2, [81]), order('tobias4', 1), order('elsa10', 1)], chosen: 'tobias4', past: ['marta1'], gone: [], wrote: {}, unread: false, work: null, book: [{ day: 5, what: 'elsa3', pennies: 8 }, { day: 4, what: 'rack', pennies: -40 }, { day: 4, what: 'marta2', pennies: 9 }, { day: 3, what: 'bram3', pennies: 17 }, { day: 2, what: 'mortar', pennies: -18 }] }
 
 const done = { requests: Object.fromEntries(['feverDraught', 'fieldTonic', 'rustRemover'].map((id) => [id, { read: true, fulfilled: true, sent: 88 }])) }
@@ -72,6 +72,11 @@ const scenes = {
   lesson: { place: 'square', near: 1.2, world: outside(11.2, 'clear'), trade: { ...trade, knows: ['comfreyBalm'], stock: { comfreyRoot: 3 } }, talk: { who: 'elsa', lines: ['clear', 'lesson', 'bye'], at: 1, counter: { sold: null } } },
   balm: { station: 'cauldron', trade: { ...trade, knows: ['comfreyBalm'], stock: { comfreyRoot: 3, beeswax: 2 } }, progress: done, world: outside(15.4, 'clear'), brewery: pot({ charge: { ingredient: 'comfreyRoot', measures: 3, fineness: 0.34 }, fuel: 1, fire: 0.3, temp: 57, ironTemp: 60, extracted: 0.94, stir: 1, craft: { added: { beeswax: 2 }, melted: 1, set: 0.45, lumps: 0.02, lost: 0, bitten: 0, froth: 0, clots: 0 } }) },
   jar: { station: 'bottling', trade: { ...trade, knows: ['comfreyBalm', 'sleepCordial'] }, progress: done, world: outside(16.2, 'clear'), brewery: { jar: { brew: { ...brew, ingredient: 'chamomile', cloud: 0.6, craft: { added: { valerian: 1, honey: 2 }, melted: 0, set: 0, lumps: 0, lost: 0.05, bitten: 0, froth: 0, clots: 0 } }, settled: 0.96, tilt: 0.5, poured: 0.42, drawn: 0 } } },
+  // Tobias and Rowan, and what he can wear.
+  tobias: { place: 'square', stand: { x: 3, z: 12, yaw: 0 }, world: outside(11, 'clear'), her: ['tobias', 'middle', 'blow', 4, 'gather'], at: [[13.42, 1.62, 9.45], [14.78, 1.3, 9.01], 44] },
+  rowan: { place: 'square', stand: { x: 3, z: 12, yaw: 0 }, world: outside(11, 'clear'), her: ['rowan', 'seat', 'sew', 1.3, 'cut'], at: [[11.99, 1.35, 18.2], [13.12, 0.85, 19.13], 42] },
+  east: { place: 'square', stand: { x: 10.4, z: 12.9, yaw: -Math.PI / 2 }, world: outside(12, 'clear'), her: ['rowan', 'table', 'cut', 3.3, 'sew'], at: [[6.6, 2.0, 13.4], [14.5, 1.75, 12.6], 50] },
+  fitting: { place: 'square', stand: { x: 12.3, z: 15.86, yaw: Math.PI / 2 }, world: outside(11, 'clear'), trade, her: ['rowan', 'table', 'serve', 3, 'cut'], fitting: { slot: 'robe', held: 'red', turns: 0 }, talk: { who: 'rowan', lines: ['clear'], at: 0, counter: { sold: null } } },
   'inn-evening': { place: 'square', stand: { x: 3, z: 9, yaw: 0 }, world: outside(19.6, 'clear'), at: [[7.3, 1.8, 15.2], [10.6, 1.9, 22.4], 58] },
   // One batch for three bottles, and the hours that a brew takes. Those would go by while the picture is taken, so they have not begun yet.
   batch: { station: 'bottling', trade, progress: done, hand: { kind: 'brew', brew: { ...brew, measures: 9, water: 12 } }, pour: 0.62 },
@@ -128,14 +133,14 @@ for (const [name, scene] of Object.entries(scenes)) {
   // In the square nothing but the square, and time for the dark of the door to pass.
   if (scene.place && !scene.talk) await page.addStyleTag({ content: '.whisper, .hint { display: none !important }' })
   if (scene.place) await page.waitForFunction(() => Number(document.querySelector('.passage').style.opacity) < 0.01, null, { timeout: 90_000 })
-  // `work` holds Bram at one moment of what he does, and `her` Elsa or Marta.
+  // `work` holds Bram at one moment of what he does, and `her` one of the others.
   await page.evaluate(([work, her]) => {
     const { smith, SPOTS, neighbours, HERS } = window.ledger
     cancelAnimationFrame(window.holding)
     if (her) {
-      const [who, at, busy, since] = her
+      const [who, at, busy, since, before = null] = her
       const hold = () => {
-        Object.assign(neighbours[who].mind, HERS[who][at], { at, busy, since, going: false, way: [], indoors: false, speed: 0 })
+        Object.assign(neighbours[who].mind, HERS[who][at], { at, busy, since, before, going: false, way: [], indoors: false, speed: 0 })
         window.holding = requestAnimationFrame(hold)
       }
       return hold()
