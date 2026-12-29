@@ -15,7 +15,7 @@ import { dedup, meshopt, prune, reorder, weld } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 
 const [what, from, to, ...rest] = process.argv.slice(2)
-const isPerson = /person|smith|elsa|marta|tobias|rowan/.test(from.split('/').at(-1))
+const isPerson = /person|smith|elsa|marta|tobias|rowan/.test(from.split('/').at(-1)) || from.includes('/wear/')
 const isVillage = /village/.test(from)
 const kB = (file) => `${Math.round(statSync(file).size / 1000)} kB`
 

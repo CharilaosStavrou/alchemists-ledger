@@ -5,10 +5,12 @@ import { INGREDIENT_LOOK } from '../../data/look'
 import { useGame } from '../../state/game'
 import { liquidMaterial } from '../art/glassware'
 import { art } from '../art/load'
+import { meshesOf } from '../art/Room'
 import speeds from '../art/person.json'
 import { movingMaterial } from '../art/surfaces'
 import { MORTAR, STATIONS, STOOL, type StationId } from '../layout'
 import { dot } from '../materials'
+import { useSettings } from '../../state/settings'
 import { useLevel } from '../quality'
 import { player, pouring, pulse, since } from '../runtime'
 import { stickNow } from '../stations/ElsasTools'
@@ -18,8 +20,9 @@ import { brewColour, CarriedBottle, CarriedCrate } from '../stations/Bottling'
 import { turn } from './arms'
 import { CORNER, CUPPED, FLAT, grasp, HAND_BONES, lay, readHand, ROUND, type Grip, type Hand } from './hands'
 import { BLOCKS, onlyForShadows } from '../sky/beam'
-import { journeymansHat } from './hat'
-import { JOURNEYMAN, lap, middle, paint, STARTING_LOOK, wardrobe, wears } from './wardrobe'
+import { showsHands } from './closet'
+import { useOutfit } from './outfit'
+import { bodyOf, lap, middle, paint } from './wardrobe'
 
 const { damp, lerp, smoothstep, clamp } = THREE.MathUtils
 
@@ -46,13 +49,8 @@ function halves(name: string): Record<'arms' | 'body', THREE.AnimationClip> {
   return { arms: pick(true), body: pick(false) }
 }
 
-/** The hat of the new rank comes with the moment in which he gets it, and not while he still reads the letter. */
-const wearsHat = (s: ReturnType<typeof useGame.getState>): boolean => s.trade.made > 0 && !(s.rising?.risen?.rank === 'journeyman')
-
 export function Alchemist() {
   const level = useLevel()
-  const hatted = useGame(wearsHat)
-  const look = hatted ? JOURNEYMAN : STARTING_LOOK
   const root = useRef<THREE.Group>(null!)
   const carried = useRef<THREE.Group>(null!)
   const dish = useRef<THREE.Group>(null!)
@@ -79,51 +77,36 @@ export function Alchemist() {
     return { scene, bones, hands, bent, mixer, idle: play('idle'), walk: play('walk'), stride: play('stride'), carry: play('carry') }
   }, [])
 
-  const worn = useMemo(() => wardrobe(level), [level])
-  const paints = useMemo(() => worn.map(({ name }) => paint(name, level)), [worn, level])
+  const look = useOutfit(body.scene, body.bones.head!, level)
+  const hands = showsHands(look)
+  const skin = useMemo(() => bodyOf(level), [level])
+  const paints = useMemo(() => skin.map(({ name }) => paint(name, level)), [skin, level])
   useEffect(() => {
-    for (const { mesh } of [...wardrobe('high'), ...wardrobe('low')]) mesh.visible = false
-    worn.forEach(({ name, mesh }, i) => {
+    // What he came with is dressed on him in outfit.ts, from pieces that can be laid over each other.
+    for (const of of ['high', 'low'] as const) for (const { mesh } of meshesOf(body.scene, of)) if (!mesh.userData.worn) mesh.visible = false
+    skin.forEach(({ name, mesh }, i) => {
       mesh.material = paints[i]!
-      mesh.visible = wears(name, look) && !(level === 'low' && name === 'body/lenses')
+      mesh.visible = (name !== 'body/hands' || hands) && !(level === 'low' && name === 'body/lenses')
       mesh.castShadow = false
       mesh.receiveShadow = false
       mesh.frustumCulled = false
       // The figure is usually in front, so it is drawn before the room.
       mesh.renderOrder = name === 'body/lenses' ? 3 : -9
     })
-    // A shadow does not show who wears three thousand stitches: the simple meshes throw it, and are not seen themselves.
     if (level !== 'low')
-      for (const { name, mesh } of wardrobe('low')) {
-        if (/lashes|brows|lenses|eyes|spectacles/.test(name) || !wears(name, look)) continue
+      for (const { name, mesh } of bodyOf('low')) {
+        if (/lashes|brows|lenses|eyes|spectacles/.test(name) || (name === 'body/hands' && !hands)) continue
         Object.assign(mesh, { material: unseen, visible: true, castShadow: true, receiveShadow: false, frustumCulled: false, renderOrder: 9 })
         // Sun and moon are stopped by him as well.
         mesh.layers.enable(BLOCKS)
         onlyForShadows(mesh)
       }
-    return () => paints.forEach((p) => p.dispose())
-  }, [worn, paints, look, level])
-
-  useEffect(() => {
-    if (!hatted) return
-    const hat = journeymansHat(level)
-    const head = body.bones.head!
-    head.add(hat)
-    // Its brim throws a shadow like everything he wears.
-    if (level !== 'low')
-      for (const part of hat.children) {
-        part.castShadow = true
-        part.layers.enable(BLOCKS)
-      }
-    return () => {
-      head.remove(hat)
-      for (const part of hat.children) ((part as THREE.Mesh).material as THREE.Material).dispose()
-    }
-  }, [hatted, level, body])
+  }, [skin, paints, hands, level, body])
+  useEffect(() => () => paints.forEach((p) => p.dispose()), [paints])
 
   const looks = useMemo(() => ({ bowl: movingMaterial('table', level, { side: THREE.DoubleSide }), pail: movingMaterial('copper', level, { side: THREE.DoubleSide }), pile: movingMaterial('ash', level) as THREE.MeshStandardMaterial }), [level])
   const liquid = useMemo(liquidMaterial, [])
-  const motion = useMemo(() => ({ walk: 0, step: 0, work: 0, carry: 0, reach: 0, stirs: 0, lean: 0, flinch: 0, sit: 0, greet: 0, raised: { l: false, r: false }, rest: { l: 0, r: 0 }, at: null as StationId | null, seat: STOOL_SEAT }), [])
+  const motion = useMemo(() => ({ walk: 0, step: 0, work: 0, carry: 0, reach: 0, stirs: 0, lean: 0, flinch: 0, sit: 0, greet: 0, raised: { l: false, r: false }, rest: { l: 0, r: 0 }, at: null as StationId | null, seat: STOOL_SEAT, turned: 0, turning: 0 }), [])
   const target = useMemo(() => ({ hand: new THREE.Vector3(), pole: new THREE.Vector3(), shoulder: new THREE.Vector3(), fingers: new THREE.Vector3(), palm: new THREE.Vector3() }), [])
 
   useFrame(({ clock }, frame) => {
@@ -132,11 +115,15 @@ export function Alchemist() {
     const g = root.current
     g.visible = figure.shown && phase !== 'title'
     g.position.set(player.x, 0, player.z)
-    g.rotation.y = player.yaw
+    // Before the mirror he turns round once, whenever there is something new to see.
+    const { fitting } = useGame.getState()
+    if (fitting && fitting.turns !== motion.turned) Object.assign(motion, { turned: fitting.turns, turning: calm() ? 0 : Math.PI * 2 })
+    motion.turning = fitting ? Math.max(0, motion.turning - dt * (0.5 + 1.5 * Math.min(1, motion.turning, Math.PI * 2 + 0.6 - motion.turning))) : 0
+    g.rotation.y = player.yaw + (fitting ? motion.turning + Math.sin(clock.elapsedTime * 0.5) * 0.16 : 0)
     if (!g.visible) return
 
     motion.walk = damp(motion.walk, player.speed, 10, dt)
-    motion.work = damp(motion.work, station && station !== 'fireside' && station !== 'table' ? 1 : 0, 6, dt)
+    motion.work = damp(motion.work, station && station !== 'fireside' && station !== 'table' && station !== 'pegs' ? 1 : 0, 6, dt)
     // He sits down once he stands in front of the stool.
     motion.sit = damp(motion.sit, (station === 'fireside' || station === 'table') && player.speed < 0.3 ? 1 : 0, 3.6, dt)
     motion.carry = damp(motion.carry, hand ? 1 : 0, 8, dt)
@@ -338,6 +325,7 @@ export function Alchemist() {
   )
 }
 
+const calm = (): boolean => useSettings.getState().reducedMotion
 type Way = readonly [number, number, number]
 const across = new THREE.Vector3()
 const bend = new THREE.Quaternion()

@@ -1,20 +1,12 @@
 /**
- * The alchemist is a body and three separate slots. Every mesh in person.glb is called slot/thing
- * and hangs on the same skeleton, so a new hat, outfit or pair of gloves is one more mesh in the file.
+ * His body, and how everything he wears is painted. What he wears is in outfit.ts, and the pieces are in closet.ts.
  */
 import * as THREE from 'three'
 import { meshesOf } from '../art/Room'
 import { art } from '../art/load'
 import { also, glassMaterial, movingMaterial } from '../art/surfaces'
 import type { Level } from '../quality'
-
-export type Slot = 'hat' | 'outfit' | 'gloves'
-/** What is worn in each slot. An outfit is made of several meshes. */
-export type Look = Record<Slot, readonly string[] | null>
-export const STARTING_LOOK: Look = { hat: ['cap'], outfit: ['robe', 'hood', 'trousers', 'boots', 'straps', 'apron', 'cord', 'pouch'], gloves: ['leather'] }
-
-/** With the hat of a Journeyman, which is made in hat.ts and hangs on the head. The cap stays at home. */
-export const JOURNEYMAN: Look = { ...STARTING_LOOK, hat: [] }
+import shapes from './wear.json'
 
 /** Which pictures a mesh is painted with. */
 const PAINT: Record<string, [name: string, more?: THREE.MeshStandardMaterialParameters]> = {
@@ -49,7 +41,7 @@ export const lap = {
   sits: { value: 0 },
 }
 /** What lies over his thighs when he sits, and how far above them, in metres. */
-const OVER_THE_KNEES: Record<string, number> = { 'outfit/robe': 0, 'outfit/apron': 0.012 }
+const overTheKnees = (name: string): number | null => (/^outfit\/robe|\/robe$/.test(name) ? 0 : /\/(fur|border|tunic|edge)$/.test(name) ? 0.004 : /\/(apron|studs|tie)$/.test(name) ? 0.012 : null)
 
 /** Cloth cannot go through a leg. Where a thigh or a knee would come through, the cloth is lifted onto it, and sags a little between the two. */
 function drape(m: THREE.Material, above: number): void {
@@ -88,20 +80,25 @@ function drape(m: THREE.Material, above: number): void {
   })
 }
 
-export function wears(name: string, look: Look): boolean {
-  const [slot, thing] = name.split('/') as [Slot | 'body', string]
-  if (slot !== 'body') return look[slot]?.includes(thing) ?? false
-  return thing !== 'hands' || look.gloves === null
-}
-
 export function paint(name: string, level: Level): THREE.Material {
   if (name === 'body/lenses') return glassMaterial(false, level)
-  const [pictures, more] = PAINT[name] ?? ['leather']
-  // Arms and hands reach away from him, the rest hangs round him.
-  const m = movingMaterial(pictures, level, more, undefined, true, /^outfit|hat/.test(name) ? middle : undefined, own)
-  if (name in OVER_THE_KNEES) drape(m, OVER_THE_KNEES[name]!)
+  const [pictures, more] = PAINT[name]!
+  return movingMaterial(pictures, level, more, undefined, true, undefined, own)
+}
+
+const DYED = shapes.paint as unknown as Record<string, { picture: string; color: [number, number, number] }>
+/** What shines, and how much: metal does, wool does not. */
+const SHINE: Record<string, THREE.MeshStandardMaterialParameters> = { wool: { roughness: 1, envMapIntensity: 0.4 }, linen: { roughness: 1, envMapIntensity: 0.4 }, sackcloth: { envMapIntensity: 0.4 }, leather: { envMapIntensity: 0.55 }, iron: { roughness: 0.4 } }
+/** `red/fur`, or `outfit/robe` for what he came with. */
+export function paintCloth(name: string, level: Level): THREE.Material {
+  const dyed = DYED[name]
+  const [pictures, more] = dyed ? [dyed.picture, { ...SHINE[dyed.picture], color: new THREE.Color(...dyed.color), side: name.endsWith('/lining') ? THREE.FrontSide : THREE.DoubleSide }] : PAINT[name]!
+  // Hands reach away from him, the rest hangs round him.
+  const m = movingMaterial(pictures, level, more, undefined, true, /gloves|rib$|sewn|stitching|thick\/|mitts\/|fine\//.test(name) ? undefined : middle, own)
+  const above = overTheKnees(name)
+  if (above !== null) drape(m, above)
   return m
 }
 
-/** Every mesh of the person, with its full name. */
-export const wardrobe = (level: Level) => meshesOf<THREE.SkinnedMesh>(art().person.scene, level)
+/** Every mesh of his body, with its full name. */
+export const bodyOf = (level: Level) => meshesOf<THREE.SkinnedMesh>(art().person.scene, level).filter(({ name }) => name.startsWith('body/'))

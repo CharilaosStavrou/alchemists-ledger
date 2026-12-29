@@ -183,5 +183,26 @@
   "village/turf.surface.ktx2": 26834,
   "village/village.light.ktx2": 3263774,
   "village/womanhair.colour.ktx2": 549926
+ },
+ "wear": {
+  "wear/acorn.glb.gz": 34846,
+  "wear/adept.glb.gz": 116402,
+  "wear/adepts.glb.gz": 84863,
+  "wear/blue.glb.gz": 222082,
+  "wear/brown.glb.gz": 204572,
+  "wear/canvas.glb.gz": 76239,
+  "wear/chaperon.glb.gz": 38030,
+  "wear/cloak.glb.gz": 105976,
+  "wear/coif.glb.gz": 42734,
+  "wear/fine.glb.gz": 74456,
+  "wear/leather.glb.gz": 23310,
+  "wear/linen.glb.gz": 49506,
+  "wear/master.glb.gz": 288064,
+  "wear/mitts.glb.gz": 69048,
+  "wear/red.glb.gz": 288229,
+  "wear/straw.glb.gz": 84422,
+  "wear/thick.glb.gz": 77087,
+  "wear/waxed.glb.gz": 72599,
+  "wear/yellow.glb.gz": 281595
  }
 }

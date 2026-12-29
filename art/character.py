@@ -4,7 +4,7 @@ Needs MAKEHUMAN (folder with the unpacked CC0 packs), ANIMATIONS (folder with th
 
 Slots stay apart: every mesh is called slot/thing, and all of them share one skeleton.
 """
-import glob, json, math, os, re, sys
+import glob, json, math, os, pickle, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import numpy as np
@@ -619,6 +619,7 @@ for side in (-1, 1):
     leather.append(rivet)
 apron = follow(sewn_up(leather), torso, 9)
 ALL['outfit/apron'] = (apron, 'apron')
+plain = robe.copy()                          # what garments.py begins with
 # The robe steps back under the apron, where nobody sees it, so a long step does not push it through.
 q = robe.p.v
 a_r = np.abs(np.arctan2(q[:, 0], q[:, 2] - axis_z))
@@ -767,6 +768,11 @@ for want, name, ratio in ((0, 'hat/spectacles', .24), (1, 'hat/lenses', 1)):
     s.p.tint(V([.95, .82, .52]) if not want else V([1, 1, 1]))
     s.w = np.zeros((len(s.p.v), len(BONES))); s.w[:, BONES.index('head')] = 1
     ALL['body/' + name.split('/')[1]] = (s, 'copper' if not want else 'glass')
+
+# Everything he can put on later is cut to the same body, see garments.py.
+if 'DUMP' in os.environ:
+    keep = lambda s: (s.p.v, s.p.f, s.p.uv, s.p.c, s.w)
+    pickle.dump(dict(bones=BONES, body=keep(body), robe=keep(plain), shoulders=keep(shoulders), glove=keep(glove_whole), **{k: keep(s) for k, (s, _) in ALL.items()}, at={b: (bone_at(b), bone_at(b, 'tail')) for b in BONES}), open(os.environ['DUMP'], 'wb'))
 
 # ---------------------------------------------------------------- one skin picture, only what can be seen
 both = join([skin_head.p, skin_hands.p])

@@ -21,7 +21,7 @@ export function meshesOf<T extends THREE.Mesh>(root: THREE.Object3D, level: Leve
     if (!(o as THREE.Mesh).isMesh) return
     const name = nameOf(o)
     const kind = name.startsWith(LIGHT) ? 'low' : name.startsWith(ACROSS) ? 'far' : 'fine'
-    if (kind === (level === 'low' || level === 'far' ? level : 'fine')) out.push({ name: name.replace(LIGHT, '').replace(ACROSS, ''), mesh: o as T })
+    if (kind === (level === 'low' || level === 'far' ? level : 'fine')) out.push({ name: kind === 'fine' ? name : name.slice(kind === 'low' ? LIGHT.length : ACROSS.length), mesh: o as T })
   })
   return out
 }
