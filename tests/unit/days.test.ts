@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { THINGS } from '../../src/data/trade'
+import { THINGS, TRADE } from '../../src/data/trade'
 import { live } from '../play/days'
 import { SKILLS } from '../play/hands'
 
@@ -44,7 +44,9 @@ describe('thirty days', () => {
         if (key === 'weak') expect(when.length).toBeGreaterThanOrEqual(3)
         else expect(when.length, key).toBeGreaterThanOrEqual(THINGS.length - 1)
         expect(when[0]!.day).toBeLessThanOrEqual(3)
-        expect(when.at(-1)!.day).toBeGreaterThanOrEqual(key === 'weak' ? 14 : 20)
+        // Whoever has everything got the last of it late. Whoever has not is still saving for it on the last day.
+        if (when.length === THINGS.length) expect(when.at(-1)!.day).toBeGreaterThanOrEqual(20)
+        else expect(days.at(-1)!.coins).toBeLessThan(TRADE.things.cauldron.price)
       }
   })
   it('teach the three recipes one after the other: the first soon, the ink once Brother Aldous has written', () => {

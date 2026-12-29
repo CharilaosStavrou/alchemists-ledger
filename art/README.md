@@ -35,7 +35,7 @@ The square has its own steps. They need the environment variables `MAKEHUMAN` (t
 | 5 | `village_pictures.py` | The baked light and the round picture, as the game reads them |
 | 6 | `smith.py`, then `smith_textures.py`, and `smith_look.py` to judge his face | Bram: `smith.raw.glb` with his clips, and his skin, hair and apron |
 | 7 | `woman.py -- <folder> elsa` (or `marta`), then `woman_textures.py`, and `woman_look.py` | Elsa and Marta. `QUICK=1` stops before the pictures, `PAINTED=1` keeps the old ones, `AGAIN=1` lets the cloth fall anew |
-| 8 | `pack.mjs`, `publish.mjs` | The same as for the workshop, into `public/art/village` |
+| 8 | `pack.mjs`, `afar.mjs`, `publish.mjs` | The same as for the workshop, into `public/art/village`. `pack.mjs` also gives each piece of the village a version for being seen across the square (`far/...`, its rim stays, so that no crack opens), and `afar.mjs` does the same for a person |
 
 `village.py` models everything that stands in the square, `herbalist.py` Elsa's house and garden, `inn.py` Marta's inn. `people.py` (hair, straps, clips) and `drape.py` (cloth) are made for every villager.
 

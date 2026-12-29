@@ -208,7 +208,7 @@ describe('the model of Bram', () => {
   }
   it('has everything he wears and grows on Low as well', () => {
     const names = glb.nodes.filter((n) => n.mesh !== undefined).map((n) => n.name!)
-    for (const name of names.filter((n) => !n.startsWith('low/'))) expect(names).toContain(`low/${name}`)
+    for (const name of names.filter((n) => !/^(low|far)\//.test(n))) expect(names).toContain(`low/${name}`)
   })
   it('has a full beard on Low: one of its own, and no shorter or narrower than the fine one', () => {
     const [fine, low] = [piece('body/beard'), piece('low/body/beard')]

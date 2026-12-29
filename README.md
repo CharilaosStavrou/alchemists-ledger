@@ -155,7 +155,7 @@ The three old ingredients are always free, so nobody can get stuck. What Elsa te
 - **Experience** is the quality of each delivered bottle, 50 more for a 100, and 25 more in a storm. There are 20 levels in five ranks. For a new rank the village asks for a masterpiece: one bottle of each potion, judged by three of them. What was good stays good, so failing costs nothing.
 - **Old saves** open. Whoever had delivered three potions gets the experience and the silver for them, and finds letters on the desk.
 
-Every number behind this is in [`src/data/trade.ts`](src/data/trade.ts), and the rules in `src/trade` are pure functions. `npm run days` plays thirty days with the real rules and the real brewing. Only the hands of the player and the time he takes to walk and to read are estimates. With them an average player is a Journeyman after about an hour, and has bought everything toward the end of the month.
+Every number behind this is in [`src/data/trade.ts`](src/data/trade.ts), and the rules in `src/trade` are pure functions. `npm run days` plays thirty days with the real rules and the real brewing. Only the hands of the player and the time he takes to walk and to read are estimates. With them an average player is a Journeyman after about an hour, and is still saving for the last and dearest thing toward the end of the month.
 
 ## How it looks
 
@@ -166,6 +166,7 @@ The workshop is built in Blender from CC0 scans and textures and from shapes mad
 - **Outside, the sun moves.** Its shadows are drawn live, while the light of the sky, the forge and the lamps is baked in three layers, as inside. Rain darkens the stones where the sky reaches them, fills the puddles, and runs off the roofs.
 - **Only one place is on the graphics card.** Shortly after you have gone out, it lets go of the workshop, and the other way round.
 - **Loading** happens in stages. About 20 MB are needed to play. The square (30 MB) and finer pictures (another 20 MB) follow while you are already walking around, and 5.2 MB of sound after your first click.
+- **What is far away is drawn simpler**, also on High: from eleven metres on each piece of the village, and from seven metres on whoever walks there. No view of the square costs more than the heaviest view of the workshop.
 - **Detail** has three levels in the settings. Low runs without shadows and after-effects, and does not fetch the finer pictures.
 
 ## How a brew works

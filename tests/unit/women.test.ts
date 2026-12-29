@@ -240,12 +240,12 @@ describe('the models of Elsa and Marta', () => {
     return JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString()) as Glb
   }
   const MODELS = { elsa: read('elsa'), marta: read('marta') }
-  const triangles = (glb: Glb, low: boolean) => glb.nodes.filter((n) => n.mesh !== undefined && n.name!.startsWith('low/') === low).reduce((sum, n) => sum + glb.meshes[n.mesh!]!.primitives.reduce((k, p) => k + glb.accessors[p.indices]!.count / 3, 0), 0)
+  const triangles = (glb: Glb, low: boolean) => glb.nodes.filter((n) => n.mesh !== undefined && !n.name!.startsWith('far/') && n.name!.startsWith('low/') === low).reduce((sum, n) => sum + glb.meshes[n.mesh!]!.primitives.reduce((k, p) => k + glb.accessors[p.indices]!.count / 3, 0), 0)
 
   it.each(both)('%s has everything she wears and grows on Low as well, and far lighter', (who) => {
     const glb = MODELS[who]
     const names = glb.nodes.filter((n) => n.mesh !== undefined).map((n) => n.name!)
-    for (const name of names.filter((n) => !n.startsWith('low/'))) expect(names.includes(`low/${name}`) || name === 'body/lashes', name).toBe(true)
+    for (const name of names.filter((n) => !/^(low|far)\//.test(n))) expect(names.includes(`low/${name}`) || name === 'body/lashes', name).toBe(true)
     expect(names).toEqual(expect.arrayContaining(['outfit/skirt', 'outfit/apron', 'outfit/scarf', 'outfit/bodice', 'outfit/shoes', 'low/outfit/skirt']))
     expect(triangles(glb, true)).toBeLessThan(42_000)
     expect(triangles(glb, true)).toBeLessThan(triangles(glb, false) * 0.4)
