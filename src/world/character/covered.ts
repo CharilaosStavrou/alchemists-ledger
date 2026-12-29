@@ -58,8 +58,8 @@ export function deep(cover: Cover, { aside, top, bottom }: Rim): Cover {
   return out
 }
 
-/** One cover below this height, and another one above it. */
-export const joined = (low: Cover, high: Cover, y: number): Cover => low.map((v, c) => ((Math.floor(c / ROUND) + 0.5) * (TALL / HIGH) < y ? v : high[c]!))
+/** One cover where this holds, for an angle round him and a height, and another one everywhere else. */
+export const joined = (here: Cover, elsewhere: Cover, holds: (a: number, y: number) => boolean): Cover => here.map((v, c) => (holds((((c % ROUND) + 0.5) / ROUND - 0.5) * 2 * Math.PI, (Math.floor(c / ROUND) + 0.5) * (TALL / HIGH)) ? v : elsewhere[c]!))
 
 /** Marks every point of a piece that lies below one of these covers. A knot may stand out by as much as `proud`, and is still below. */
 export function hiddenBelow(covers: readonly Cover[], at: Float32Array, arms: Uint8Array, proud = 0.03): Uint8Array | null {

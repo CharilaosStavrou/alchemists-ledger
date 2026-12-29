@@ -45,8 +45,8 @@ float airBefore(float far, vec3 at) {
   // Under the roof of the smithy the air is dry. Whoever looks in from outside has the rain before it, whoever stands inside has nothing.
   vec2 in_ = smoothstep(vec2(${f(ROOF.x0 - 0.6)}, ${f(ROOF.z0 - 0.3)}), vec2(${f(ROOF.x0)}, ${f(ROOF.z0 + 0.5)}), at.xz) * smoothstep(vec2(${f(ROOF.x1 + 0.3)}, ${f(ROOF.z1 + 0.4)}), vec2(${f(ROOF.x1 - 0.5)}, ${f(ROOF.z1)}), at.xz);
   far *= 1.0 - in_.x * in_.y * mix(0.45, 1.0, underRoof);
-  // Into the open fronts of Tobias and Rowan no fog comes either.
-  if (at.x > ${f(SHOPS[0]!.x0)} && at.y < 3.0) far *= 1.0 - 0.6 * smoothstep(${f(SHOPS[0]!.x0)}, ${f(SHOPS[0]!.x0 + 0.5)}, at.x) * max(${SHOPS.map((h) => `step(${f(h.z0)}, at.z) * step(at.z, ${f(h.z1)})`).join(', ')});
+  // Into the open fronts of Tobias and Rowan no fog comes either. Only what lies between their walls counts, not the walls, nor what stands behind the house.
+  if (at.y < 3.0) far *= 1.0 - 0.6 * max(${SHOPS.map((h) => `smoothstep(${f(h.x0 + 0.05)}, ${f(h.x0 + 0.5)}, at.x) * step(at.x, ${f(h.x1 - 0.4)}) * step(${f(h.z0 + 0.3)}, at.z) * step(at.z, ${f(h.z1 - 0.3)})`).join(', ')});
   // What is near stays clear, in every weather: rain and mist gather only behind it.
   float thick = raining * 0.013 * smoothstep(0.0, 1.0, (far - 9.0) / 16.0) + mist * mist * 0.030 * smoothstep(1.0, 9.0, far) * exp(-max(y, 0.0) * 0.16);
   return 1.0 - exp(-far * (0.0009 + thick));

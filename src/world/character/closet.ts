@@ -195,10 +195,12 @@ export function dress(look: Worn): Part[] {
       bones.needsUpdate = much.needsUpdate = true
     }
   // The edges of a bib run aslant, so there one sees farther in than beside his knees.
-  const below = { apron: joined(deep(over.apron, RIMS.apron), deep(over.apron, RIMS.bib), 1), cloak: deep(over.cloak, RIMS.cloak), robe: deep(over.robe, SHORT.has(look.robe!) ? RIMS.coat : RIMS.robe), knees: deep(over.apron, RIMS.knees) }
+  const below = { apron: joined(deep(over.apron, RIMS.apron), deep(over.apron, RIMS.bib), (_, y) => y < 1), cloak: deep(over.cloak, RIMS.cloak), robe: deep(over.robe, SHORT.has(look.robe!) ? RIMS.coat : RIMS.robe), knees: deep(over.apron, RIMS.knees) }
   // No skin comes through a collar when he bends his neck.
   const { part: skin, meshes } = neckOf()
-  const covered = hiddenBelow([deep(over.robe, { aside: 0, top: 0.07, bottom: 0 })], skin.was, skin.arms)
+  // Behind, a collar stands off when he bends, and one looks farther down.
+  const collar = joined(deep(over.robe, { aside: 0, top: 0.02, bottom: 0 }), deep(over.robe, { aside: 0, top: 0.07, bottom: 0 }), (a) => Math.abs(a) < 1.3)
+  const covered = hiddenBelow([collar], skin.was, skin.arms)
   for (const which of ['fine', 'plain'] as const) {
     const index = meshes[which].index!
     meshes[which].setDrawRange(0, seenOf(skin.all[which], covered, index.array as Uint16Array | Uint32Array))
