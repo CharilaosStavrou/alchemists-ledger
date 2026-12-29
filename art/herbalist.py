@@ -37,14 +37,14 @@ def alcove(x, z, way, wide, tall, deep, shelves, seed, floor='table'):
 def hearth_glow(x, y, z, way, watts, seed, pot=None):
     """A small fire at the back of a room: a low hearth of field stones, a slab behind it, ash, and embers. pot: where the bottom of a cauldron is, that stands over it on three legs."""
     v.INSIDE.append(('forge', (x, y + .30, z - way * .25), watts, .14))
-    q = random.Random(seed); top = y + .015; high = (top - .04) / 2
+    q = random.Random(seed); top = y + .015; high = (top - .04) / 2; away = 'f' if way > 0 else 'b'   # the side nobody sees from the door
     for course in (0, 1):                                # two courses, their joints never above one another
         for zz in (-.125, .125):
             u = -.40
             while u < .39:
                 k = min(q.uniform(.19, .31), .40 - u); k = .40 - u if .40 - (u + k) < .12 else k
-                stone((k - .012, high - .008, .238), (x + u + k / 2, .04 + high * (course + .5), z + zz + q.uniform(-.008, .008)), (0, q.uniform(-.03, .03), 0), radius=.028, jag=.010, step=.09, seed=q.randrange(9999)).tint(.62 + .22 * course); u += k
-    stone((.74, .46, .085), (x, top + .22, z + way * .235), (way * -.05, 0, 0), radius=.03, jag=.012, step=.10, seed=seed).tint(.42)
+                stone((k - .012, high - .008, .238), (x + u + k / 2, .04 + high * (course + .5), z + zz + q.uniform(-.008, .008)), (0, q.uniform(-.03, .03), 0), radius=.028, jag=.010, step=.09, seed=q.randrange(9999), skip=away).tint(.62 + .22 * course); u += k
+    stone((.74, .46, .085), (x, top + .22, z + way * .235), (way * -.05, 0, 0), radius=.03, jag=.012, step=.10, seed=seed, skip=away).tint(.42)
     v.dome('ash', (x, top - .004, z), .27, .17, .030, seed, tint=(.8, .78, .75))
     if pot:
         px, py, pz = pot
