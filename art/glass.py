@@ -2,7 +2,7 @@
 Tobias's workshop, seen from the square: a wide opening with a counter, racks of coloured glass in it, and behind them the furnace, the marver,
 his pipes and shelves full of what he has made. Beside the door is the window with the swan. Used by village.py. Positions come from src/world/square/plan.ts.
 """
-import math, random
+import json, math, os, random
 import numpy as np
 from corner import S, V, candle, join, lathe, mix, mnoise, noise3, put, ramp, rope, rows, sheet, smooth_profile, stone, take, tube
 from mathutils import Vector
@@ -31,9 +31,12 @@ SHAPES = {
 }
 
 
-def vessel(kind, at, tint, k=1.0, seed=0, sides=20, material='glass', prunts=0, handle=False, turn=0.0, lean=0.0):
+SHOWN = []                                                # what stands on the racks: the game lets the sun throw its colour on the board below
+
+
+def vessel(kind, at, tint, k=1.0, seed=0, sides=20, material='glass', prunts=0, handle=False, turn=0.0, lean=0.0, rings=22):
     """Something blown. The colour of the points is the colour of the glass, and it is deeper where the wall is thick."""
-    p = lathe(smooth_profile([(r * k, y * k) for r, y in SHAPES[kind]], 22), sides, None, seed, .035)
+    p = lathe(smooth_profile([(r * k, y * k) for r, y in SHAPES[kind]], rings) if rings > 12 else [(r * k, y * k) for r, y in SHAPES[kind]], sides, None, seed, .035)
     top = p.v[:, 1].max(); deep = 1 - .28 * ramp(p.v[:, 1], top * .16, 0) - .12 * ramp(p.v[:, 1], top * .86, top)
     p.tint(V(tint)).tint(deep)
     parts = [p]
@@ -48,7 +51,7 @@ def vessel(kind, at, tint, k=1.0, seed=0, sides=20, material='glass', prunts=0, 
 
 def swan(k=1.0, bird='swan', tint=(.80, .92, .94)):
     """
-    One piece of glass, drawn out while it was soft. He swims, so he has no feet. The duck is the same idea with less neck. It looks along -x, and its
+    One piece of glass, drawn out while it was soft. He swims, so he has no feet. bird='almost' is the one that Tobias made before him. It looks along -x, and its
     middle lies at 0. A body like a drop that was pulled out behind, two wings that are lifted a little, and the neck, which is all that matters.
     """
     n = 26
@@ -71,9 +74,10 @@ def swan(k=1.0, bird='swan', tint=(.80, .92, .94)):
         thick = lambda t: .0245 - .0140 * min(1, t * 1.5) + .0062 * math.exp(-((t - .93) / .055) ** 2)
         beak = [(-.176, .290, 0), (-.196, .272, 0), (-.212, .262, 0)]
     else:
-        line = [(-.092, .070, 0), (-.122, .104, 0), (-.124, .140, 0), (-.134, .168, 0), (-.158, .170, 0)]
-        thick = lambda t: .027 - .006 * min(1, t * 2) + .012 * math.exp(-((t - .92) / .13) ** 2)
-        beak = [(-.176, .166, 0), (-.200, .158, 0), (-.216, .158, 0)]
+        # The one before: nearly a swan. The neck was too cold for a moment, and has a corner in it.
+        line = [(-.094, .068, 0), (-.136, .100, .004), (-.146, .142, .006), (-.112, .176, .002), (-.092, .206, -.006), (-.112, .236, -.004), (-.146, .238, .004), (-.170, .220, .006)]
+        thick = lambda t: .027 - .010 * min(1, t * 1.4) + .0085 * math.exp(-((t - .90) / .09) ** 2)
+        beak = [(-.176, .220, .006), (-.198, .206, .006), (-.216, .204, .006)]
     parts.append(tube(line, thick, 12, .2, 44).tint(V(tint)))
     parts.append(tube(beak, lambda t: .0085 * (1 - .62 * t), 8, .2, 8).tint(V([.92, .46, .10])))
     p = join(parts); p.v = p.v * k
@@ -117,7 +121,7 @@ def front():
             for size, off in (((wide, .045, .035), (0, tall / 2 - .02, 0)), ((wide, .045, .035), (0, -tall / 2 + .02, 0)), ((.045, tall, .035), (-wide / 2 + .02, 0, 0)), ((.045, tall, .035), (wide / 2 - .02, 0, 0))):
                 S.add('table', v.block(size, .006, .3, .9, '', R.randrange(999), .002).move(off).move((mid[0], y, mid[2]), (0, turn, 0)).tint(.66))
         for u in np.linspace(-W + .5, W - .5, 6):         # rafters that show below the eaves
-            v.beam((.12, .16, .5), (u, top - .16, .22), (.55, 0, 0), along='z', jag=.008, step=.3, radius=.02, shade=.85)
+            v.beam((.12, .15, .56), (u, top - .42, .22), (.87, 0, 0), along='z', jag=.008, step=.3, radius=.02, shade=.85)
         v.rail(-W, W, top + .02, .20, .22, .02)
 
 
@@ -180,7 +184,9 @@ def furnace():
         t = q.random(); p = at + out * (.16 + .30 * t) + side * q.uniform(-.2, .2); v.pebble(q.uniform(.03, .065), (p[0], .035, p[2]), 900 + i, 'coal', (max(.03, .75 - t) * q.uniform(.5, 1), q.random(), .5))
     v.dome('ash', tuple(at + out * .30 + V([0, -.29, 0])), .36, .34, .05, 6, tint=(.8, .78, .75))
     # A hood of boards draws the smoke up.
-    v.stack(17.6, 8.1, 2.3, 3.6, .9, .8, near=False, seed=3)
+    q_ = sheet(28, 9, lambda s, t: (lambda a, k: (mix(x, 17.6, t) + math.cos(a) * mix(.62, .36, t ** .6) * k, mix(1.72, 3.5, t), mix(z, 8.35, t) + math.sin(a) * mix(.62, .36, t ** .6) * k))(s * math.tau, 1 + .03 * mnoise.noise(Vector((math.cos(s * math.tau) * 2, t * 4, 3)))), lambda s, t: (s * 3, t * 1.4), closed_u=True)
+    q_.flip() if q_.normals()[100].dot(q_.v[100] - V([x, q_.v[100][1], z])) < 0 else None
+    S.add('plaster', q_.tint(V([.80, .62, .48])).tint(1 - .55 * ramp(q_.v[:, 1], 2.1, 3.3)))
     # Its light. The mouth is the lamp of the room.
     v.INSIDE.append(('forge', (m['x'] - .14, m['y'] + .02, m['z']), 110, .12)); v.INSIDE.append(('forge', (m['x'] - .22, .34, m['z'] + .02), 26, .10))
     for a, y, k in mouths[1:]:
@@ -232,7 +238,7 @@ def shelves():
         for y in ys:
             m = ((ax + bx) / 2, y, (az + bz) / 2); S.add('table', v.block((.26, .035, L) if face == 'x' else (L, .035, .26), .006, .4, .9, '', int(y * 100), .003).move(m).tint(.62)); u = .12
             while u < L - .06:
-                t = u / L; kind = q.choice(kinds); k = q.uniform(.85, 1.15); vessel(kind, (mix(ax, bx, t) + q.uniform(-.03, .03), y + .018, mix(az, bz, t) + q.uniform(-.03, .03)), q.choice(tints), k, q.randrange(99), 12, handle=kind == 'jug', turn=q.uniform(0, 6)); u += {'bowl': .24, 'jug': .20, 'round': .19}.get(kind, .14) * k + q.uniform(.0, .05)
+                t = u / L; kind = q.choice(kinds); k = q.uniform(.85, 1.15); vessel(kind, (mix(ax, bx, t) + q.uniform(-.03, .03), y + .018, mix(az, bz, t) + q.uniform(-.03, .03)), q.choice(tints), k, q.randrange(99), 10, handle=kind == 'jug', turn=q.uniform(0, 6), rings=8); u += {'bowl': .24, 'jug': .20, 'round': .19}.get(kind, .14) * k + q.uniform(.0, .05)
 
 
 def counter():
@@ -254,7 +260,7 @@ def counter():
                 S.add('table', v.block((.24, .022, b - a), .004, .2, .8, '', 660 + s_ + 9 * r_, .002, along='z').move((rx, yy, (a + b) / 2)).tint(.85))
             row = show[(s_ + r_ * 2) % 4]; n = 4 if s_ else 3; room_ = (b - a - .06) / n
             for i in range(n):
-                kind, tint = row[(i + r_) % 4]; k = {'jug': 1.12, 'bowl': .78, 'round': .92}.get(kind, 1.05) * (1.0 if s_ < 3 else .95); vessel(kind, (rx + (.035 if i % 2 else -.035), yy + (.012 if s_ else .001), a + .03 + room_ * (i + .5)), tint, k, q.randrange(99), 22, handle=kind == 'jug', prunts=8 if kind == 'beaker' else 0, turn=q.uniform(0, 6))
+                kind, tint = row[(i + r_) % 4]; k = {'jug': 1.12, 'bowl': .78, 'round': .92}.get(kind, 1.05) * (1.0 if s_ < 3 else .95); at = (rx + (.035 if i % 2 else -.035), yy + (.012 if s_ else .001), a + .03 + room_ * (i + .5)); SHOWN.append([round(c, 3) for c in (*at, max(r for r, _ in SHAPES[kind]) * k, max(y for _, y in SHAPES[kind]) * k, *tint)]); vessel(kind, at, tint, k, q.randrange(99), 22, handle=kind == 'jug', prunts=8 if kind == 'beaker' else 0, turn=q.uniform(0, 6))
     # What lies between: bottles in a crate with straw, one glass that he drinks from, a cloth, a pair of shears.
     z = 9.28; crate = small('wooden_crate_01', tris=700); put(crate, (x + .02, y, z + .42), (0, .12, 0), .52, .8, 'props2'); q2 = random.Random(3)
     for i in range(5):
@@ -319,15 +325,12 @@ def outside():
 
 
 def parts():
-    """What moves: the flap of the opening, his pipe, and the bird in the window. The glass on the pipe is drawn by the game, because it grows."""
-    wide, tall = OP['z1'] - OP['z0'] + .10, OP['top'] - OP['sill'] - .02
-    flap = [v.block((.034, tall, wide / 11 - .008), .005, .5, 1.0, '', 700 + i, .003, along='y').move((0, -tall / 2, -wide / 2 + wide / 11 * (i + .5))).tint(R.uniform(.62, .9) * V([.98, .92, .82])) for i in range(11)]
-    flap += [v.block((.04, .11, wide - .06), .006, .5, .9, '', 720, .003, along='z').move((.034, y, 0)).tint(.55) for y in (-.25, -tall + .22)]
-    iron = [v.block((.010, .5, .05), .002, .3, .3, '', 1, .001).move((-.022, -.22, a * (wide / 2 - .25))).tint(.5) for a in (-1, 1)]
+    """What moves: the two shutters of the opening, his pipe, and the bird in the window. The glass on the pipe is drawn by the game, because it grows."""
     pipe = [tube([(0, 0, -.62), (0, 0, .2), (0, 0, .78)], lambda t: .0090 if t < .96 else .0125, 8, .3, 16).tint(.85)]
     wood = [tube([(0, 0, -.44), (0, 0, -.05)], .0150, 8, .3, 4).tint(.85)]
-    return {'flap_glass': {'table': flap, 'iron': iron}, 'pipe': {'iron': pipe, 'table': wood}, 'swan': {'glass': [swan(1.32)]}, 'duck': {'glass': [swan(1.25, 'duck', (.62, .80, .52))]}}
+    return {**v.shutters('glass', OP, (.98, .92, .82), 700), 'pipe': {'iron': pipe, 'table': wood}, 'swan': {'glass': [swan(1.32)]}, 'almost': {'glass': [swan(1.25, 'almost', (.52, .78, .46))]}}
 
 
 def build():
     front(); inside(); counter(); sides(); outside()
+    json.dump(SHOWN, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../src/world/square/glass.json'), 'w'))

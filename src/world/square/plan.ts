@@ -70,7 +70,7 @@ export const TREES: readonly { x: number; z: number; r: number }[] = [
   { x: 23, z: 18.4, r: 2.4 },
 ]
 
-/* What is finished: his front door, the well, Bram, Elsa and Marta. */
+/* What is finished: his front door, the well, Bram, Elsa, Marta, Tobias and Rowan. Only the corner of Brother Aldous is still closed. */
 
 /** Everything in the smithy that Bram works at. He stands between the forge and the anvil, and looks out into the square. */
 export const SMITHY = {
@@ -130,6 +130,48 @@ export const INN = {
   trunk: 0.36,
 } as const
 
+/**
+ * Tobias's workshop, open to the square through one wide opening with a counter in it. Behind the counter he works: the furnace stands at
+ * the back, he gathers there, blows in the middle, and rolls the glass on the marver. North of his door is the window with the swan.
+ */
+export const GLASS = {
+  /** The opening in the west wall: from, to, the height of the counter and of the beam above. */
+  opening: { z0: 8.15, z1: 10.75, sill: 0.94, top: 2.5 },
+  counter: { x: 13.56, d: 0.3, top: 0.94 },
+  /** Two racks with coloured glass stand on the counter, one at each end. Between them one talks and buys. */
+  racks: [{ z0: 8.2, z1: 8.78 }, { z0: 10.06, z1: 10.7 }],
+  rack: { x: 13.6, shelves: [1.3, 1.66, 2.02] },
+  /** The furnace: a beehive of clay and stone. Its mouth looks at him. */
+  furnace: { x: 17.35, z: 9.0, r: 0.98, high: 1.95, mouth: { x: 16.44, y: 1.14, z: 9.18, r: 0.17 } },
+  marver: { x: 15.1, z: 10.35, w: 0.34, d: 0.24, top: 0.86 },
+  /** Where finished things cool, and where the pipes lean. */
+  lehr: { x: 16.6, z: 10.35, w: 0.46, d: 0.3, top: 0.92 },
+  pipes: { x: 15.55, z: 7.98 },
+  /** The window with the swan: its middle, half its width, sill and top. */
+  swan: { x: 13.78, z: 5.98, w: 0.42, y0: 1.02, y1: 2.12 },
+  bed: { x0: 12.86, x1: 13.5, z0: 5.32, z1: 6.62 },
+  /** Wood for the furnace, stacked in the gap beside Elsa's house. Nobody can get past it. */
+  wood: { x: 13.95, z0: 3.5, z1: 5.12, high: 1.55 },
+} as const
+
+/**
+ * Rowan's shop. In the opening stands her cutting table, and behind it are shelves with bolts of cloth. She sews on the bench outside when
+ * the light is good, and hangs up what was dyed on the line across the East street. That is why nobody gets through there.
+ */
+export const CLOTH = {
+  opening: { z0: 14.72, z1: 17.28, sill: 0.8, top: 2.42 },
+  table: { x: 14.02, z: 16.0, w: 0.5, d: 1.2, top: 0.88 },
+  /** Bolts on the shelves behind her, coats on two stands. */
+  shelves: { x: 16.25, z0: 14.5, z1: 17.4 },
+  stands: [{ x: 13.02, z: 14.36 }, { x: 13.05, z: 17.62 }],
+  seat: { x: 13.28, z: 19.42, w: 0.44, top: 0.45 },
+  /** The line across the street: where it is tied, and how high. */
+  line: { x: 15.95, z0: 11.0, z1: 14.0, y: 2.06 },
+  /** Her dye vat and the poles with wool, between her house and the inn. */
+  vat: { x: 14.25, z: 20.62, r: 0.46, top: 0.86 },
+  poles: { x: 14.2, z0: 20.05, z1: 22.15, y: 1.82 },
+} as const
+
 /** How much of the sky one sees from a place: all of it in the square, little under the roof of the smithy, half of it under a porch. */
 export function skyAbove(x: number, z: number): number {
   const { x0, x1, z0, z1 } = houseOf('smithy')
@@ -138,7 +180,9 @@ export function skyAbove(x: number, z: number): number {
   const elsa = Math.min(x - porch.x0 + 0.5, porch.x1 + 0.5 - x, porch.z1 + 0.35 - z) * (z > 3.2 ? 1 : 0)
   const inn = houseOf('inn')
   const marta = Math.min(x - inn.x0 + 0.6, inn.x1 + 0.6 - x, z - (inn.z0 - INN.jetty) + 0.55)
-  return 1 - Math.max(0.58 * Math.max(0, Math.min(1, deep / 1.9)), 0.5 * Math.max(0, Math.min(1, elsa / 1.3)), 0.4 * Math.max(0, Math.min(1, marta / 0.9)))
+  // Inside, behind an opening in a wall, there is little of it.
+  const within = Math.max(...[GLASS.opening, CLOTH.opening].map((o) => Math.min(x - 13.35, z - o.z0 + 0.6, o.z1 + 0.6 - z)))
+  return 1 - Math.max(0.62 * Math.max(0, Math.min(1, within / 0.9)), 0.58 * Math.max(0, Math.min(1, deep / 1.9)), 0.5 * Math.max(0, Math.min(1, elsa / 1.3)), 0.4 * Math.max(0, Math.min(1, marta / 0.9)))
 }
 
 /** Lamps outdoors, lit from dusk on. */
@@ -150,6 +194,8 @@ export const LANTERNS: readonly (readonly [number, number, number])[] = [
   [-6.9, 2.3, 14.9],
   [10.3, 2.02, 5.28],
   [10.72, 2.12, 21.3],
+  [13.2, 2.14, 7.92],
+  [13.02, 2.16, 17.92],
 ]
 
 /** The chimneys that smoke: where, how high, and whose. */
@@ -162,11 +208,10 @@ export const CHIMNEYS: readonly { x: number; y: number; z: number; of: HouseId }
 ]
 
 /**
- * Where the way ends, and why. The old stones are out before the doors of Tobias and Rowan, and before the library and the church:
- * there the paviours have stretched their ropes. A cart lies in the lane, and a gate keeps the sheep on the valley road.
+ * Where the way ends, and why. The old stones are out before the library and the church: there the paviours have stretched their ropes.
+ * A cart lies in the lane, a gate keeps the sheep on the valley road, and wet cloth hangs across the East street.
  */
-export const ROPES: readonly { why: 'doors' | 'paving'; line: readonly (readonly [number, number])[] }[] = [
-  { why: 'doors', line: [[13.2, 6.35], [12.55, 8.0], [12.35, 10.6], [12.35, 13.4], [12.45, 16.2], [12.8, 18.9], [13.35, 21.75]] },
+export const ROPES: readonly { why: 'paving'; line: readonly (readonly [number, number])[] }[] = [
   { why: 'paving', line: [[6.0, 21.95], [3.9, 21.0], [1.6, 19.9], [-0.7, 18.6], [-2.4, 17.4], [-3.3, 16.5]] },
 ]
 export const CART = { x: 5.7, z: 1.9 } as const

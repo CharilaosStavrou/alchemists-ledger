@@ -3,7 +3,7 @@ The square: the front of the alchemist's house, the smithy, the well, and what s
 Every position that the game needs too comes from src/world/square/plan.ts, through PLAN, a JSON file made of it:
   node -e "import('./src/world/square/plan.ts').then(m => console.log(JSON.stringify(m)))" > plan.json
 
-What stands near is built stone by stone and beam by beam: this file, and herbalist.py and inn.py for the two houses that one can walk up to.
+What stands near is built stone by stone and beam by beam: this file, and herbalist.py, inn.py, glass.py and tailor.py for the houses that one can walk up to.
 The others have fewer pieces and the same materials.
 """
 import json, math, os, random
@@ -505,10 +505,10 @@ def front_things():
 
 
 def sign(cell, at, turn, hook, axis):
-    """A painted board on chains, hung from a forged arm. cell 0: the flask, 1: horseshoe and hammer, 2: comfrey, 3: the duck."""
+    """A painted board on chains, hung from a forged arm. cell 0: the flask, 1: horseshoe and hammer, 2: comfrey, 3: the duck, 4: the swan, 5: the shears."""
     w = .62
     for s in (-1, 1):
-        q = sheet(3, 3, lambda a, b: ((a - .5) * w, (b - .5) * w, .021 * s), lambda a, b: ((cell + (a if s > 0 else 1 - a)) / 4, b))
+        q = sheet(3, 3, lambda a, b: ((a - .5) * w, (b - .5) * w, .021 * s), lambda a, b: ((cell + (a if s > 0 else 1 - a)) / 6, b))
         q.flip() if q.normals()[5][2] * s < 0 else None
         S.add('sign', q.move(at, (0, turn, 0)))
     r_ = rot(0, turn, 0)
@@ -984,7 +984,7 @@ def well():
 
 
 # ---------------------------------------------------------------- the ground
-WET = [(-1.9, 6.3, 1.1, .5), (1.7, 9.4, .9, .6), (-3.0, 11.2, .55, .85), (3.0, 14.6, .8, .55), (-6.6, 7.3, 1.4, .42), (-1.0, 14.4, .8, .5), (5.9, 10.4, .55, .5), (.8, 5.6, .5, .35), (-2.4, 8.6, .8, .5), (6.0, 6.2, .9, .5), (5.8, 14.9, .5, .45), (9.7, 9.0, 1.0, .5), (10.9, 12.6, .8, .5), (9.4, 14.6, .6, .55), (4.4, 18.0, .9, .5), (9.9, 17.6, .5, .4), (8.9, 21.0, .5, .35)]
+WET = [(-1.9, 6.3, 1.1, .5), (1.7, 9.4, .9, .6), (-3.0, 11.2, .55, .85), (3.0, 14.6, .8, .55), (-6.6, 7.3, 1.4, .42), (-1.0, 14.4, .8, .5), (5.9, 10.4, .55, .5), (.8, 5.6, .5, .35), (-2.4, 8.6, .8, .5), (6.0, 6.2, .9, .5), (5.8, 14.9, .5, .45), (9.7, 9.0, 1.0, .5), (10.9, 12.6, .8, .5), (9.4, 14.6, .6, .55), (4.4, 18.0, .9, .5), (9.9, 17.6, .5, .4), (8.9, 21.0, .5, .35), (12.4, 11.9, .7, .5), (14.5, 12.9, .5, .45), (12.6, 20.7, .5, .4), (11.9, 7.6, .5, .4)]
 
 
 def soft(d, a, b):
@@ -1015,7 +1015,7 @@ def ground():
     One surface for everything underfoot. Its colour says what lies there: red mud, green turf, blue sand. What is left is cobbles.
     The fourth value is how deep a puddle can stand.
     """
-    xs = np.concatenate([np.linspace(-34, -11, 20)[:-1], np.linspace(-11, 13.8, 90)[:-1], np.linspace(13.8, 22, 11)[:-1], np.linspace(22, 46, 12)])
+    xs = np.concatenate([np.linspace(-34, -11, 20)[:-1], np.linspace(-11, 13.8, 90)[:-1], np.linspace(13.8, 17.3, 11)[:-1], np.linspace(17.3, 22, 7)[:-1], np.linspace(22, 46, 12)])
     zs = np.concatenate([np.linspace(-26, -3, 16)[:-1], np.linspace(-3, 3, 14)[:-1], np.linspace(3, 22.4, 71)[:-1], np.linspace(22.4, 31, 11)[:-1], np.linspace(31, 58, 12)])
     X, Z = np.meshgrid(xs, zs)
     n = noise3(np.stack([X.ravel(), 0 * X.ravel(), Z.ravel()], 1), .55, 4, 3).reshape(X.shape); fine = noise3(np.stack([X.ravel(), 0 * X.ravel(), Z.ravel()], 1), 1.7, 3, 9).reshape(X.shape)
@@ -1049,6 +1049,8 @@ def ground():
             beyond = np.where(d < np.abs(side), np.where(s_ < 0, d, -d), beyond); side = np.where(d < np.abs(side), np.where(s_ < 0, d, -d), side)
         sand = np.maximum(sand, soft(beyond + n * .4, .05, .5) * soft(beyond + n * .9, 5.4, 4.4) * in_square)
     # And in the beds of Elsa lies earth.
+    # The floor of Tobias is trodden earth as far as his door, and round the vat nothing has grown for years.
+    k = P['CLOTH']['vat']; mud = np.maximum(mud, soft(np.hypot(X - k['x'] + .4, Z - k['z'] - .2) + n * .3, 1.5, .8) * .9)
     for b_ in P['HERBS']['beds']:
         inside_ = np.minimum(np.minimum(X - b_['x0'] + .25, b_['x1'] + .25 - X), np.minimum(Z - b_['z0'] + .25, b_['z1'] + .25 - Z)); mud = np.maximum(mud, soft(-inside_ + n * .15, .12, -.10) * .95)
     mud, turf = mud * (1 - sand), turf * (1 - sand)
@@ -1127,21 +1129,15 @@ def paving():
         for i in range(n):
             a, t = q.uniform(0, 6.283), math.sqrt(q.random()); k = q.uniform(.13, .21)
             pebble(k * 1.12, (x + math.cos(a) * r_ * t, h * (1 - t ** 1.5) + .05, z + math.sin(a) * r_ * t), q.randrange(9999), 'stone', q.uniform(.55, .85) * V([1, .97, .92]), 2)
-    # In the mouth of the East street, and before the library: heaps of stone and sand, rows that are laid already, a barrow, planks.
-    heap(15.2, 12.9, .95, .62, 80); heap(3.0, 22.2, .85, .5, 60)
-    dome('sandheap', (17.2, 0, 12.2), 1.35, 1.1, .85, 3); dome('sandheap', (-1.2, 0, 20.4), 1.15, 1.0, .7, 5)
-    for (x, z, turn, rows_, cols) in ((13.0, 9.0, 1.50, 3, 9), (13.0, 16.9, 1.56, 3, 9), (.6, 21.2, -.55, 4, 11)):
+    # Before the library: a heap of stone and one of sand, rows that are laid already, a barrow, planks.
+    heap(3.0, 22.2, .85, .5, 60); dome('sandheap', (-1.2, 0, 20.4), 1.15, 1.0, .7, 5)
+    for (x, z, turn, rows_, cols) in ((.6, 21.2, -.55, 4, 11),):
         for i in range(rows_):
             for j in range(cols):
                 k = V([(j + .5 * (i % 2)) * .19, 0, i * .19]) @ rot(0, turn, 0).T
                 p = kit_block((.175, .14, .172), .05, .3, .7, 'd', q.randrange(9999), .008).move((x + k[0], .015 + q.uniform(-.012, .012), z + k[2]), (q.uniform(-.05, .05), turn + q.uniform(-.06, .06), q.uniform(-.05, .05))); S.add('stone', p.tint(q.uniform(.62, .88) * V([1, .96, .9])))
     barrow(.2, 22.6, 2.3)
-    for x, z, t, l in ((13.05, 11.6, 1.45, 2.3), (13.15, 11.8, 1.60, 2.2), (4.6, 22.6, .35, 2.2)):
-        beam((l, .045, .24), (x, .04 + .046 * (t == 1.60), z), (0, t, 0), jag=.006, step=.4, radius=.01, shade=1.1, material='table')
-    # Before both doors on the east side a plank over the sand, for whoever lives there and has a light foot.
-    for h in ('glassblower', 'tailor'):
-        beam((1.5, .05, .30), (HOUSE[h]['x0'] - .62, .05, HOUSE[h]['door']['z']), (0, .04, .015), jag=.006, step=.4, radius=.01, shade=1.0, material='table')
-    S.add('table', tube([(13.35, 0, 14.0), (13.52, 1.35, 13.9)], .02, 7, .4, 6)); S.add('table', lathe([(.085, -.16), (.09, -.15), (.09, .15), (.085, .16)], 14, .4).move((13.36, .13, 14.0)).tint(.7))
+    beam((2.2, .045, .24), (4.6, .04, 22.6), (0, .35, 0), jag=.006, step=.4, radius=.01, shade=1.1, material='table')
     hammer_head((2.2, .40, 22.0), 1.0, .16, .07, .34)
 
 
@@ -1338,12 +1334,10 @@ def arched(wall, u, y, w, h, lit, dark=False):
 
 
 def round_about():
-    neighbour('glassblower', 'wns', stone_floor=True, bays=3, seed=12, lit=.5, gables='ns')
-    neighbour('tailor', 'wn', jetty=.4, bays=3, seed=13, lit=.7)
     neighbour('library', 'ne', stone_floor=True, bays=3, seed=15, lit=.6)
     church()
     for c in P['CHIMNEYS'][2:]:
-        stack(c['x'], c['z'], c['y'] - 3.4, c['y'] - .3, .8, .7, near=c['of'] in ('herbalist', 'inn'), seed=c['x'])
+        stack(c['x'], c['z'], c['y'] - 3.4, c['y'] - .3, .8, .7, near=c['of'] in ('herbalist', 'inn', 'glassblower'), seed=c['x'])
     # Farther out: roofs and trees that close every street.
     for x, z, w, d, e, r_, along, kind, seed in ((26, 22, 7, 6, 3.4, 7.4, 'x', 'thatch', 21), (31, 7.5, 6, 7, 3.4, 7.8, 'z', 'shingle', 22), (12, -17, 7, 6, 3.2, 7.2, 'x', 'thatch', 23), (-14, 33, 7, 6, 3.2, 7.4, 'x', 'thatch', 24), (-3.5, 45, 6, 6, 3.4, 7.6, 'z', 'shingle', 25), (18.5, 35.5, 7, 6, 3.4, 7.8, 'x', 'tile', 26), (20.5, -4.5, 7, 6, 3.6, 7.8, 'x', 'tile', 27), (-13.6, 23.2, 5, 5.4, 2.6, 5.8, 'z', 'thatch', 28)):
         y = float(fall(np.array([x + w / 2]), np.array([z + d / 2]))[0]) - .2
@@ -1375,7 +1369,7 @@ def trees():
         with Placed((0, y - .1, 0)):
             tree(x, z, r_, r_ * q.uniform(2.3, 2.9), int(x * 7 + z), 110, near=False)
     # Grass and weeds along the walls, the gate and the fence.
-    spots = [(-9.0, -.6 + i * .42) for i in range(12)] + [(-4.4, -.4 + i * .5) for i in range(8)] + [(-8.7 + i * .6, -.7) for i in range(7)] + [(-9.0, 8.7), (-9.05, 4.8), (-9.0, 8.1), (-3.2, 16.9), (-3.45, 16.35), (4.35, 3.7), (4.3, 3.1), (-10.2, 8.8), (-7.3, 8.75), (-2.35, 3.9), (-4.35, 4.1), (-.1, 17.0), (-10.0, 8.7), (3.7, 23.2), (5.4, 23.2), (.4, 23.2), (-2.4, 20.4), (6.02, 22.6), (13.5, 7.6), (13.5, 10.2), (13.5, 14.6), (13.5, 19.6), (13.45, 3.7), (15.0, 22.0), (8.2, 17.2), (9.0, 17.7), (8.5, 17.8), (8.9, 17.0)]
+    spots = [(-9.0, -.6 + i * .42) for i in range(12)] + [(-4.4, -.4 + i * .5) for i in range(8)] + [(-8.7 + i * .6, -.7) for i in range(7)] + [(-9.0, 8.7), (-9.05, 4.8), (-9.0, 8.1), (-3.2, 16.9), (-3.45, 16.35), (4.35, 3.7), (4.3, 3.1), (-10.2, 8.8), (-7.3, 8.75), (-2.35, 3.9), (-4.35, 4.1), (-.1, 17.0), (-10.0, 8.7), (3.7, 23.2), (5.4, 23.2), (.4, 23.2), (-2.4, 20.4), (6.02, 22.6), (13.42, 7.95), (13.42, 10.95), (13.45, 13.9), (13.45, 18.85), (13.4, 3.3), (13.9, 11.12), (16.6, 11.14), (14.6, 13.88), (17.2, 13.9), (18.4, 11.2), (18.8, 13.8), (13.5, 20.1), (15.0, 22.0), (8.2, 17.2), (9.0, 17.7), (8.5, 17.8), (8.9, 17.0)]
     for x, z in spots:
         k = q.random(); y = float(fall(np.array([x]), np.array([z]))[0])
         tuft((x + q.uniform(-.12, .12), y, z + q.uniform(-.12, .12)), q.uniform(.3, .5), q.uniform(.2, .42), 'grass' if k < .72 else 'weed', 3, q.uniform(.75, 1.0))
@@ -1386,9 +1380,27 @@ def trees():
         tuft((x, float(fall(np.array([x]), np.array([z]))[0]) - .03, z), q.uniform(.6, 1.1), q.uniform(.4, .8), 'grass', 2, q.uniform(.75, 1.05))
 
 
+def shutters(name, opening, tone, seed):
+    """A shop is closed with two boards as long as its opening. By day the upper one is propped up as a roof, and the lower one hangs down in front. The hinge is at 0. Shut, the upper one hangs from it, and the lower one stands on it."""
+    wide, tall = opening['z1'] - opening['z0'] + .10, (opening['top'] - opening['sill']) / 2 - .01; out = {}
+    for part_, way in (('up', -1), ('low', 1)):
+        n = 4; boards = [block((.034, tall / n - .006, wide), .005, .5, 1.0, '', seed + i + 10 * way, .003, along='z').move((0, way * tall / n * (i + .5), 0)).tint(R.uniform(.64, .92) * V(tone)) for i in range(n)]
+        boards += [block((.030, tall - .06, .10), .006, .4, .9, '', seed + 30, .003, along='y').move((-.032, way * tall / 2, a * wide * .36)).tint(.6) for a in (-1, 0, 1)]
+        iron = [block((.010, tall * .7, .05), .002, .3, .3, '', 1, .001, along='y').move((.022, way * tall * .35, a * (wide / 2 - .25))).tint(.5) for a in (-1, 1)]
+        out[f'shutter_{name}_{part_}'] = {'table': boards, 'iron': iron}
+    return out
+
+
+def narrow_leaf(wide, tall, tone):
+    """A house door of boards. The hinge is at 0, and it opens inward."""
+    n = 5; planks = [block((wide / n - .004, tall - .03, .034), .005, .5, 1.0, '', 900 + i, .003, along='y').move((wide / n * (i + .5), tall / 2, 0)).tint(R.uniform(.60, .82) * V(tone)) for i in range(n)]
+    planks += [block((wide - .06, .11, .034), .006, .5, .9, '', 910, .003).move((wide / 2, y, -.032)).tint(.6) for y in (.40, tall - .36)]
+    return {'table': planks, 'iron': [block((wide * .55, .05, .010), .002, .3, .3, '', 1, .001).move((wide * .28, y, .024)).tint(.5) for y in (.40, tall - .36)] + [tube([(wide - .10, 1.02, .02), (wide - .10, 1.02, .07), (wide - .10, .90, .07), (wide - .10, .90, .02)], .008, 6, .2, 10).tint(.6)]}
+
+
 def loose():
     """What moves: the leaf of the door, the shutters, the upper half of the bellows, his hammer and the iron he works."""
-    import herbalist, inn
+    import glass, herbalist, inn, tailor
     parts = {}
 
     def part(name, pieces):
@@ -1404,6 +1416,10 @@ def loose():
     planks += [block((.035, .11, .56), .006, .4, .9, '', 450, .003, along='z').move((.03, y, -.30)).tint(.55) for y in (.35, 1.6)]
     part('stair_door', {'table': planks, 'iron': [tube([(.03, 1.0, -.52), (.09, 1.0, -.53), (.09, .88, -.53), (.03, .88, -.52)], .008, 6, .2, 10).tint(.6)]})
     part('door_elsa', herbalist.leaf()); part('door_inn', inn.leaf())
+    for name, pieces in {**glass.parts(), **tailor.parts()}.items():
+        part(name, pieces)
+    for name, wide, tall, tone in (('door_glass', 1.0, 2.08, (.96, .90, .82)), ('door_cloth', 1.04, 2.06, (.80, .92, 1.02))):
+        part(name, narrow_leaf(wide, tall, tone))
     H = SM['shutters']; tall = H['y'] - H['low']
     for name, wide in (('shutter_east', (H['east']['z1'] - H['east']['z0']) / 2), ('shutter_north', (H['north']['x1'] - H['north']['x0']) / 2)):
         boards, n = [], round(wide / .24)
@@ -1442,14 +1458,14 @@ def loose():
 
 def build():
     home(); front_things(); lamp(P['LANTERNS'][0], (.62, 2.62, 3.5))
-    import herbalist, inn                                 # they use what stands above, so they come in only here
-    smithy(); herbalist.build(); inn.build(); well(); ground(); paving(); cart(); gate(); round_about(); trees()
+    import glass, herbalist, inn, tailor                  # they use what stands above, so they come in only here
+    smithy(); herbalist.build(); inn.build(); glass.build(); tailor.build(); well(); ground(); paving(); cart(); gate(); round_about(); trees()
     straw(-3.4, 11.2, 1.4, 120, 1); straw(-6.4, 9.3, 1.3, 70, 2); straw(-3.2, 4.3, .8, 60, 3); straw(-7.8, 11.3, 1.0, 50, 4)
     sack((-3.05, 0, 9.75), .19, .52, 21); sack((-2.85, 0, 10.1), .17, .44, 22, turn=1.0)
     parts = loose()
     fixed = S.build(40)
     # What one walks on is lit finely, the land around it more simply.
-    near = lambda q: -11.4 < q[0] < 13.9 and -1.4 < q[2] < 22.7
+    near = lambda q: (-11.4 < q[0] < 13.9 and -1.4 < q[2] < 22.7) or (13.8 < q[0] < 17.2 and 10.9 < q[2] < 14.1)
     p = GROUND[0]; ok = [near(p.v[list(f)].mean(0)) for f in p.f]
     for name, which in (('ground', ok), ('groundfar', [not k for k in ok])):
         q = p.copy(); q.four = p.four; used = sorted({i for f, k in zip(q.f, which) if k for i in f}); q.keep(which); q.four = p.four[used]

@@ -204,9 +204,9 @@ for i, im in enumerate(cells):
     sheet.paste(Image.fromarray(a.astype(np.uint8), 'RGBA'), (PLACE[i][0] * N, PLACE[i][1] * N))
 sheet.save(f'{OUT}/greens.colour.png')
 
-# ---------------------------------------------------------------- four signs, painted long ago
-W, H = 2048, 512
-wood = np.asarray(Image.open(f'{OUT}/table.colour.png').convert('RGB').resize((1024, H)), float) / 255; wood = np.hstack([wood, wood[::-1]])
+# ---------------------------------------------------------------- six signs, painted long ago
+W, H = 3072, 512
+wood = np.asarray(Image.open(f'{OUT}/table.colour.png').convert('RGB').resize((1024, H)), float) / 255; wood = np.hstack([wood, wood[::-1], wood])
 ground = Image.new('L', (W, H), 0); g = ImageDraw.Draw(ground)
 paint = Image.new('RGBA', (W * 2, H * 2), (0, 0, 0, 0)); d = ImageDraw.Draw(paint)
 GOLD, RED, IVORY, INK = (196, 146, 62, 255), (132, 42, 30, 255), (214, 198, 160, 255), (34, 28, 24, 255)
@@ -266,13 +266,37 @@ for x in (232, 292):
 d.rounded_rectangle(((1536 + 338) * 2, 330 * 2, (1536 + 410) * 2, 430 * 2), 12, fill=(168, 160, 150, 255), outline=INK, width=11); d.arc(((1536 + 396) * 2, 346 * 2, (1536 + 446) * 2, 412 * 2), -90, 90, fill=INK, width=14)
 for x in (344, 366, 388, 404):
     d.ellipse(((1536 + x - 16) * 2, 306 * 2, (1536 + x + 16) * 2, 340 * 2), fill=(238, 230, 208, 255), outline=INK, width=5)
+# Tobias: the swan, of course, on dark water, with a star of light on his neck.
+g.rounded_rectangle((2048 + 26, 26, 2048 + 486, 486), 40, fill=255)
+d.rounded_rectangle(((2048 + 44) * 2, 88, (2048 + 468) * 2, 936), 56, outline=GOLD, width=16)
+neck = [(168, 262), (140, 214), (150, 160), (192, 122), (232, 120), (250, 146), (236, 168), (212, 164), (190, 184), (190, 226), (216, 262)]
+swan = [(96, 300), (120, 262), *neck, (260, 252), (322, 226), (380, 196), (420, 176), (404, 236), (410, 276), (376, 324), (312, 354), (214, 360), (140, 344)]
+d.polygon(at(2048, swan), fill=(216, 232, 232, 255)); d.line(at(2048, swan + swan[:1]), fill=INK, width=13, joint='curve')
+d.polygon(at(2048, [(248, 136), (286, 156), (282, 168), (240, 164)]), fill=(204, 112, 48, 255)); d.line(at(2048, [(248, 136), (286, 156), (282, 168), (240, 164)]), fill=INK, width=8, joint='curve'); d.ellipse(((2048 + 222) * 2, 134 * 2, (2048 + 234) * 2, 146 * 2), fill=INK)
+for a, b, c_, e in ((214, 292, 330, 262), (236, 312, 356, 280), (262, 330, 372, 300)):
+    d.line(at(2048, [(a, b), ((a + c_) / 2, b + 6), (c_, e)]), fill=(120, 164, 176, 255), width=10, joint='curve')
+for y, x0_, x1_ in ((376, 92, 420), (402, 120, 392), (426, 160, 350)):
+    d.line(at(2048, [(x0_ + i * (x1_ - x0_) / 16, y + 6 * math.sin(i * 1.4)) for i in range(17)]), fill=(96, 142, 156, 255), width=11, joint='curve')
+for x, y, k in ((166, 178, 22), (404, 118, 24), (348, 150, 13)):
+    d.polygon([((2048 + x + math.sin(i * math.pi / 4) * (k if i % 2 == 0 else k * .3)) * 2, (y - math.cos(i * math.pi / 4) * (k if i % 2 == 0 else k * .3)) * 2) for i in range(8)], fill=(246, 232, 180, 255))
+# Rowan: her shears, open, and a thread that has gone through a needle.
+g.rounded_rectangle((2560 + 26, 26, 2560 + 486, 486), 40, fill=255)
+d.rounded_rectangle(((2560 + 44) * 2, 88, (2560 + 468) * 2, 936), 56, outline=IVORY, width=16)
+for k in (-1, 1):
+    blade = [(256 + k * 6, 318), (256 + k * 34, 300), (256 + k * 84, 150), (256 + k * 88, 100), (256 + k * 60, 140), (256 - k * 4, 286)]
+    d.polygon(at(2560, blade), fill=(176, 176, 178, 255)); d.line(at(2560, blade + blade[:1]), fill=INK, width=9, joint='curve')
+bow = [(256 + math.cos(a) * 62, 384 + math.sin(a) * 52) for a in np.linspace(-2.1, math.pi + 2.1 - math.pi * .0, 30)]
+d.line(at(2560, bow), fill=INK, width=42, joint='curve'); d.line(at(2560, bow), fill=(150, 150, 154, 255), width=26, joint='curve')
+d.line(at(2560, [(120, 420), (150, 330), (110, 250), (150, 180), (118, 116)]), fill=(88, 128, 176, 255), width=12, joint='curve')
+d.line(at(2560, [(392, 420), (412, 116)]), fill=INK, width=17); d.line(at(2560, [(392, 420), (412, 116)]), fill=(206, 200, 186, 255), width=9); d.ellipse(((2560 + 405) * 2, 122 * 2, (2560 + 416) * 2, 152 * 2), fill=INK)
+d.line(at(2560, [(410, 138), (440, 190), (424, 260), (444, 330), (430, 400)]), fill=RED, width=10, joint='curve')
 paint = np.asarray(paint.resize((W, H), Image.LANCZOS), float) / 255
 ground = np.asarray(ground.filter(ImageFilter.GaussianBlur(1)), float)[..., None] / 255
 noise = np.asarray(Image.fromarray((r.random((H // 8, W // 8)) * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC).filter(ImageFilter.GaussianBlur(3)), float) / 255
 fine = np.asarray(Image.fromarray((r.random((H // 2, W // 2)) * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC), float) / 255
 grain = wood @ LUMA; grain = grain / grain.mean()
 worn = np.clip((noise * .75 + fine * .35 + (grain - 1) * .7 - .66) * 6, 0, 1)[..., None]          # weather has taken the paint from the raised grain
-back = np.array([[44, 62, 66], [92, 34, 26], [58, 40, 62], [40, 66, 48]])[np.arange(W) // 512][None] / 255 * (.75 + .3 * grain[..., None])
+back = np.array([[44, 62, 66], [92, 34, 26], [58, 40, 62], [40, 66, 48], [30, 52, 74], [84, 66, 30]])[np.arange(W) // 512][None] / 255 * (.75 + .3 * grain[..., None])
 c = wood * .9 * (1 - ground) + back * ground
 c = c * (1 - paint[..., 3:]) + paint[..., :3] * (.72 + .3 * grain[..., None]) * paint[..., 3:]
 c = c * (1 - worn * .75) + wood * .85 * worn * .75

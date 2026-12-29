@@ -21,44 +21,56 @@ WOAD, PALE, MADDER, ROSE, WELD, WALNUT, GREEN, CREAM = (.050, .125, .30), (.20, 
 DYES = (WOAD, MADDER, WELD, WALNUT, GREEN, CREAM, PALE, ROSE)
 
 
-def both(material, q, inner=.8):
+def back_of(q, inner=.8, by=.003):
+    """The other side of a cloth. It lies a little behind the first, or the two would fight for the same place."""
+    p = q.copy(); p.v = p.v - q.normals() * by; return p.flip().tint(inner)
+
+
+def both(material, q, inner=.8, by=.003):
     """Cloth has two sides."""
-    S.add(material, q); return S.add(material, q.copy().flip().tint(inner))
+    S.add(material, q); return S.add(material, back_of(q, inner, by))
 
 
-def bolt(at, long_, r_, tint, turn=0.0, seed=0, lift=1.0):
+def bolt(at, long_, r_, tint, turn=0.0, seed=0, lift=1.0, fine=True):
     """Cloth on its roll: a flat spiral, with the last turn a little loose."""
-    n = 26
-    p = sheet(n, 7, lambda s, t: ((t - .5) * long_, math.sin(s * math.tau) * r_ * .74 * lift * (1 + .03 * mnoise.noise(Vector((s * 5, t * 3, seed)))), math.cos(s * math.tau) * r_ * (1 + .04 * mnoise.noise(Vector((s * 6, t * 2, seed + 4))))), lambda s, t: (s * r_ * 9, t * long_ * 3), closed_u=True)
-    p.flip() if p.normals()[n * 3 + 6].dot(p.v[n * 3 + 6] * V([0, 1, 1])) < 0 else None
+    n, m, k_ = (26, 7, 5) if fine else (12, 2, 3)
+    p = sheet(n, m, lambda s, t: ((t - .5) * long_, math.sin(s * math.tau) * r_ * .74 * lift * (1 + .03 * mnoise.noise(Vector((s * 5, t * 3, seed)))), math.cos(s * math.tau) * r_ * (1 + .04 * mnoise.noise(Vector((s * 6, t * 2, seed + 4))))), lambda s, t: (s * r_ * 9, t * long_ * 3), closed_u=True)
+    p.flip() if p.normals()[n + 6].dot(p.v[n + 6] * V([0, 1, 1])) < 0 else None
     parts = [p.tint(V(tint)).tint(np.clip(1 + .22 * np.sin(np.arctan2(p.v[:, 1], p.v[:, 2])), .6, 1.2))]
     for e in (-1, 1):
-        c = sheet(n, 5, lambda s, t: (e * long_ / 2, math.sin(s * math.tau) * r_ * .74 * lift * t, math.cos(s * math.tau) * r_ * t), lambda s, t: (s, t), closed_u=True); c.flip() if c.normals()[n * 3][0] * e < 0 else None
+        c = sheet(n, k_, lambda s, t: (e * long_ / 2, math.sin(s * math.tau) * r_ * .74 * lift * t, math.cos(s * math.tau) * r_ * t), lambda s, t: (s, t), closed_u=True); c.flip() if c.normals()[n * 2][0] * e < 0 else None
         ring = np.arange(len(c.v)) // n; parts.append(c.tint(V(tint)).tint(np.where(ring % 2, 1.05, .55)))
+    if not fine:
+        return S.add('bleached', join(parts).move(at, (0, turn, 0)))
     end = sheet(6, 4, lambda s, t: ((s - .5) * long_ * .98, r_ * .70 * lift - .02 * t - .06 * t * t, r_ * (.55 + .62 * t)), lambda s, t: (s * long_ * 3, t * .3)); end.flip() if end.normals()[16][1] < 0 else None; parts.append(end.tint(V(tint) * 1.08))
     return S.add('bleached', join(parts).move(at, (0, turn, 0)))
 
 
 def coat(at, turn, tint, long_=1.05, belt=None, trim=None, sleeves='wide', seed=0, open_=.0):
     """A coat on its stand. Shoulders, folds that fall from a belt, and two sleeves that hang empty."""
-    n = 40; top = 1.44
+    n = 78; top = 1.44; waves = 13
+
     def body(s, t):
-        a = s * math.tau; y = top - t * long_; shoulder = math.sin(min(1, t * 5.2) * math.pi / 2)
-        wide, deep = .205 * shoulder + .03, .115 * shoulder + .035
-        waist = 1 - .16 * math.exp(-((t - .40) / .10) ** 2) if belt else 1
-        flare = 1 + (.62 if belt else .42) * max(0, t - .38) ** 1.1
-        fold = 1 + (.10 * max(0, t - .36) * 1.6) * math.sin(a * 11 + seed + 1.6 * math.sin(a * 2 + t * 2)) + .03 * mnoise.noise(Vector((math.cos(a) * 2, t * 3, seed)))
-        return (math.cos(a) * wide * waist * flare * fold, y + (.012 * math.sin(a * 5 + seed) if t > .97 else 0) - .055 * abs(math.cos(a)) ** 2 * (1 - min(1, t * 6)), math.sin(a) * deep * waist * flare * fold)
+        a = s * math.tau; y = top - t * long_; down = min(1, t * 6.5); shoulder = math.sin(down * math.pi / 2) ** .8
+        wide, deep = .055 + .135 * shoulder, .050 + .062 * shoulder
+        # The cloth lies over the arms of the stand: it falls a little from the neck to the shoulder.
+        y -= .040 * abs(math.cos(a)) ** 1.5 * shoulder * (1 - .6 * min(1, t * 2.2))
+        waist = 1 - .17 * math.exp(-((t - .40) / .11) ** 2) if belt else 1 - .05 * math.exp(-((t - .40) / .16) ** 2)
+        flare = 1 + (.95 if belt else .60) * max(0, t - .38) ** 1.05
+        deepens = min(1, max(0, t - (.41 if belt else .30)) * 2.2)
+        fold = 1 + .085 * deepens * math.sin(a * waves + seed + .8 * math.sin(a * 2 + seed)) * (.7 + .3 * math.sin(a * 3 + seed * 2)) + .02 * mnoise.noise(Vector((math.cos(a) * 2, t * 3, seed)))
+        return (math.cos(a) * wide * waist * flare * fold, y + (.010 * math.sin(a * 5 + seed) if t > .97 else 0), math.sin(a) * deep * waist * flare * fold)
     b = sheet(n, 26, body, lambda s, t: (s * 4, t * long_ * 3), closed_u=True); b.flip() if b.normals()[n * 12].dot(b.v[n * 12] * V([1, 0, 1])) < 0 else None
-    shade = np.clip(1 + .32 * np.sin(np.arctan2(b.v[:, 2], b.v[:, 0]) * 11 + seed) * np.clip((top - b.v[:, 1]) / long_ - .3, 0, 1), .6, 1.25); b.tint(V(tint)).tint(shade)
-    parts = [('bleached', b), ('bleached', b.copy().flip().tint(.45))]
+    ang = np.arctan2(b.v[:, 2] / .11, b.v[:, 0] / .19); b.tint(V(tint)).tint(np.clip(1 + .20 * np.sin(ang * waves + seed + .8 * np.sin(ang * 2 + seed)) * np.clip((top - b.v[:, 1]) / long_ - .40, 0, .5) * 2, .72, 1.2))
+    parts = [('bleached', b), ('bleached', back_of(b, .45, .006))]
     for e in (-1, 1):
-        r0, r1 = (.062, .105) if sleeves == 'wide' else (.058, .046)
-        q = tube([(e * .17, top - .085, 0), (e * .245, top - .20, .012), (e * .272, top - .42, .02), (e * .268, top - (.66 if sleeves == 'wide' else .62), .03)], lambda t: mix(r0, r1, t) * (1 + .05 * math.sin(t * 19)), 14, .2, 20, cap=False)
-        parts += [('bleached', q.tint(V(tint) * .96)), ('bleached', q.copy().flip().tint(.4))]
+        r0, r1 = (.062, .098) if sleeves == 'wide' else (.056, .040)
+        q = tube([(e * .120, top - .062, 0), (e * .182, top - .105, .004), (e * .222, top - .25, .012), (e * .236, top - .45, .022), (e * .232, top - (.68 if sleeves == 'wide' else .63), .036)], lambda t: (r0 * .82 + (r0 * .18) * min(1, t * 5) if t < .2 else mix(r0, r1, (t - .2) / .8)) * (1 + .035 * math.sin(t * 23 + seed)), 16, .2, 22, cap=False)
+        q.v[:, 2] *= .82
+        parts += [('bleached', q.tint(V(tint) * .97)), ('bleached', back_of(q, .4, .005))]
     if trim:                                             # an edge of lambskin down the front, round the neck and the hem
         for t0 in (0.985,):
-            parts.append(('sackcloth', tube([body(i / 40, t0) for i in range(40)], .021, 7, .1, 80, closed=True).tint(V(trim))))
+            parts.append(('sackcloth', tube([body(i / 78, t0) for i in range(78)], .019, 6, .1, 156, closed=True).tint(V(trim))))
         parts.append(('sackcloth', tube([V(body(.25, t)) + V([0, 0, .006]) for t in np.linspace(.05, .97, 14)], .019, 7, .1, 40).tint(V(trim))))
         parts.append(('sackcloth', tube([V(body(i / 20, .035)) for i in range(20)], .021, 7, .1, 40, closed=True).tint(V(trim))))
     else:                                                # buttons, close together, as they wore them
@@ -95,7 +107,7 @@ def front():
                     k = min(R.uniform(.26, .5), x1 - u); k = x1 - u if x1 - (u + k) < .2 else k
                     s_ = stone((k - .014, y1_ - y0_ - .012, .28), (u + k / 2, (y0_ + y1_) / 2, -.09 + R.uniform(-.02, .02)), (0, R.uniform(-.03, .03), 0), cull=.16, step=.15); s_.tint(.60 + .40 * ramp(s_.v[:, 1], 0, .4)); u += k
             v.skin('masonry', x0, x1, 0, .62, step=.45, d=-.03, tint=(.72, .70, .66))
-        v.skin('plaster', -W, W, .56, F1 + .02, tile=1.7, step=.24, tint=WARM, seed=81, holes=[(a, b, .4, OP['top']), (door - dw - .1, door + dw + .1, .4, dh + .1)])
+        v.skin('plaster', -W, W, .56, F1 + .16, tile=1.7, step=.24, tint=WARM, seed=81, holes=[(a, b, .4, OP['top']), (door - dw - .1, door + dw + .1, .4, dh + .1)])
         for x0, x1 in ((-W, a - .1), (b + .1, door - dw - .16), (door + dw + .16, W)):
             v.rail(x0, x1, .64, .15)
         for u in (-W + .1, door - dw - .10, door + dw + .10, W - .1):
@@ -173,9 +185,9 @@ def inside():
                 if dy and high < .30 and q.random() < .3:
                     continue
                 # They lie with their ends to the front, or along the shelf.
-                bolt((x - .02 + q.uniform(-.03, .02), y + .016 + r_ * .74 + dy * r_ * 1.36, z + dz * wide / .74), .36, r_ * q.uniform(.9, 1.04), tints[k % 5], q.uniform(-.05, .05), q.randrange(99))
+                bolt((x - .02 + q.uniform(-.03, .02), y + .016 + r_ * .74 + dy * r_ * 1.36, z + dz * wide / .74), .36, r_ * q.uniform(.9, 1.04), tints[k % 5], q.uniform(-.05, .05), q.randrange(99), fine=False)
     for z, t in ((15.0, WOAD), (15.62, WELD), (16.3, MADDER), (16.95, GREEN)):      # and a few on top, along the shelf
-        bolt((x, 2.40, z), .56, .075, t, math.pi / 2, int(z * 10))
+        bolt((x, 2.40, z), .56, .075, t, math.pi / 2, int(z * 10), fine=False)
     # A stand with the coat that somebody will fetch tomorrow, hats on pegs, a mirror of polished brass.
     coat((15.55, 0, 18.85), -2.2, WOAD, 1.12, belt=(.5, .36, .24), trim=(.92, .88, .8), seed=4)
     v.beam((.06, .10, 1.5), (x1 - .04, 1.78, 18.35), along='z', jag=.005, step=.3, radius=.012)
@@ -217,19 +229,19 @@ def table():
     for i in range(9):                                    # balls of wool
         a, t = q2.uniform(0, 6.28), math.sqrt(q2.random()) * .11; b_ = lathe(smooth_profile([(.0004, -.045), (.034, -.030), (.045, 0), (.034, .030), (.0004, .045)], 10), 12, .06, i, .1); S.add('sackcloth', b_.move((x - .02 + math.cos(a) * t, rim + .02 * (1 - t / .11), z - .55 + math.sin(a) * t), (i, i * 2, 0)).tint(V(DYES[i % len(DYES)]) * 1.9))
     for i in range(5):                                    # what waits below the table
-        bolt((x, .27 + .062 + (.115 if i > 2 else 0), z + .02 + .20 * (i if i < 3 else i - 2.5)), .74, .080, DYES[(i * 3 + 1) % 8], 0, 60 + i)
+        bolt((x, .27 + .062 + (.115 if i > 2 else 0), z + .02 + .20 * (i if i < 3 else i - 2.5)), .74, .080, DYES[(i * 3 + 1) % 8], 0, 60 + i, fine=False)
     # The rod with ribbons, across one end of the opening.
     S.add('table', tube([(13.70, 2.24, OP['z0'] + .03), (13.70, 2.24, OP['z0'] + .92)], .012, 7, .3, 3)); q3 = random.Random(4)
     for i in range(15):
         zz = OP['z0'] + .08 + i * .055; long_ = q3.uniform(.55, 1.0); t = DYES[(i * 3) % 8]; ph = q3.uniform(0, 6)
         for e in (-1, 1):
-            r_ = sheet(1, 14, lambda s, u: (13.70 + e * .013 + .010 * math.sin(u * 7 + ph) * u, 2.252 - u * long_ * (1 if e < 0 else .82), zz + (s - .5) * .022 + .012 * math.sin(u * 5 + ph) * u), lambda s, u: (s * .1, u)); both('bleached', r_.tint(V(t) * 1.1), .9)
+            r_ = sheet(1, 14, lambda s, u: (13.70 + e * .013 + .010 * math.sin(u * 7 + ph) * u, 2.252 - u * long_ * (1 if e < 0 else .82), zz + (s - .5) * .022 + .012 * math.sin(u * 5 + ph) * u), lambda s, u: (s * .1, u)); both('bleached', r_.tint(V(t) * 1.1), .9, .0008)
 
 
 def sides():
     """The coats outside, her bench, the vat, and the wool."""
     A, B = C['stands']; coat((A['x'], 0, A['z']), -1.35, MADDER, 1.16, belt=(.42, .30, .2), trim=(.95, .92, .84), seed=1); coat((B['x'], 0, B['z']), -1.70, WELD, .80, belt=(.5, .36, .24), sleeves='narrow', seed=2)
-    hat((A['x'], 1.60, A['z']), V(WALNUT) * 1.5, 'tall', 5, -1.3); hat((B['x'], 1.62, B['z']), V(GREEN) * 1.6, 'round', 6, -1.6)
+    hat((A['x'], 1.655, A['z']), V(WALNUT) * 1.5, 'brim', 5, -1.3); hat((B['x'], 1.640, B['z']), V(GREEN) * 1.6, 'round', 6, -1.6)
     s = C['seat']
     with Placed((s['x'], 0, s['z']), math.pi / 2):
         bench(2 * s['w'] + .12, .32, s['top'], 84, boards=2, stretcher=False, shade=1.0)
@@ -253,8 +265,8 @@ def sides():
     S.add('table', tube([(x, y, p['z0']), (x, y + .01, (p['z0'] + p['z1']) / 2), (x, y, p['z1'])], .019, 8, .4, 8)); q = random.Random(7)
     for i, t in enumerate((WOAD, WOAD, PALE, MADDER, ROSE, WELD, WELD, GREEN, WALNUT, MADDER, WOAD)):
         zz = mix(p['z0'] + .16, p['z1'] - .18, i / 10); long_ = q.uniform(.42, .54)
-        for j in range(7):                                # the strands of one hank
-            o = (j - 3) * .0085; l = long_ + q.uniform(-.02, .02); S.add('sackcloth', tube([(x - .022 + o * .3, y + .012, zz + o), (x - .040, y - l * .4, zz + o * 1.4 + q.uniform(-.006, .006)), (x - .020, y - l, zz + o * 1.1), (x + .020, y - l, zz + o * 1.1), (x + .040, y - l * .4, zz + o * 1.4), (x + .022, y + .012, zz + o), (x, y + .030, zz + o)], .0068, 5, .05, 22, closed=True).tint(V(t) * q.uniform(1.6, 2.2)))
+        for j in range(5):                                # the strands of one hank
+            o = (j - 2) * .0115; l = long_ + q.uniform(-.02, .02); S.add('sackcloth', tube([(x - .022 + o * .3, y + .012, zz + o), (x - .040, y - l * .4, zz + o * 1.4 + q.uniform(-.006, .006)), (x - .020, y - l, zz + o * 1.1), (x + .020, y - l, zz + o * 1.1), (x + .040, y - l * .4, zz + o * 1.4), (x + .022, y + .012, zz + o), (x, y + .030, zz + o)], .0092, 5, .05, 16, closed=True).tint(V(t) * q.uniform(1.6, 2.2)))
     xx = 14.92
     for i in range(12):
         yy = .10 + i * .10; e = (-1) ** i; S.add('bark', tube([(xx + e * .045 * math.cos(t * 2.3 / .5 * math.pi), yy + .015 * math.sin(t * 9 + i), 19.95 + t * 2.3) for t in np.linspace(0, 1, 20)], .019, 5, .3, 30).tint(1.0))
@@ -274,8 +286,8 @@ def hanging(wide, tall, tint, seed, thick=.012):
     """A cloth over a line: the front, the back, and the fold on top. 0 is the middle of the line. It hangs in soft waves, and the game moves it."""
     parts = []
     for e, l in ((-1, tall), (1, tall * .82)):
-        q = sheet(16, 18, lambda s, t: (e * (thick * .6 + .03 * t) + .030 * math.sin(s * 9 + seed + t * 1.6) * t, .012 * (1 - t) - l * t + .010 * math.sin(s * 7 + seed) * (t > .99), (s - .5) * wide * (1 - .05 * t)), lambda s, t: (s * 3, t * 5)); q.flip() if q.normals()[60][0] * e < 0 else None
-        shade = np.clip(1 + .22 * np.sin((q.v[:, 2] / wide + .5) * 9 + seed + 1.2), .72, 1.25); q.tint(V(tint)).tint(shade); parts += [q, q.copy().flip().tint(.86)]
+        q = sheet(30, 14, lambda s, t: (e * (thick * .6 + .022 * t) + (.034 * math.sin(s * 11 + seed + t * .9) + .012 * math.sin(s * 23 + seed * 2)) * min(1, .25 + t), .012 * (1 - t) - l * t - .035 * math.sin(s * math.pi) * (1 - t) ** 3 + .012 * math.sin(s * 11 + seed) * (t > .99), (s - .5) * wide * (1 - .06 * t)), lambda s, t: (s * 3, t * 5)); q.flip() if q.normals()[60][0] * e < 0 else None
+        q.tint(V(tint)).tint(np.clip(1 + .13 * np.sin((q.v[:, 2] / wide + .5) * 11 + seed + 1.3), .8, 1.15)).tint(1 + .10 * ramp(q.v[:, 1], -l * .5, -l)); parts += [q, back_of(q, .86)]
     return join(parts)
 
 
@@ -284,19 +296,15 @@ def peg(at):
 
 
 def parts():
-    """What moves: the flap, the cloth on the line, a wet cloth in her hands, her shears, her needle, and what she sews."""
-    wide, tall = OP['z1'] - OP['z0'] + .10, OP['top'] - OP['sill'] - .04
-    flap = [v.block((.034, tall, wide / 11 - .008), .005, .5, 1.0, '', 860 + i, .003, along='y').move((0, -tall / 2, -wide / 2 + wide / 11 * (i + .5))).tint(R.uniform(.66, .86) * V([.80, .90, 1.0])) for i in range(11)]
-    flap += [v.block((.04, .11, wide - .06), .006, .5, .9, '', 880, .003, along='z').move((.034, y, 0)).tint(.55) for y in (-.25, -tall + .22)]
-    iron = [v.block((.010, .5, .05), .002, .3, .3, '', 1, .001).move((-.022, -.22, a * (wide / 2 - .25))).tint(.5) for a in (-1, 1)]
-    out = {'flap_cloth': {'table': flap, 'iron': iron}}
+    """What moves: the shutters, the cloth on the line, a wet cloth in her hands, her shears, her needle, and what she sews."""
+    out = v.shutters('cloth', OP, (.80, .90, 1.0), 860)
     sag = lambda z: .04 - .06 * math.cos(z / 2.84 * math.pi)
     lay = [(-.98, .82, 1.50, WOAD, 1), (.94, .86, 1.34, WELD, 3)]
     out['drying'] = {'flutter': [hanging(w, t, c, s).move((0, sag(z), z)) for z, w, t, c, s in lay], 'table': [peg((0, sag(z) + .012, z + e * w * .40)) for z, w, t, c, s in lay for e in (-1, 1)]}
     out['drying_new'] = {'flutter': [hanging(.84, 1.46, MADDER, 2).move((0, sag(-.03), -.03))], 'table': [peg((0, sag(0) + .012, e * .34 - .03)) for e in (-1, 1)]}
     # The wet cloth, held by two corners: 0 is between her hands, it hangs down.
     wet = sheet(12, 14, lambda s, t: ((s - .5) * .62 * (1 - .10 * t), -.70 * t - .05 * math.sin(s * math.pi) * (1 - t), .035 * math.sin(s * 8) * (.3 + t)), lambda s, t: (s * 2, t * 2.4)); wet.flip() if wet.normals()[60][2] < 0 else None
-    out['wet'] = {'bleached': [wet.tint(V(MADDER)), wet.copy().flip().tint(.85)]}
+    out['wet'] = {'bleached': [wet.tint(V(MADDER)), back_of(wet, .85)]}
     # Shears of one piece of steel. The hand closes round the bow at 0, the blades point along z. Two halves, that the game turns against each other.
     def blade(e):
         b_ = sheet(1, 12, lambda s, t: ((e * (.0050 + .012 * (1 - t) ** .5 * s)) , e * .0018, .055 + .155 * t), lambda s, t: (s * .1, t)); edge = join([b_, b_.copy().flip().move((0, e * .0018, 0))])
@@ -304,7 +312,7 @@ def parts():
     out['shears_a'] = {'iron': blade(-1)}; out['shears_b'] = {'iron': blade(1)}
     # What she sews: a sleeve in her lap and up before her eyes. 0 is where her left hand holds it.
     q = sheet(12, 12, lambda s, t: ((s - .5) * (.20 + .10 * t), -.02 - .30 * t + .030 * math.sin(s * 7 + t * 2), .05 * math.sin(t * 3) + .025 * math.cos(s * 9)), lambda s, t: (s, t)); q.flip() if q.normals()[60][2] < 0 else None
-    out['seam'] = {'bleached': [q.tint(V(WOAD)), q.copy().flip().tint(.8)]}
+    out['seam'] = {'bleached': [q.tint(V(WOAD)), back_of(q, .8)]}
     out['needle'] = {'iron': [tube([(0, 0, -.028), (0, 0, .020)], lambda t: .0011 * (1.1 - t), 5, .1, 2).tint(1.4)], 'bleached': [tube([(0, 0, -.026), (.010, -.03, -.05), (.004, -.09, -.06)], .0008, 4, .05, 8, cap=False).tint(V(CREAM))]}
     # A bolt that she carries to the shelf.
     b_ = bolt((0, 0, 0), .62, .078, GREEN, 0, 91); S.parts['bleached'].pop(); out['bolt'] = {'bleached': [b_]}

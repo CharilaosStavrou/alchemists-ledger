@@ -9,10 +9,15 @@ Branch `tobias-rowan`. This file goes away at the end. Do not merge before Harri
   picture or behind a wall are no longer drawn, pieces that stand behind others are skipped (`scripts/sight.mjs`), pieces are drawn from
   near to far, the forge has no shadow map when nobody is close, soft hair only near by, fewer samples for the shadow of the sun.
 
+- **Step 2, in work.** Both houses are modelled (`art/glass.py`, `art/tailor.py`), with ways, solids, shutters, sun through glass, the line
+  with wool, and the daily rounds of both people (`src/world/square/tobias`, `rowan`). Their words are in `src/i18n/east.ts`.
+- **Step 6, in work.** The 20 letters and the rule of the tale (`src/trade/tale.ts`) are written.
+
 ## Next
 
-- **Step 2.** `art/glass.py` and `art/tailor.py` are written and wired into `art/village.py`. Next: look at them
-  (`village_look.py`), correct, bake, pack, publish, then `walk.ts`, doors, flaps, furnace light, cloth on the line.
+- Until the two people exist (`art/tobias.py`, Rowan in `art/woman.py`) the game does not compile on this branch: `Neighbour.tsx` asks for them.
+- Bake, pack and publish the village, run `scripts/sight.mjs`, mount `Shops`, doors, furnace light, sounds.
+- Then the steps as they were asked: people, clothes, glass, story, balance, finish.
 
 ## How to rebuild the art
 
