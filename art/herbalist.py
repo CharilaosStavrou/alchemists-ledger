@@ -34,9 +34,23 @@ def alcove(x, z, way, wide, tall, deep, shelves, seed, floor='table'):
             k = R.uniform(.45, .85); put(pots[R.random() < .4], (x + u, y + .017, b - way * .13), (0, R.uniform(0, 6), 0), k, V([R.uniform(.7, 1.1), R.uniform(.62, .95), R.uniform(.5, .8)])); u += R.uniform(.15, .24)
 
 
-def hearth_glow(x, y, z, way, watts, seed):
-    """A small fire at the back of a room. It is only seen as light, and as a bright place on the floor."""
+def hearth_glow(x, y, z, way, watts, seed, pot=None):
+    """A small fire at the back of a room: a low hearth of field stones, a slab behind it, ash, and embers. pot: where the bottom of a cauldron is, that stands over it on three legs."""
     v.INSIDE.append(('forge', (x, y + .30, z - way * .25), watts, .14))
+    q = random.Random(seed); top = y + .015; high = (top - .04) / 2
+    for course in (0, 1):                                # two courses, their joints never above one another
+        for zz in (-.125, .125):
+            u = -.40
+            while u < .39:
+                k = min(q.uniform(.19, .31), .40 - u); k = .40 - u if .40 - (u + k) < .12 else k
+                stone((k - .012, high - .008, .238), (x + u + k / 2, .04 + high * (course + .5), z + zz + q.uniform(-.008, .008)), (0, q.uniform(-.03, .03), 0), radius=.028, jag=.010, step=.09, seed=q.randrange(9999)).tint(.62 + .22 * course); u += k
+    stone((.74, .46, .085), (x, top + .22, z + way * .235), (way * -.05, 0, 0), radius=.03, jag=.012, step=.10, seed=seed).tint(.42)
+    v.dome('ash', (x, top - .004, z), .27, .17, .030, seed, tint=(.8, .78, .75))
+    if pot:
+        px, py, pz = pot
+        for k in range(3):
+            a = 1.0 + k * 2.094; S.add('iron', tube([(px + math.cos(a) * .15, py + .07, pz + math.sin(a) * .15), (px + math.cos(a) * .185, (py + top) / 2, pz + math.sin(a) * .185), (px + math.cos(a) * .20, top, pz + math.sin(a) * .20)], .010, 6, .2, 6).tint(.5))
+        S.add('iron', tube([(px + math.cos(i / 16 * math.tau) * .155, py + .055, pz + math.sin(i / 16 * math.tau) * .155) for i in range(17)], .009, 6, .2, 32).tint(.5))
     for i in range(16):
         a, t = R.uniform(0, 6.28), math.sqrt(R.random()); v.pebble(R.uniform(.05, .09), (x + math.cos(a) * .20 * t, y + .03 + .05 * (1 - t), z + math.sin(a) * .12 * t), seed + i, 'coal', (max(.05, 1 - t) * R.uniform(.6, 1), R.random(), .5))
 
@@ -76,7 +90,7 @@ def front():
         stone((1.5, .13, .54), (du, -.015, .20), radius=.035, jag=.008, step=.10, skip='d').tint(.92); stone((1.1, .06, .5), (du - .08, -.012, .70), radius=.03, jag=.01, step=.12, skip='d').tint(.85)
     x, z = h['door']['x'], h['z1']
     alcove(x, z - .10, -1, 2 * dw, dh, 1.75, (.92, 1.32, 1.72, 2.08), 900)
-    hearth_glow(x + .62, .30, z - 1.55, -1, 16, 700); v.INSIDE.append(('lamps', (x - .25, 1.85, z - .95), 7, .05))
+    hearth_glow(x + .62, .30, z - 1.55, -1, 16, 700, pot=(x + .62, .46, z - 1.50)); v.INSIDE.append(('lamps', (x - .25, 1.85, z - .95), 7, .05))
     S.add('iron', lathe(smooth_profile([(.001, .01), (.13, .0), (.19, .10), (.17, .22), (.19, .24), (.17, .24), (.15, .2), (.001, .06)], 16), 16, .3).move((x + .62, .46, z - 1.50)).tint(.5))
     for i, dx in enumerate((-.42, -.16, .12, .40)):       # bundles over the threshold, inside
         v.card((x + dx, 2.36, z - .55 - .2 * (i % 2)), .24, -.44, R.uniform(-.5, .5), 0, 'bundle', R.uniform(.7, 1.0))

@@ -159,10 +159,16 @@ def spray(kind, seed):
             else:
                 for k in range(16):                      # feathery leaves
                     t = q.uniform(.15, .95); x, y = x0 + (x1 - x0) * t, n + (y1 - n) * t; b = q.uniform(0, 6.28); l = n * q.uniform(.02, .05); d.line([(x, y), (x + math.cos(b) * l, y + math.sin(b) * l)], fill=green(q.uniform(.7, 1.2)), width=4)
-                r0 = n * q.uniform(.020, .030)
-                for k in range(11):
-                    b = k / 11 * 6.283; d.ellipse((x1 + math.cos(b) * r0 - r0 * .42, y1 + math.sin(b) * r0 * .8 - r0 * .36, x1 + math.cos(b) * r0 + r0 * .42, y1 + math.sin(b) * r0 * .8 + r0 * .36), fill=(226, 222, 206, 255))
-                d.ellipse((x1 - r0 * .55, y1 - r0 * .55, x1 + r0 * .55, y1 + r0 * .5), fill=(212, 160, 44, 255))
+                r0 = n * q.uniform(.020, .030); flat = q.uniform(.55, .95); lean = q.uniform(0, 6.28); tone = q.uniform(.86, 1.04)
+                # Single petals, each in the shade of the next, darker toward the heart. White is only what the light makes of them.
+                for k in range(13):
+                    b = lean + k / 13 * 6.283 + q.normal(0, .06); far = r0 * q.uniform(1.25, 1.5); c_, s_ = math.cos(b), math.sin(b); wide = r0 * .27
+                    for step, colour in ((1.0, (118, 116, 104)), (.86, (176, 173, 160)), (.52, (190, 188, 176))):
+                        t = np.linspace(0, 1, 9); h = np.sin(np.clip(t * .92 + .08, 0, 1) * math.pi) ** .55 * wide * step; o = (.30 + .70 * t) * far
+                        up = np.stack([x1 + c_ * o - s_ * h, y1 + (s_ * o + c_ * h) * flat], 1); dn = np.stack([x1 + c_ * o + s_ * h, y1 + (s_ * o - c_ * h) * flat], 1)
+                        d.polygon([tuple(p) for p in np.vstack([up, dn[::-1]])], fill=tuple(int(v * tone * (.93 if s_ > .2 else 1)) for v in colour) + (255,))
+                for step, colour in ((.56, (124, 84, 22)), (.48, (176, 128, 32)), (.27, (206, 162, 52))):
+                    d.ellipse((x1 - r0 * step, y1 - r0 * step * flat - r0 * .10, x1 + r0 * step, y1 + r0 * step * flat - r0 * .10), fill=colour + (255,))
     return im.resize((N, N), Image.LANCZOS)
 
 

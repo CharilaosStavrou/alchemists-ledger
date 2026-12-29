@@ -189,8 +189,9 @@ vec3 k = bakedLight();
   k *= mix(1.0, shade, 0.7);
 #endif
 #ifdef LEAVES
-  // Light comes through leaves from every side.
-  k.g = max(k.g, 0.36); albedo *= 1.3;
+  // Light comes through leaves from every side. White petals need no help: they get no more of it than a linen cloth, and shine neither in the shade nor at night.
+  float pale = smoothstep(0.16, 0.34, albedo.b);
+  k.g = max(k.g, mix(0.36, 0.08, pale)); albedo = min(albedo * mix(1.3, 1.0, pale), vec3(0.42, 0.41, 0.38));
 #endif
 float open = k.g;
 // Under a roof and in the shade of a wall the eye opens: much of what gets lost on the way in is given back.
@@ -250,10 +251,6 @@ void main() {
     facing = normalize(facing * (gl_FrontFacing ? 1.0 : -1.0) + vec3(0.0, 0.8, 0.0));
   #endif
   vec3 albedo = texel.rgb * vTint.rgb, n = facing;
-  #ifdef LEAVES
-    // Petals let light through, but none is whiter than a limewashed wall. Otherwise a bed of chamomile shines like a lamp.
-    albedo = min(albedo, vec3(0.56, 0.55, 0.52));
-  #endif
   #ifdef SURFACE
     vec3 s = texture2D(surfaceMap, vAt).rgb; shade = s.r; gloss = clamp(s.g * rough, 0.05, 1.0);
     #ifdef METAL

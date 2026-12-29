@@ -115,7 +115,21 @@ def guests():
     if cloak.normals()[21 * 13][1] < 0:
         cloak.flip()
     S.add('cloak', cloak.tint(V([1.5, 1.2, .95]))); S.add('cloak', cloak.copy().flip().tint(.5))
-    hat = lathe(smooth_profile([(.001, .13), (.05, .125), (.085, .09), (.095, .03), (.16, .012), (.20, .018), (.205, .010), (.16, .0), (.09, .012)], 20), 22, .4, 4, .04).move((x + .36, top + .012, bz + .01), (0, 0, .06)); S.add('cloak', hat.tint(V([2.2, 1.5, .9])))
+    # A hat for the fields: a braid of straw, coiled from the crown outward, worn thin at its rim, and a cord to tie it on with.
+    hat = lathe(smooth_profile([(.086, .006), (.140, .002), (.176, -.002), (.186, .003), (.176, .010), (.140, .016), (.104, .024), (.097, .040), (.090, .060), (.074, .080), (.046, .092), (.001, .097)], 70), 44, .16, 4, .06)
+    r_, a_ = np.hypot(hat.v[:, 0], hat.v[:, 2]), np.arctan2(hat.v[:, 2], hat.v[:, 0]); rim = ramp(r_, .10, .185); q_ = random.Random(77)
+    worn = np.array([.5 * math.sin(3 * a + 1.0) + .3 * math.sin(7 * a + 2.2) + .2 * math.sin(17 * a) for a in a_])
+    hat.v[:, 1] += rim * (.016 * np.sin(a_ * 2 + .6) + .008 * np.sin(a_ * 5 + 2)) - .030 * rim * np.clip(np.cos(a_ - .9), 0, 1) ** 3 + .0022 * np.sin((r_ + hat.v[:, 1] * 1.1) / .0115 * math.tau)
+    hat.v[:, [0, 2]] *= (1 + rim * .055 * worn)[:, None]
+    coil = .5 + .5 * np.sin((r_ + hat.v[:, 1] * 1.1) / .0115 * math.tau)
+    S.add('sackcloth', hat.tint(V([1.30, .94, .46])).tint(.62 + .42 * coil).tint(1 - .25 * rim * (.5 + .5 * worn)).move((x + .36, top + .014, bz + .01), (.03, .5, .04)))
+    for i in range(26):                                  # straws that have come loose
+        a, far = q_.uniform(0, math.tau), q_.uniform(.172, .184); p0 = V([x + .36 + math.cos(a) * far, top + .018, bz + .01 + math.sin(a) * far]); b = a + q_.uniform(-.7, .7)
+        S.add('sackcloth', tube([p0, p0 + V([math.cos(b), q_.uniform(-.2, .35), math.sin(b)]) * q_.uniform(.012, .030)], .0011, 4, .2, 2).tint(V([1.5, 1.1, .5])))
+    cord = [(x + .36 + math.cos(i / 20 * math.tau + .4) * .107, top + .046, bz + .01 + math.sin(i / 20 * math.tau + .4) * .107) for i in range(21)]
+    S.add('bark', tube(cord, .0040, 6, .2, 40).tint(.8))
+    for k, long_ in ((0, .17), (1, .22)):                # its two ends, over the edge of the bench
+        S.add('bark', tube([(x + .36 + .02 * k, top + .044, bz + .115), (x + .375 + .03 * k, top + .030, bz + .165), (x + .38 + .035 * k, top + .008, bz + .205), (x + .385 + .03 * k, top - long_ * .6, bz + .215), (x + .38 + .05 * k, top - long_, bz + .212)], .0036, 6, .2, 16).tint(.8))
     S.add('bark', tube([(x + 1.12, .0, z + .52), (x + 1.02, 1.42, z + .30)], .016, 7, .3, 8).tint(1.1)); sack((x + 1.20, 0, z + .36), .14, .34, 66, turn=1.0)
     for a, b, t in ((x - .75, z + .95, .3), (x - .60, z + 1.02, 1.0)):   # a pair of boots that needed air
         S.add('leather', lathe([(.001, 0), (.052, .0), (.055, .03), (.050, .10), (.056, .24), (.050, .24), (.001, .16)], 12, .2, 5, .06).move((a, 0, b)).tint(V([.6, .5, .42]))); S.add('leather', lathe([(.001, 0), (.048, .0), (.052, .025), (.040, .055), (.001, .07)], 12, .2, 6, .05).move((0, 0, 0), (0, 0, 0), (1, 1, 2.0)).move((a, 0, b - .09), (0, 0, 0)).tint(V([.6, .5, .42])))

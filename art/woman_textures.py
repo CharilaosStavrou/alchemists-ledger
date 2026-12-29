@@ -40,6 +40,9 @@ if who:
     tone, deep, rosy = {'elsa': ([.94, .82, .735], .9, .65), 'marta': ([.99, .87, .79], .95, .80)}[NAME]
     c = (g + (skin - g) * (1.05 if NAME == 'elsa' else .88)) * tone
     c *= (1 - lines * deep)[..., None] * (1 + pores * .38)[..., None]
+    # Life in the skin. On Elsa's, which is thin and fair, more than a breath of it looks like patches of paint.
+    if NAME == 'elsa':
+        blotch = .5 + (blur(blotch, 34) - .5) * .5
     c *= 1 + (blotch - .5)[..., None] * [.07, -.08, -.10]
     c *= 1 + rosy * flush[..., None] * [.07, -.22, -.20]
     c = c * (1 - lip[..., None]) + c * [.98, .66, .63] * lip[..., None]
