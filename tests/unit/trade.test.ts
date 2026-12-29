@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FIRST_POTIONS, isTaught, TAUGHT } from '../../src/data/balance'
-import { LETTER_IDS, THINGS, TRADE, type LetterId } from '../../src/data/trade'
+import { LETTER_IDS, thingsOf, TRADE, type LetterId } from '../../src/data/trade'
 import { lateDays, newMorning, writers } from '../../src/trade/mornings'
 import { pointsFor } from '../../src/trade/levels'
 import { billFor } from '../../src/trade/pay'
@@ -143,12 +143,13 @@ describe('mornings', () => {
       read.push(...t.open.filter((o) => o.day === day).map((o) => o.id))
       for (const o of t.open) for (let i = 0; i < o.wants; i++) t = sendTo(t, o.id, { potion: TRADE.letters[o.id].potion, quality: 95 }, noon)!.trade
     }
+    // Tobias and Rowan have a third thread, which they tell first: the one about the two of them.
     const stories = read.filter((id) => !TRADE.letters[id].usual)
     expect(new Set(stories).size).toBe(stories.length)
     for (const who of writers(9)) {
       // Everybody has two threads: one for the old potions, and one for those that Elsa teaches.
-      for (const taught of [false, true]) {
-        const parts = stories.filter((id) => TRADE.letters[id].who === who && isTaught(TRADE.letters[id].potion) === taught).map((id) => LETTER_IDS.indexOf(id))
+      for (const taught of [false, true, 'tale'] as const) {
+        const parts = stories.filter((id) => TRADE.letters[id].who === who && (taught === 'tale' ? TRADE.letters[id].tale === true : !TRADE.letters[id].tale && isTaught(TRADE.letters[id].potion) === taught)).map((id) => LETTER_IDS.indexOf(id))
         expect(parts).toEqual([...parts].sort((a, b) => a - b))
       }
     }
@@ -229,7 +230,7 @@ describe('masterpieces', () => {
   })
 })
 
-describe('the counter of Bram', () => {
+describe('the counters of Bram and Tobias', () => {
   it('sells each thing once, and only for silver that is there', () => {
     const poor = { ...newTrade(), coins: TRADE.things.mortar.price - 1 }
     expect(buy(poor, 'mortar')).toBe(poor)
@@ -238,10 +239,12 @@ describe('the counter of Bram', () => {
     expect(mayBuy(once, 'mortar')).toBe(false)
     expect(buy(once, 'mortar')).toBe(once)
   })
-  it('has six things, each dearer than the one before', () => {
-    const prices = THINGS.map((id) => TRADE.things[id].price)
-    expect(prices).toHaveLength(6)
-    expect(prices).toEqual([...prices].sort((a, b) => a - b))
+  it('have six things and three, each dearer than the one before', () => {
+    for (const [who, n] of [['bram', 6], ['tobias', 3]] as const) {
+      const prices = thingsOf(who).map((id) => TRADE.things[id].price)
+      expect(prices).toHaveLength(n)
+      expect(prices).toEqual([...prices].sort((a, b) => a - b))
+    }
   })
 })
 

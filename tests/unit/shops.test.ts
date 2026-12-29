@@ -260,7 +260,8 @@ describe('saves', () => {
     const trade: Trade = { ...newMorning({ ...newTrade(7), points: pointsFor(5), made: 1, coins: 20, knows: ['comfreyBalm', 'sleepCordial'], stock: { comfreyRoot: 3, honey: 2 } }, 3), rumour: 'marta9' }
     expect(save({ trade }).trade).toEqual(trade)
     const folk = { bram: { talks: 3, heard: ['first'] }, elsa: { talks: 2, heard: ['first', 'firstMore', 'thyme'] }, marta: { talks: 1, heard: ['first', 'gossip'] } } as const
-    expect(save({ folk }).folk).toEqual(folk)
+    // Whoever is not in an older save has not met him yet.
+    expect(save({ folk: { ...strangers(), ...folk } }).folk).toEqual({ ...strangers(), ...folk })
   })
   it('keep what is in the pot, under the lid and in the jar', () => {
     at(11, { knows: [...TAUGHT], stock: { chamomile: 6, valerian: 2, honey: 2 } }, { place: 'workshop' })

@@ -50,6 +50,6 @@ describe('levels', () => {
     expect(pointsOf(100, true)).toBe(175)
   })
   it('promise something only where something comes', () => {
-    expect(Object.keys(TRADE.levels.rewards).map(Number)).toEqual([2, 3, 4, 5, 6, 7])
+    expect(Object.keys(TRADE.levels.rewards).map(Number)).toEqual([2, 3, 4, 5, 6, 7, 8, 13])
   })
 })

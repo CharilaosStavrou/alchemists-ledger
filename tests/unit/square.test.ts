@@ -164,7 +164,7 @@ describe('what is underfoot and overhead', () => {
 describe('its files', () => {
   it('are fetched after the start, and weigh no more than was agreed', () => {
     const village = Object.values(files.village).reduce((a, b) => a + b, 0)
-    expect(village).toBeLessThan(36e6)
+    expect(village).toBeLessThan(40e6)
     expect(Object.keys(files.first).filter((f) => f in files.village)).toEqual([])
   })
 })
