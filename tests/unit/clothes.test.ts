@@ -93,8 +93,9 @@ describe('trying on', () => {
     useGame.setState({ talk: null, station: 'pegs', trade: rich({ clothes: ['red'] }) })
     tryOn('red')
     expect(wornNow(get().trade).robe).toBe('red')
+    // What is not his cannot hang there.
     tryOn('blue')
-    expect(wornNow(get().trade).robe).toBe('robe')
+    expect(wornNow(get().trade).robe).toBe('red')
   })
   it('lets him keep on what he has bought', () => {
     useGame.setState({ trade: rich({ clothes: ['red'] }) })

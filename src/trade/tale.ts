@@ -18,4 +18,13 @@ export function mayCome(t: Pick<Trade, 'past' | 'served'>, id: LetterId): boolea
   return !when || (when === 'after') === together(t)
 }
 /** Letters that tell the story, in their order. They come before what else the two have to say. */
-export const TALE: readonly LetterId[] = LETTER_IDS.filter((id) => TRADE.letters[id].tale)
+export const TALE: readonly LetterId[] = (() => {
+  const out: LetterId[] = []
+  // Some of them were written long before others that now come first.
+  for (let left = LETTER_IDS.filter((id) => TRADE.letters[id].tale); left.length; ) {
+    const next = left.find((id) => !left.includes(TRADE.letters[id].after as LetterId))!
+    out.push(next)
+    left = left.filter((id) => id !== next)
+  }
+  return out
+})()

@@ -80,8 +80,8 @@ function ground(potion: PotionId, skill: Skill, gear: Gear, d: Dice, bottles: nu
   const wrong = d.roll() < skill.miscounts ? (d.roll() < 0.5 ? -1 : 1) : 0
   let portion: Portion = { ingredient, measures: (measures + wrong) * bottles, fineness: 0 }
   if (liquid) return { portion, seconds: 0 }
-  // What he aims at, and the moment his finger needs to leave the key.
-  const aim = clamp((idealGrind[0] + idealGrind[1]) / 2 + d.about() * skill.grain, 0.05, 0.99)
+  // What he aims at, and the moment his finger needs to leave the key. Through the lens he sees where he is, and not only guesses.
+  const aim = clamp((idealGrind[0] + idealGrind[1]) / 2 + d.about() * skill.grain * (gear.lens ? 0.4 : 1), 0.05, 0.99)
   let seconds = 0
   for (; portion.fineness < aim && seconds < 60; seconds += DT) portion = grind(portion, 1, DT, gear)
   for (let t = 0; t < 0.12 + skill.looks * 0.12; t += DT) portion = grind(portion, 1, DT, gear)

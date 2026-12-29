@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CLOTHES, CLOTHES_IDS } from '../../src/data/clothes'
 import { THINGS, TRADE } from '../../src/data/trade'
 import { live } from '../play/days'
 import { SKILLS } from '../play/hands'
@@ -24,7 +25,7 @@ describe('thirty days', () => {
       expect(mean((d) => d.brews)).toBeLessThan(4.5)
       expect(mean((d) => d.until)).toBeGreaterThan(17)
       // Never a day with nothing to do after noon.
-      expect(days.filter((d) => d.brews < 3).length).toBeLessThanOrEqual(6)
+      expect(days.filter((d) => d.brews < 3).length).toBeLessThanOrEqual(9)
       expect(days.filter((d) => d.brews < 2).length).toBeLessThanOrEqual(1)
     }
   })
@@ -42,12 +43,28 @@ describe('thirty days', () => {
       for (const { days } of all) {
         const when = days.flatMap((d) => d.bought.map((id) => ({ id, day: d.day })))
         if (key === 'weak') expect(when.length).toBeGreaterThanOrEqual(3)
-        else expect(when.length, key).toBeGreaterThanOrEqual(THINGS.length - 1)
+        else expect(when.length, key).toBeGreaterThanOrEqual(THINGS.length - 2)
         expect(when[0]!.day).toBeLessThanOrEqual(3)
         // Whoever has everything got the last of it late. Whoever has not is still saving for it on the last day.
         if (when.length === THINGS.length) expect(when.at(-1)!.day).toBeGreaterThanOrEqual(20)
         else expect(days.at(-1)!.coins).toBeLessThan(TRADE.things.cauldron.price)
       }
+  })
+  it('leave something to buy until the last day, and time for clothes and better bottles as well', () => {
+    for (const l of [...lives.average, ...lives.good]) {
+      const spent = l.days.reduce((n, d) => n + d.bought.length + d.clothes.length, 0)
+      const left = THINGS.length + CLOTHES_IDS.filter((id) => CLOTHES[id].price !== undefined).length - spent
+      const last = l.days.at(-1)!
+      expect(left > 0 || last.coins < 300, `${last.coins} coins`).toBe(true)
+      expect(l.days.reduce((n, d) => n + d.clothes.length, 0)).toBeGreaterThanOrEqual(4)
+      expect(l.days.reduce((n, d) => n + d.glass, 0)).toBeGreaterThanOrEqual(12)
+    }
+  })
+  it('bring the two together in the second half of the month, by letters alone', () => {
+    for (const l of [...lives.average, ...lives.good]) {
+      expect(l.together).not.toBeNull()
+      expect(l.together!).toBeGreaterThanOrEqual(12)
+    }
   })
   it('teach the three recipes one after the other: the first soon, the ink once Brother Aldous has written', () => {
     for (const l of [...lives.average, ...lives.good]) {

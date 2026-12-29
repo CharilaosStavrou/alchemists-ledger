@@ -426,7 +426,7 @@ void main() {
   vec3 eye = cameraPosition - vPlace; float far = length(eye); eye /= far;
   vec3 n = normalize(vFacing); n *= dot(n, eye) < 0.0 ? -1.0 : 1.0;
   vec3 k = bakedLight(), tint = vTint.rgb * vTint.rgb * 0.45 + vTint.rgb * 0.55;
-  float nv = clamp(dot(n, eye), 0.0, 1.0), edge = pow(1.0 - nv, 1.6), open = max(k.g, 0.06);
+  float nv = clamp(dot(n, eye), 0.0, 1.0), edge = pow(max(1.0 - nv, 0.0), 1.6), open = max(k.g, 0.06);
   vec3 glowLight = byFurnace() ? furnaceLight : forgeLight, toGlow = normalize((byFurnace() ? ${MOUTH} : vec3(-8.72, 1.0, 12.4)) - vPlace);
   // What comes through: the day, the fire behind it, the lamps, and above all the sun.
   vec3 through = (skyOn(-eye) * 0.55 + skyOn(n) * 0.35) * sqrt(open) + (0.35 * k.r + 0.30 * pow(max(dot(-eye, toGlow), 0.0), 3.0) * smoothstep(0.004, 0.06, k.r)) * glowLight * 1.5 + k.b * lampLight * 0.8;
@@ -440,7 +440,7 @@ void main() {
     vec3 r = reflect(-eye, n); r.y = abs(r.y) + 0.001;
     float f = 0.045 + 0.75 * fifth(1.0 - nv);
     c += seenFrom(vPlace, r, 1.0) * f * clamp(open * 1.4 + 0.08, 0.0, 1.0) + k.r * glowLight * f * 2.2 * smoothstep(0.55, 0.98, dot(r, toGlow)) + k.b * lampLight * f * 1.6;
-    if (sun > 0.0) { vec3 h = normalize(sunFrom + eye); float nh = clamp(dot(n, h), 0.0, 1.0); c += sunLight * sun * (pow(nh, 420.0) * 7.0 + pow(nh, 40.0) * 0.10); }
+    if (sun > 0.0) { vec3 h = normalize(sunFrom + eye); float nh = clamp(dot(n, h), 0.0, 1.0); c += sunLight * sun * (pow(max(nh, 0.0), 420.0) * 7.0 + pow(max(nh, 0.0), 40.0) * 0.10); }
   #endif
   c = inAir(c, far);
   gl_FragColor = vec4(c, body);

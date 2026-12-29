@@ -1,3 +1,4 @@
+import { TALE } from '../../src/trade/tale'
 import { describe, expect, it } from 'vitest'
 import { FIRST_POTIONS, isTaught, TAUGHT } from '../../src/data/balance'
 import { LETTER_IDS, thingsOf, TRADE, type LetterId } from '../../src/data/trade'
@@ -149,7 +150,7 @@ describe('mornings', () => {
     for (const who of writers(9)) {
       // Everybody has two threads: one for the old potions, and one for those that Elsa teaches.
       for (const taught of [false, true, 'tale'] as const) {
-        const parts = stories.filter((id) => TRADE.letters[id].who === who && (taught === 'tale' ? TRADE.letters[id].tale === true : !TRADE.letters[id].tale && isTaught(TRADE.letters[id].potion) === taught)).map((id) => LETTER_IDS.indexOf(id))
+        const parts = stories.filter((id) => TRADE.letters[id].who === who && (taught === 'tale' ? TRADE.letters[id].tale === true : !TRADE.letters[id].tale && isTaught(TRADE.letters[id].potion) === taught)).map((id) => (taught === 'tale' ? TALE : LETTER_IDS).indexOf(id))
         expect(parts).toEqual([...parts].sort((a, b) => a - b))
       }
     }

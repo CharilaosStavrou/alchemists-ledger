@@ -681,17 +681,17 @@ export const letters = {
 
   /* Rowan and the same two glasses, seen from the other side of the counter. */
   rowan31: {
-    letter: 'I must explain something, since you are discreet. I only keep those two small glasses for whoever forgot them. One has to make sure from time to time that they still work. I do it in the evening, behind closed shutters, until the candle is gone. There is a draught. I now have a fever, and it has nothing to do with my eyes, which are perfectly good.',
+    letter: 'I must explain something, since you are discreet. I only keep those two small glasses for whoever forgot them. One has to make sure that they still work. I do it in the evening, behind closed shutters, until the candle is gone. There is a draught. Now I have a fever. My eyes have nothing to do with it. They are perfectly good.',
     thanks: 'The fever is gone. The glasses still work. I have made sure.',
     best: 'I am well, and last night I finished a whole sleeve. It has an inside and an outside. I had always wondered about that.',
   },
   rowan32: {
-    letter: 'I have looked at my blue, through the glasses, only to test them. It is not sky. It was never sky. It is a very good pond. But late last night I saw the right one. It was over there in the furnace light, on a glass that had stopped being fire and was not yet cold. It lasted one breath. Now I know where to look. Please give my woad everything that you have.',
+    letter: 'I have looked at my blue, through the glasses, only to test them. It is not sky. It was never sky. It is a very good pond. But last night I saw the right one, over there in the furnace light, on a glass that was no longer fire and not yet cold. It lasted one breath. Now I know where to look. Give my woad all that you have.',
     thanks: 'It is nearer. I sat on the bench with a thread in each hand, and compared. The glassblower waved. I told him that I was counting the roof tiles.',
     best: 'That is it. It lies in the vat and breathes. I have dyed only one ribbon with it. I was afraid to ask for more.',
   },
   rowan33: {
-    letter: 'I have come to a decision. Whoever forgot two small glasses on my counter must miss them. So I shall put them on, outside, in broad daylight, where he can see them, and he can say something. There is a rivet between the two that has a spot of rust. If one is going to be looked at, one would like to be bright. They also slide. I have a ribbon that would hold them. It is blue.',
+    letter: 'I have decided. Whoever forgot two small glasses on my counter must miss them. So I shall put them on, outside, in broad daylight, and he can say something. The rivet between them has a spot of rust. If one is going to be looked at, one would like to be bright. They also slide. I have a ribbon that would hold them. It is blue.',
     thanks: 'The rivet is clean, and the ribbon holds. Tomorrow, then, if the weather is fine. Or if it is not.',
     best: 'It shines. I have tried them on before the mirror, and I saw who was standing there. She looked quite friendly. Tomorrow, then.',
   },
@@ -721,7 +721,7 @@ export const letters = {
     best: 'All of it sky, from the first ell to the last. He wore it to the well and back, and the whole village found that it needed water.',
   },
   rowan39: {
-    letter: 'Nobody had told me about the stars. I had always taken them for one large pale thing, and thought that people made too much of it. Then somebody took me by the sleeve and out into the square, and there they were, all of them single. I stood there until midnight with my head back, and now it will not come forward again. Balm, please.',
+    letter: 'Nobody had told me about the stars. I had always taken them for one pale thing, and thought that people made too much of it. Then somebody took me by the sleeve and out into the square, and there they were, all of them single. I stood there until midnight with my head back, and now it will not come forward again. Balm, please.',
     thanks: 'My neck is where it was. I have gone out again, but this time I took a chair.',
     best: 'As good as new, and I have used it at once. There is a small one just above your chimney. I thought that you ought to know.',
   },

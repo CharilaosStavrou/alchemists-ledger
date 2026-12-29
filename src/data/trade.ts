@@ -304,7 +304,7 @@ export const TRADE = {
   },
 
   /** When Rowan wears the spectacles: both have written these, and got so many bottles from him. */
-  tale: { who: ['tobias', 'rowan'], last: ['tobias32', 'rowan33'], enough: 6, /** How much sooner than others the two write as long as it is told. */ sooner: 5 } as { who: readonly PersonId[]; last: readonly ('tobias32' | 'rowan33')[]; enough: number; sooner: number },
+  tale: { who: ['tobias', 'rowan'], last: ['tobias32', 'rowan33'], enough: 8, /** How much sooner than others the two write as long as it is told. */ sooner: 4 } as { who: readonly PersonId[]; last: readonly ('tobias32' | 'rowan33')[]; enough: number; sooner: number },
 
   mornings: {
     /** The hour the letters come. */
@@ -353,7 +353,7 @@ export const TRADE = {
     /** A settling jar as tall as an arm. What sinks lies deeper: it may run this much faster, and so much less comes along at the end. */
     tall: { price: 90, clear: 1.35, bottom: 0.45 },
     /** A head of glass on the still. One sees the first drops, and what comes last runs back: the tails begin later, and carry less. */
-    head: { price: 160, tails: 0.03, dirt: 0.88 },
+    head: { price: 160, tails: 0.03, dirt: 0.93 },
   },
   /** Finer bottles: what Tobias asks for one, and how many he gives at once. */
   glass: { clearGlass: { price: 3, count: 3 }, darkGlass: { price: 4, count: 2 } },
