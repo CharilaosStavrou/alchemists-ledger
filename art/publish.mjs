@@ -3,7 +3,7 @@
  * so the loading bar can show real progress. Models are packed on the way, see shut.mjs.
  * What lies in public/art/fine is a finer version of a picture, and is fetched after the game has started.
  * What lies in public/art/village is the square outside. It is fetched while one is in the workshop.
- * usage: node art/publish.mjs <bake folder> <person folder> [<village bake folder> <smith folder> <elsa folder> <marta folder>], with - for what stays as it is
+ * usage: node art/publish.mjs <bake folder> <person folder> [<village bake folder> <smith folder> <elsa folder> <marta folder> <tobias folder> <rowan folder>], with - for what stays as it is
  */
 import { copyFileSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { shut } from './shut.mjs'
@@ -23,7 +23,7 @@ if (village) {
   copyFileSync(`${village}/round.png`, 'public/art/village/round.png')
   copyFileSync(`${village}/light.json`, 'src/world/square/light.json')
 }
-const PEOPLE = ['smith', 'elsa', 'marta']
+const PEOPLE = ['smith', 'elsa', 'marta', 'tobias', 'rowan']
 PEOPLE.forEach((who, i) => {
   if (!people[i]) return
   shut(readFileSync(`${people[i]}/${who}.glb`), `village/${who}.glb`)

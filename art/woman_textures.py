@@ -1,6 +1,6 @@
 """
-Paints the skin of Elsa and Marta, and long hair for both.
-usage: python woman_textures.py <MakeHuman packs> <out> [<elsa or marta> <folder with skin.png, masks.png, marks.png, ao.png>]   Without a name: the hair.
+Paints the skin of Elsa, Marta and Rowan, and long hair for all of them.
+usage: python woman_textures.py <MakeHuman packs> <out> [<elsa, marta or rowan> <folder with skin.png, masks.png, marks.png, ao.png>]   Without a name: the hair.
 """
 import glob, sys
 import numpy as np
@@ -26,7 +26,7 @@ def save(name, a, size=None):
 
 if who:
     NAME, FROM = who
-    r = np.random.default_rng({'elsa': 11, 'marta': 12}[NAME])
+    r = np.random.default_rng({'elsa': 11, 'marta': 12, 'rowan': 13}[NAME])
     cloud = lambda cells, s=9: np.asarray(Image.fromarray((r.random((cells, cells)) * 255).astype(np.uint8)).resize((S, S), Image.BICUBIC).filter(ImageFilter.GaussianBlur(s)), float) / 255
     skin = load(f'{FROM}/skin.png')
     m, k, ao = load(f'{FROM}/masks.png'), load(f'{FROM}/marks.png'), load(f'{FROM}/ao.png')[..., 0]
@@ -37,15 +37,15 @@ if who:
     lines = np.clip(-fine, 0, .2) + np.clip(-broad, 0, .3) * .6
     pores = blur(r.random((S, S)), 1.0) - .5
     blotch = cloud(46)
-    tone, deep, rosy = {'elsa': ([.94, .82, .735], .9, .65), 'marta': ([.99, .87, .79], .95, .80)}[NAME]
+    tone, deep, rosy = {'elsa': ([.94, .82, .735], .9, .65), 'marta': ([.99, .87, .79], .95, .80), 'rowan': ([.93, .83, .755], .75, .60)}[NAME]
     c = (g + (skin - g) * (1.05 if NAME == 'elsa' else .88)) * tone
     c *= (1 - lines * deep)[..., None] * (1 + pores * .38)[..., None]
     # Life in the skin. On Elsa's, which is thin and fair, more than a breath of it looks like patches of paint.
-    if NAME == 'elsa':
+    if NAME != 'marta':
         blotch = .5 + (blur(blotch, 34) - .5) * .5
     c *= 1 + (blotch - .5)[..., None] * [.07, -.08, -.10]
     c *= 1 + rosy * flush[..., None] * [.07, -.22, -.20]
-    c = c * (1 - lip[..., None]) + c * [.98, .66, .63] * lip[..., None]
+    c = c * (1 - lip[..., None]) + c * ([.93, .74, .71] if NAME == 'rowan' else [.98, .66, .63]) * lip[..., None]
     if NAME == 'elsa':
         # Freckles: many small ones, a few larger, none quite round, and they run together where the sun is strongest.
         dots = np.zeros((S, S)); n = 15000
@@ -61,12 +61,13 @@ if who:
                 p = dots[b - 7:b + 8, a - 7:a + 8]; dots[b - 7:b + 8, a - 7:a + 8] = np.maximum(p, spot)
         dots = blur(dots, .7)
         c = c * (1 - (dots * .55)[..., None] * [.42, .62, .78])
-    root = scalp * .45
-    hair = np.array({'elsa': [.42, .24, .15], 'marta': [.55, .50, .46]}[NAME])
+    root = scalp * (.8 if NAME == 'rowan' else .45)
+    hair = np.array({'elsa': [.42, .24, .15], 'marta': [.55, .50, .46], 'rowan': [.085, .055, .042]}[NAME])
     c = c * (1 - root[..., None]) + c * hair * 1.35 * root[..., None]
     c = c * (1 - (brow * .30)[..., None]) + c * hair * 1.3 * (brow * .30)[..., None]
     earth = np.clip(grime * (.35 + 1.1 * cloud(80, 4)) - .18, 0, 1)
-    c = c * (1 - (earth * .55)[..., None]) + np.array([.27, .185, .12]) * (earth * .55)[..., None]
+    stain = np.array([.20, .27, .40] if NAME == 'rowan' else [.27, .185, .12])               # woad does not wash off
+    c = c * (1 - (earth * .55)[..., None]) + stain * (earth * .55)[..., None]
     save(f'{NAME}skin.colour', c)
     h = blur(np.clip(.5 + fine * 1.3 * deep ** .5 + broad * .7 + pores * .055, 0, 1), .8)
     dx, dy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 3.6, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 3.6
@@ -74,7 +75,7 @@ if who:
     save(f'{NAME}skin.normal', n / np.linalg.norm(n, axis=2, keepdims=True) * .5 + .5)
     rough = .62 - flush * (.10 if NAME == 'marta' else .05) + earth * .2 + pores * .26 - lip * .16
     save(f'{NAME}skin.surface', np.dstack([.25 + .75 * ao, np.clip(rough, .3, .95), np.zeros_like(ao)]), S // 2)
-    save(f'{NAME}eye.colour', load(one(f"makehuman_system_assets/eyes/materials/{ {'elsa': 'green', 'marta': 'brown'}[NAME]}_eye.png"), 512, 'RGBA')[..., :3] * [.92, .88, .82])
+    save(f'{NAME}eye.colour', load(one(f"makehuman_system_assets/eyes/materials/{ {'elsa': 'green', 'marta': 'brown', 'rowan': 'brown'}[NAME]}_eye.png"), 512, 'RGBA')[..., :3] * [.92, .88, .82])
     sys.exit()
 
 # Long hair. Above, six broad locks, dense for most of their length. Below on the left ten cells of a few single hairs. Lashes lie below on the right.

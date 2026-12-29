@@ -10,7 +10,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 
 /** Smaller than a finger: not drawn at all from there. */
-const TRIFLES = /lashes|teeth|lacing|iron|coil|buckle/
+const TRIFLES = /lashes|teeth|lacing|iron|coil|buckle|brass|pins|lenses|rag/
 /** Cards of hair cannot be simplified. Every other one is left out instead: from there nobody counts them. */
 const HAIR = /hair|beard/
 

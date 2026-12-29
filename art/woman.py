@@ -1,9 +1,10 @@
 """
-Makes Elsa, the herbalist, and Marta, the innkeeper. usage, inside Blender with MPFB installed: woman.py -- <out folder> <elsa or marta>
+Makes Elsa, the herbalist, Marta, the innkeeper, and Rowan, the tailor. usage, inside Blender with MPFB installed: woman.py -- <out folder> <elsa, marta or rowan>
 Needs MAKEHUMAN, ANIMATIONS, TEX, like smith.py. woman_textures.py paints skin and hair afterwards.
 
-What makes the one or the other stands in WHO. The rest is the same for both, and meant for every woman after them:
+What makes the one or the other stands in WHO. The rest is the same for all of them:
 a shift of linen, a laced bodice, a long skirt that falls from the waist, an apron, a cloth round the hair, and shoes.
+Rowan wears her hair pinned up instead, sleeves of wool that are pinned on, and a tape round her neck. Her spectacles are parts of their own.
 The skirt hangs on bones of its own, COLUMNS round the waist and ROWS below each other. The game lets them swing, see src/world/character/skirt.ts.
 """
 import glob, json, math, os, pickle, sys
@@ -18,7 +19,7 @@ from bl_ext.user_default.mpfb.services.targetservice import TargetService
 from bake_uv import pack
 from drape import Pose, Posed, calm, cut, even_ring, fall, finer, fit, hem, linen, links, loops, off_skin, sewn, together
 from kit import Piece, V, block, join, lathe, mnoise, noise3, rot, sheet, tube
-from people import M, Mover, Skin, begin, blurred, cloth_of, follow, godot, hollow, one, outside, rigid, rounded, scatter, sewn_up, strands, thread, tree_of
+from people import M, Mover, Skin, begin, blurred, cloth_of, flowing, follow, godot, head_of_hair, hollow, one, outside, rigid, rounded, scatter, sewn_up, strands, thread, tree_of
 
 OUT, NAME = sys.argv[sys.argv.index('--') + 1:][:2]
 QUICK = 'QUICK' in os.environ                # no baking, to look at the shape
@@ -77,7 +78,33 @@ WHO = {
         hair=((.42, .37, .33), (.74, .70, .65)), brow=((.36, .29, .24), (.62, .55, .49)),
         thigh=.110, calf=.066,
     ),
+    # Upright and exact: an oval face with a straight nose and a firm mouth, and eyes that are always a little narrowed.
+    'rowan': dict(
+        seed=47,
+        macro=dict(gender=0.0, age=.545, muscle=.52, weight=.43, height=.53, proportions=.66, cupsize=.42, firmness=.58),
+        targets={
+            'head/head-oval': .45, 'head/head-square': .16, 'head/head-fat-decr': .20, 'head/head-scale-vert-incr': .08, 'chin/chin-width-incr': .10, 'chin/chin-prominent-incr': .22, 'chin/chin-bones-incr': .22, 'chin/chin-cleft-incr': .12,
+            'neck/neck-scale-horiz-decr': .28, 'neck/measure-neck-height-incr': .42,
+            'nose/nose-scale-vert-incr': .10, 'nose/nose-width2-decr': .30, 'nose/nose-greek-incr': .25, 'nose/nose-point-width-decr': .30, 'nose/nose-scale-depth-incr': .08, 'nose/nose-flaring-decr': .20,
+            'mouth/mouth-scale-horiz-decr': .05, 'mouth/mouth-lowerlip-volume-incr': .22, 'mouth/mouth-upperlip-volume-incr': .08, 'mouth/mouth-cupidsbow-incr': .30, 'mouth/mouth-angles-up': .10, 'forehead/forehead-scale-vert-incr': .06, 'eyebrows/eyebrows-trans-down': .18, 'eyebrows/eyebrows-angle-up': .30,
+            'torso/measure-shoulder-dist-decr': .08, 'torso/torso-scale-depth-decr': .06, 'torso/measure-waist-circ-decr': .10,
+        },
+        both={'eyes/{}-eye-corner2-up': .22, 'eyes/{}-eye-height2-decr': .16, 'eyes/{}-eye-scale-incr': .16, 'eyes/{}-eye-bag-incr': .10, 'cheek/{}-cheek-bones-incr': .48, 'cheek/{}-cheek-volume-decr': .18,
+              'hands/{}-hand-fingers-length-incr': .38, 'hands/{}-hand-fingers-diameter-decr': .25},
+        uneven={'asym/asym-brown-1-r': .28, 'asym/asym-mouth-1-l': .14, 'asym/asym-nose-1-r': .10, 'asym/asym-jaw-1-l': .10, 'asym/asym-eye-3-r': .12},
+        skin='makehuman_system_assets/skins/young_caucasian_female/*diffuse.png', eye='brown',
+        clips=dict(stand=('Idle_Loop', 5), talk=('Idle_Talking_Loop', 3), walk=('Walk_Formal_Loop', 4), sit=('Sitting_Idle_Loop', 3)),
+        more={},
+        cuff=-.42, shows=.90, roll=False, sleeve=dict(wide=1.2, long=2.4, bend=1.3, cap=.05),
+        neckline=(.046, .034), waist=(.036, .012), hem=.105, flare=.370, gores=13, hem_points=160, smooth=30,
+        apron=(.86, .40), scarf=None,
+        wool=(.262, .128, .172), sleeves=(.200, .098, .130), linen=(.93, .90, .83), apron_tint=(.40, .455, .50), lace=(.78, .60, .28), shoe=(.34, .26, .22),
+        hair=((.050, .030, .022), (.155, .090, .058)), brow=((.050, .032, .024), (.125, .080, .055)),
+        thigh=.084, calf=.054,
+    ),
 }[NAME]
+PINNED = WHO['scarf'] is None                # her hair is pinned up, with nothing round it
+SLIM = NAME != 'marta'
 R = np.random.default_rng(WHO['seed'])
 
 # ---------------------------------------------------------------- the person
@@ -102,8 +129,8 @@ UNITS = {
     'blink': {'eyeBlinkLeft': 1, 'eyeBlinkRight': 1},
     'smile': {'mouthSmileLeft': .80, 'mouthSmileRight': .70, 'cheekSquintLeft': .6, 'cheekSquintRight': .6, 'eyeSquintLeft': .4, 'eyeSquintRight': .4},
     'frown': {'browDownLeft': .8, 'browDownRight': .8, 'mouthPressLeft': .3, 'mouthPressRight': .3},
-    'raise': {'browInnerUp': .45, 'browOuterUpLeft': 1.0, 'browOuterUpRight': .35, 'eyeWideLeft': .2, 'eyeWideRight': .1} if NAME == 'elsa' else {'browInnerUp': .7, 'browOuterUpLeft': .8, 'browOuterUpRight': .8, 'eyeWideLeft': .25, 'eyeWideRight': .25},
-    'open': {'jawOpen': .55, 'mouthLowerDownLeft': .25, 'mouthLowerDownRight': .25} if NAME == 'elsa' else {'jawOpen': .70, 'mouthLowerDownLeft': .3, 'mouthLowerDownRight': .3, 'mouthUpperUpLeft': .2, 'mouthUpperUpRight': .2},
+    'raise': {'browInnerUp': .45, 'browOuterUpLeft': 1.0, 'browOuterUpRight': .35, 'eyeWideLeft': .2, 'eyeWideRight': .1} if SLIM else {'browInnerUp': .7, 'browOuterUpLeft': .8, 'browOuterUpRight': .8, 'eyeWideLeft': .25, 'eyeWideRight': .25},
+    'open': {'jawOpen': .55, 'mouthLowerDownLeft': .25, 'mouthLowerDownRight': .25} if SLIM else {'jawOpen': .70, 'mouthLowerDownLeft': .3, 'mouthLowerDownRight': .3, 'mouthUpperUpLeft': .2, 'mouthUpperUpRight': .2},
     'round': {'mouthFunnel': .5, 'mouthPucker': .5, 'jawOpen': .14},
 }
 for name in sorted({u for parts in UNITS.values() for u in parts}):
@@ -177,6 +204,16 @@ def carriage(clip, bone, G, t):
                 return turn('Y', -side * 3.0) @ G
             if bone.startswith('foot') and clip != 'walk':
                 return turn('Z', -side * (4 if side > 0 else 16)) @ G
+        elif NAME == 'rowan':
+            # Everything about her is upright and close together. Only her head comes forward: she sees better from there.
+            if bone.startswith('spine'):
+                return turn('X', {'spine_01': -1.5, 'spine_02': -2.0, 'spine_03': .5}[bone]) @ G
+            if bone in ('neck_01', 'head') and clip != 'walk':
+                return turn('X', 4.0) @ G
+            if bone.startswith(('thigh', 'calf')) and clip != 'walk':
+                return turn('Y', side * 2.4) @ G
+            if bone.startswith('foot'):
+                return turn('Z', -side * 7) @ G
         else:
             # She leans back against what she carries in front, on two feet that stand apart.
             if bone.startswith('spine'):
@@ -191,7 +228,8 @@ def carriage(clip, bone, G, t):
 LIB1 = glob.glob(f"{os.environ['ANIMATIONS']}/universal_animation_librarystandard/*/Godot/*.glb")[0]
 LIB2 = glob.glob(f"{os.environ['ANIMATIONS']}/universal_animation_library_2standard/*/Unreal-Godot/*.glb")[0]
 move.bring(LIB1, {clip: (new, arms) for new, (clip, arms) in WHO['clips'].items()}, godot, carriage)
-move.bring(LIB2, {clip: (new, arms) for new, (clip, arms) in WHO['more'].items()}, change=carriage)
+if WHO['more']:
+    move.bring(LIB2, {clip: (new, arms) for new, (clip, arms) in WHO['more'].items()}, change=carriage)
 
 # The bones of the skirt come after the clips, which know nothing of them. Where they lie is found out when the skirt has fallen.
 hip = bone_at('pelvis')
@@ -251,16 +289,17 @@ def pick(ok):
 head = pick(is_head)
 # How far the arm shows, seen from the elbow down: above that it is inside the sleeve, thinner, and follows the upper arm alone.
 CUFF = WHO['cuff'] * np.linalg.norm(wrist - elbow)
+SHOWS = WHO.get('shows', WHO['cuff']) * np.linalg.norm(wrist - elbow)            # sleeves of wool go farther down than those of the shift
 c_ = coarse.p.v
 down_c = np.where(np.abs(c_[:, 0]) > shoulder[0], (mirror(c_) - elbow) @ arm_way, -1)
-arms = coarse.copy().only(((coarse.group(FINGERS) > .3) | (down_c > CUFF - .15)) & (np.abs(c_[:, 0]) > shoulder[0] + .03) & (coarse.group('thigh.*|calf.*|foot.*|ball.*') < .3))      # her feet stand as far out as that
+arms = coarse.copy().only(((coarse.group(FINGERS) > .3) | (down_c > SHOWS - .15)) & (np.abs(c_[:, 0]) > shoulder[0] + .03) & (coarse.group('thigh.*|calf.*|foot.*|ball.*') < .3))      # her feet stand as far out as that
 for sx in (-1, 1):
     e_, w_ = elbow * [sx, 1, 1], arm_way * [sx, 1, 1]
     v, mine = arms.p.v, arms.p.v[:, 0] * sx > 0
     up_ = (v - e_) @ w_
-    k = np.clip((CUFF - .030 - up_) / .06, 0, 1) * .55 * mine
+    k = np.clip((SHOWS - .030 - up_) / .06, 0, 1) * .55 * mine
     arms.p.v = v - (v - e_ - np.outer(up_, w_)) * k[:, None]
-    if CUFF < .02:
+    if SHOWS < .02:
         alone = np.zeros_like(arms.w); alone[:, M.bones.index('upperarm_l' if sx > 0 else 'upperarm_r')] = 1
         k = (np.clip((-.02 - up_) / .04, 0, 1) * mine)[:, None]; arms.w = arms.w * (1 - k) + alone * k
 arms.shapes = {}
@@ -361,8 +400,8 @@ for f in shift.p.f:
 shift.p.uv = uv_
 
 # ---------------------------------------------------------------- the bodice: wool, cut to the body and laced in front
-OPEN, YOKE, DROP = .020, (.074 if NAME == 'elsa' else .086), (.036 if NAME == 'elsa' else .030)
-STRAP = shoulder[0] - (.012 if NAME == 'elsa' else .006)
+OPEN, YOKE, DROP = .020, {'elsa': .074, 'marta': .086, 'rowan': .066}[NAME], {'elsa': .036, 'marta': .030, 'rowan': .024}[NAME]
+STRAP = shoulder[0] - {'elsa': .012, 'marta': .006, 'rowan': .004}[NAME]
 
 
 def darned(s):
@@ -407,7 +446,7 @@ def bodice_():
     # It lies close, and between the breasts it is stretched from one side to the other.
     fit(b, trunk, standing, np.full(len(b.p.v), .0095), 12)
     edge = [i for ring in loops(b.p) for i in ring]
-    b.p.v = calm(b.p.v, b.p.f, 10, .5, edge=edge)
+    b.p.v = calm(b.p.v, b.p.f, WHO.get('smooth', 10), .5, edge=edge)
     tree = tree_of(Piece(standing.put(trunk.p.v, trunk.w), trunk.p.f, trunk.p.uv))[0]
     for _ in range(8):
         at, out, far = off_skin(tree, b.p.v)
@@ -473,7 +512,7 @@ def front_at(x, y, out=0.0):
 
 # Cord through eyelets, crossing from side to side.
 top_front = max(y for y in np.linspace(WAIST, neck[1], 60) if front_at(.045, y) is not None)
-rows_ = np.linspace(WAIST + .012, top_front - .012, 8 if NAME == 'elsa' else 7)
+rows_ = np.linspace(WAIST + .012, top_front - .012, {'elsa': 8, 'marta': 7, 'rowan': 10}[NAME])
 half_open = lambda y: .0055 + max(0, y - WAIST) * .085 + .011
 holes = {(j, sx): front_at(sx * half_open(y), y, .004) for j, y in enumerate(rows_) for sx in (-1, 1)}
 cords = []
@@ -584,7 +623,7 @@ def gathered(s):
 
 skirt.w = hang([(i / AROUND, j / DOWN) for j in range(DOWN + 1) for i in range(AROUND)])
 gathered(skirt)
-hemline = follow(hem(grid[-1], .0036), skirt, 4)
+hemline = follow(hem(grid[-1], .0036, WHO.get('hem_points', 64)), skirt, 4)
 
 # ---------------------------------------------------------------- the apron, tied over it
 WIDE, LOW = WHO['apron']
@@ -697,185 +736,243 @@ knot = tube([back_ + V([-.012, 0, -.010]), back_ + V([.012, .001, -.012])], .013
 bow = sewn_up(bow + [knot])
 band_all = Skin.__new__(Skin); band_all.p = join([band, bow]); band_all.w = np.vstack([follow(band, bodice, 6).w, follow(bow, bodice, 30).w])
 
-# ---------------------------------------------------------------- the cloth round her hair
-F_, B_, STAND = WHO['scarf']['front'], WHO['scarf']['back'], WHO['scarf']['stand']
-brow_z, back_z = float(q[(np.abs(q[:, 1] - eye_y - F_) < .012)][:, 2].max()), float(q[np.abs(q[:, 1] - eye_y) < .02][:, 2].min())
-lean_ = V([0, brow_z - back_z, -(F_ - B_)]); lean_ /= np.linalg.norm(lean_)                                   # up, and back
-bun = V([0, eye_y + (.012 if NAME == 'elsa' else -.010), back_z + .004])
-KNOT = V([0, eye_y + B_ + .012, back_z - .012]) if NAME == 'elsa' else V([-.030, eye_y + B_ + .010, back_z - .006])
-
-
-def scarf_():
-    s = body.copy().only((body.group('head') > .5) & (v_[:, 1] > eye_y + B_ - .05))
-    cut(s, V([0, eye_y + F_, brow_z]), -lean_)
-    # Ears and nose are not wrapped one by one: the cloth is a smooth hull over all of it.
-    p = s.p
-    d = p.v - SKULL; r = np.linalg.norm(d, axis=1, keepdims=True); d /= r
-    edge = [i for ring in loops(p) for i in ring]
-    p.v = calm(p.v, p.f, 26, .6, edge=edge)
-    pad = np.exp(-((p.v - bun) ** 2).sum(1) / (.055 ** 2)) * (.030 if NAME == 'elsa' else .036)               # her hair lies in a coil below it
-    crown = np.clip((p.v[:, 1] - eye_y - .03) / .05, 0, 1) * (.003 if NAME == 'elsa' else .004)
-    for _ in range(4):
-        n = p.normals(); at, out, far = off_skin(face_tree, p.v)
-        p.v = p.v + out * np.maximum(STAND - far, 0)[:, None]
-        p.v = calm(p.v, p.f, 2, .5, edge=edge)
-    n = p.normals(); at, out, far = off_skin(face_tree, p.v)
-    p.v = p.v + out * np.maximum(STAND - far, 0)[:, None] + n * (pad + crown)[:, None]
-    # It is drawn together at the knot. From there folds run up over the head.
-    way = p.v - KNOT; far = np.linalg.norm(way, axis=1); way /= np.maximum(far, 1e-6)[:, None]
-    a = np.arctan2(way[:, 0], way[:, 1])
-    fold = np.sin(a * 9 + 2.6 * np.sin(a * 2 + 1) + far * 7) * .6 + np.sin(a * 21 + far * 14) * .28
-    # Above the forehead it is pulled tight from temple to temple, in long shallow pleats.
-    high_ = (p.v - V([0, eye_y + F_, brow_z])) @ lean_
-    side_ = np.arctan2(p.v[:, 0], p.v[:, 2] - SKULL[2])
-    pleat = np.sin(high_ / .0068 + 1.7 * np.sin(side_ * 1.6 + .7) + 1.1 * np.sin(side_ * 3.7)) * np.clip(high_ / .008, 0, 1) * np.exp(-np.maximum(high_ - .02, 0) / .050) * np.clip(1.25 - np.abs(side_) / 2.3, 0, 1)
-    p.v = p.v + p.normals() * (fold * (.0030 + .0062 * np.exp(-far / .080)) + pleat * .0030 + .0028 * noise3(p.v, 18, 2, 4))[:, None]
-    s.w = rigid(p, 'head').w
-    return s
-
-
-scarf = scarf_()
-finer(scarf)
-turn_ = np.arctan2(scarf.p.v[:, 0], scarf.p.v[:, 2] - SKULL[2])
-scarf.p.uv = np.array([(turn_[i] * .10 * 4.5 + (2.827 if turn_[i] < 0 and max(turn_[k] for k in f) - turn_[i] > 3 else 0), scarf.p.v[i][1] * 4.5) for f in scarf.p.f for i in f])
-hull_tree, _ = tree_of(scarf.p)
-
-
-def on_scarf(d, out=0.0):
-    """The cloth in a direction from the middle of her head."""
-    d = V(d) / np.linalg.norm(d); hit = hull_tree.ray_cast(Vector(SKULL + d * .4), Vector(-d), .38)
-    return V(hit[0]) + d * out if hit[0] is not None else None
-
-
-rim = max(loops(scarf.p), key=len)
-pieces = [scarf.p]
-if NAME == 'elsa':
-    pieces.append(hem(scarf.p.v[rim], .0034))
-else:                                                    # folded over twice in front, a hand's breadth wide
-    ring = even_ring(scarf.p.v[rim], 96, 3)
-    # Its cross-section: in from below, over two flat folds, and in again above.
-    line = [(-.002, -.002), (-.0035, .001), (-.002, .0034), (.007, .0044), (.0125, .0040), (.0145, .0024), (.0165, .0044), (.024, .0050), (.030, .0042), (.0335, .0022), (.0345, .0002)]
-
-    def fold_(s, t):
-        i = round(s * 96) % 96; up, out = line[round(t * (len(line) - 1))]
-        o = ring[i]; d = o - SKULL; r = np.linalg.norm(d); d = d / r
-        w = up * (1 + .16 * math.sin(s * math.tau * 3 + 1)) + .0012 * math.sin(s * 41)
-        q0 = d + lean_ * (w / r); hit = on_scarf(q0)
-        base = hit if hit is not None and up > .001 else o + lean_ * w
-        n_ = V([d[0], d[1] * .4, d[2]]); n_ /= np.linalg.norm(n_)
-        return base + n_ * (out * (1 + .14 * math.sin(s * 53 + t * 3)))
-    b_ = sheet(96, len(line) - 1, fold_, lambda s, t: (s * 2.8, t * .30), closed_u=True)
-    if b_.normals()[96 * 5].dot(b_.v[96 * 5] - SKULL) < 0:
-        b_.flip()
-    b_.v = calm(b_.v, b_.f, 1, .3); pieces.append(b_)
-# The knot, and the ends that hang from it.
-kx = V([1, 0, 0])
-pieces.append(tube([KNOT + V([-.017, .003, -.004]), KNOT + V([0, .008, -.017]), KNOT + V([.017, .002, -.004])], lambda t: .0085 + .0045 * math.sin(t * math.pi), 9, .1, 9))
-pieces.append(tube([KNOT + V([.003, .017, -.006]), KNOT + V([.001, .002, -.021]), KNOT + V([-.003, -.017, -.008])], lambda t: .0075 + .003 * math.sin(t * math.pi), 9, .1, 9))
-ends = ((-.30, .165, .050), (.34, .135, .046)) if NAME == 'elsa' else ((-.16, .150, .078), (.42, .120, .070))
-for lean_x, long_, w0 in ends:
-    def tail(s, t, lean_x=lean_x, long_=long_, w0=w0):
-        w = w0 * (.34 + .66 * min(1, t * 1.9)) * (1 - .25 * t * (s > .5))
-        b = (s - .5) * w
-        ripple = .0075 * math.sin(s * 9 + t * 3 + lean_x * 7) * min(1, t * 2.5)
-        return KNOT + V([lean_x * long_ * t + b * math.cos(lean_x), -.010 - long_ * t * (.96 - .08 * s) + b * math.sin(lean_x) * .5, -.012 - .020 * math.sin(min(1, t * 1.4) * 1.57) + ripple - .010 * t])
-    c = sheet(8, 12, tail, lambda s, t: (s * w0 * 6, t * long_ * 6))
-    ring_ = list(range(9)) + [9 * j + 8 for j in range(1, 13)] + [12 * 9 + i for i in range(7, -1, -1)] + [9 * j for j in range(11, 0, -1)]
-    pieces += cloth_of(c if c.normals()[60][2] < 0 else c.flip(), .0022, ring_)
-scarf_all = rigid(sewn_up(pieces), 'head')
-low_end = np.clip((KNOT[1] - .03 - scarf_all.p.v[:, 1]) / .12, 0, 1) * (scarf_all.p.v[:, 2] < KNOT[2] + .02) * .55
-scarf_all.w[:, M.bones.index('head')] = 1 - low_end; scarf_all.w[:, M.bones.index('neck_01')] = low_end
-
-# ---------------------------------------------------------------- hair: drawn back under the cloth, a few strands that escaped, and the coil below it
+# ---------------------------------------------------------------- the cloth round her hair, and the hair: drawn back under it, a few strands that escaped, and the coil below
 STRANDS, SINGLE = (0, .505, 1, 1), (0, .004, .5, .495)
-scarf_tree, _ = tree_of(scarf_all.p)
-ear_z = float(ear_mid[2])
-stands_off = (np.abs(q[:, 0]) > .050) & (q[:, 2] < ear_z + .045) | (q[:, 2] < ear_z)                      # beside the ear and at the nape one sees under the cloth
-covered = np.array([1.0 if scarf_tree.ray_cast(Vector(v + n * .0005), Vector(n), .011 if o else .06)[0] is not None else 0.0 for v, n, o in zip(q, n_head, stands_off)])
-low_ = eye_y - .016 - .060 * np.clip((ear_z + .004 - q[:, 2]) / .02, 0, 1)                                # behind the ear it grows farther down
-bare = np.clip(scalp * 1.6 - .15, 0, 1)
-near_rim = np.array([np.min(np.linalg.norm(scarf.p.v[rim] - v, axis=1)) for v in q])
-# Only where skin shows: from there each hair runs up into the cloth. What grows below it nobody sees.
-grows = bare * (near_rim < .056) * (covered < .5) * (q[:, 1] > low_) * ~head.ear
-begins = np.clip(bare * (1 - bare) * 4, 0, 1) * (near_rim < .066) * (covered < .5) * (q[:, 1] > low_ - .010) * ~head.ear
-ragged = lambda n: np.clip(R.gamma(9, 1 / 9, n), .5, 1.6)
-
-
-RIM_ = even_ring(scarf.p.v[rim], 240, 2)
-
-
-def back_way(at, nn, wild=.25):
-    """Along the skin, back and under the cloth, where the comb went. There every hair ends unseen. Also says how far that is."""
-    side = np.clip((np.abs(at[:, 0]) - .030) / .025, 0, 1)
-    # Straight up from the forehead. Beside it, to where the cloth lies over the ear. At the nape, up again.
-    side = side * np.clip((at[:, 2] - ear_z + .030) / .03, .25, 1)
-    goal = np.array([RIM_[np.argmin(np.linalg.norm(RIM_ - v, axis=1) - .62 * k * (v[2] - RIM_[:, 2]))] for v, k in zip(at, side)])
-    way = goal - at; far = np.linalg.norm(way, axis=1)
-    way /= np.maximum(far, 1e-4)[:, None]
-    way -= nn * (way * nn).sum(1, keepdims=True); way /= np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-6)
-    lean = np.stack([noise3(at, 48, 2, 2), noise3(at, 48, 2, 3), noise3(at, 48, 2, 4)], 1)
-    return way + lean * wild, np.clip(far + .016, .026, .085)
-
-
-def coat(where, count, wide, long_, steps, up, bend, box, cells, tint, **more):
-    if where.max() <= 0:
-        return None
-    at, nn, tri, k = scatter(head.p, where + 1e-9, count, R)
-    ok = (where[tri] * k).sum(1) > .10; at, nn = at[ok], nn[ok]
-    nn = nn / np.linalg.norm(nn, axis=1, keepdims=True)
-    way, far = back_way(at, nn, more.pop('wild', .25))
-    piece, who = strands(at, nn, way + nn * up, (far if long_ is None else long_) * (ragged(len(at)) if long_ else R.uniform(.95, 1.2, len(at))), R, wide, steps, bend=bend, tint=tint, box=box, cells=cells, **more)
-    piece.soft = rounded(piece, who, at, nn, SKULL, .4)
-    return piece
-
-
 HAIR = WHO['hair']
-dark = tuple(tuple(c * .62 for c in t) for t in HAIR)
-coats = [
-    coat(grows, 820, (.011, .017), None, 4, .03, .0, STRANDS, 6, dark, curl=.05, root=.9, wild=.12, thin=.2),
-    coat(grows, 1250, (.007, .011), None, 5, .08, .0, STRANDS, 6, HAIR, curl=.08, root=.85, wild=.16, thin=.25),
-    coat(grows, 360, (.0020, .0034), None, 5, .13, .03, SINGLE, 10, HAIR, curl=.25, root=.9, wild=.30),
-    # Where it begins it is thin: fine single hairs, so that there is no edge.
-    coat(begins, 760, (.0016, .0028), .026, 3, .05, .0, SINGLE, 10, HAIR, curl=.12, root=1.0, wild=.22, dip=.0004),
-]
-# A few hairs are never caught by any cloth: they fall over temple and forehead.
-loose = []
-for sx in (-1, 1):
-    for _ in range(26 if NAME == 'elsa' else 14):
-        x0 = sx * R.uniform(.022, .064)
-        for y0 in np.linspace(eye_y + F_ + .03, eye_y, 40):
-            hit = face_tree.ray_cast(Vector((x0 * 1.02, y0, .5)), Vector((0, 0, -1)))
-            if hit[0] is not None and scarf_tree.ray_cast(Vector((x0 * 1.02, y0, .5)), Vector((0, 0, -1)))[0] is None:
-                loose.append((V(hit[0]) + V([0, .004, 0]), V(hit[1]), V([sx * R.uniform(.35, .9), -1.0, .10 + R.uniform(0, .3)])))
-                break
-if loose:
+ear_z = float(ear_mid[2])
+if not PINNED:
+    F_, B_, STAND = WHO['scarf']['front'], WHO['scarf']['back'], WHO['scarf']['stand']
+    brow_z, back_z = float(q[(np.abs(q[:, 1] - eye_y - F_) < .012)][:, 2].max()), float(q[np.abs(q[:, 1] - eye_y) < .02][:, 2].min())
+    lean_ = V([0, brow_z - back_z, -(F_ - B_)]); lean_ /= np.linalg.norm(lean_)                                   # up, and back
+    bun = V([0, eye_y + (.012 if NAME == 'elsa' else -.010), back_z + .004])
+    KNOT = V([0, eye_y + B_ + .012, back_z - .012]) if NAME == 'elsa' else V([-.030, eye_y + B_ + .010, back_z - .006])
+
+
+    def scarf_():
+        s = body.copy().only((body.group('head') > .5) & (v_[:, 1] > eye_y + B_ - .05))
+        cut(s, V([0, eye_y + F_, brow_z]), -lean_)
+        # Ears and nose are not wrapped one by one: the cloth is a smooth hull over all of it.
+        p = s.p
+        d = p.v - SKULL; r = np.linalg.norm(d, axis=1, keepdims=True); d /= r
+        edge = [i for ring in loops(p) for i in ring]
+        p.v = calm(p.v, p.f, 26, .6, edge=edge)
+        pad = np.exp(-((p.v - bun) ** 2).sum(1) / (.055 ** 2)) * (.030 if NAME == 'elsa' else .036)               # her hair lies in a coil below it
+        crown = np.clip((p.v[:, 1] - eye_y - .03) / .05, 0, 1) * (.003 if NAME == 'elsa' else .004)
+        for _ in range(4):
+            n = p.normals(); at, out, far = off_skin(face_tree, p.v)
+            p.v = p.v + out * np.maximum(STAND - far, 0)[:, None]
+            p.v = calm(p.v, p.f, 2, .5, edge=edge)
+        n = p.normals(); at, out, far = off_skin(face_tree, p.v)
+        p.v = p.v + out * np.maximum(STAND - far, 0)[:, None] + n * (pad + crown)[:, None]
+        # It is drawn together at the knot. From there folds run up over the head.
+        way = p.v - KNOT; far = np.linalg.norm(way, axis=1); way /= np.maximum(far, 1e-6)[:, None]
+        a = np.arctan2(way[:, 0], way[:, 1])
+        fold = np.sin(a * 9 + 2.6 * np.sin(a * 2 + 1) + far * 7) * .6 + np.sin(a * 21 + far * 14) * .28
+        # Above the forehead it is pulled tight from temple to temple, in long shallow pleats.
+        high_ = (p.v - V([0, eye_y + F_, brow_z])) @ lean_
+        side_ = np.arctan2(p.v[:, 0], p.v[:, 2] - SKULL[2])
+        pleat = np.sin(high_ / .0068 + 1.7 * np.sin(side_ * 1.6 + .7) + 1.1 * np.sin(side_ * 3.7)) * np.clip(high_ / .008, 0, 1) * np.exp(-np.maximum(high_ - .02, 0) / .050) * np.clip(1.25 - np.abs(side_) / 2.3, 0, 1)
+        p.v = p.v + p.normals() * (fold * (.0030 + .0062 * np.exp(-far / .080)) + pleat * .0030 + .0028 * noise3(p.v, 18, 2, 4))[:, None]
+        s.w = rigid(p, 'head').w
+        return s
+
+
+    scarf = scarf_()
+    finer(scarf)
+    turn_ = np.arctan2(scarf.p.v[:, 0], scarf.p.v[:, 2] - SKULL[2])
+    scarf.p.uv = np.array([(turn_[i] * .10 * 4.5 + (2.827 if turn_[i] < 0 and max(turn_[k] for k in f) - turn_[i] > 3 else 0), scarf.p.v[i][1] * 4.5) for f in scarf.p.f for i in f])
+    hull_tree, _ = tree_of(scarf.p)
+
+
+    def on_scarf(d, out=0.0):
+        """The cloth in a direction from the middle of her head."""
+        d = V(d) / np.linalg.norm(d); hit = hull_tree.ray_cast(Vector(SKULL + d * .4), Vector(-d), .38)
+        return V(hit[0]) + d * out if hit[0] is not None else None
+
+
+    rim = max(loops(scarf.p), key=len)
+    pieces = [scarf.p]
+    if NAME == 'elsa':
+        pieces.append(hem(scarf.p.v[rim], .0034))
+    else:                                                    # folded over twice in front, a hand's breadth wide
+        ring = even_ring(scarf.p.v[rim], 96, 3)
+        # Its cross-section: in from below, over two flat folds, and in again above.
+        line = [(-.002, -.002), (-.0035, .001), (-.002, .0034), (.007, .0044), (.0125, .0040), (.0145, .0024), (.0165, .0044), (.024, .0050), (.030, .0042), (.0335, .0022), (.0345, .0002)]
+
+        def fold_(s, t):
+            i = round(s * 96) % 96; up, out = line[round(t * (len(line) - 1))]
+            o = ring[i]; d = o - SKULL; r = np.linalg.norm(d); d = d / r
+            w = up * (1 + .16 * math.sin(s * math.tau * 3 + 1)) + .0012 * math.sin(s * 41)
+            q0 = d + lean_ * (w / r); hit = on_scarf(q0)
+            base = hit if hit is not None and up > .001 else o + lean_ * w
+            n_ = V([d[0], d[1] * .4, d[2]]); n_ /= np.linalg.norm(n_)
+            return base + n_ * (out * (1 + .14 * math.sin(s * 53 + t * 3)))
+        b_ = sheet(96, len(line) - 1, fold_, lambda s, t: (s * 2.8, t * .30), closed_u=True)
+        if b_.normals()[96 * 5].dot(b_.v[96 * 5] - SKULL) < 0:
+            b_.flip()
+        b_.v = calm(b_.v, b_.f, 1, .3); pieces.append(b_)
+    # The knot, and the ends that hang from it.
+    kx = V([1, 0, 0])
+    pieces.append(tube([KNOT + V([-.017, .003, -.004]), KNOT + V([0, .008, -.017]), KNOT + V([.017, .002, -.004])], lambda t: .0085 + .0045 * math.sin(t * math.pi), 9, .1, 9))
+    pieces.append(tube([KNOT + V([.003, .017, -.006]), KNOT + V([.001, .002, -.021]), KNOT + V([-.003, -.017, -.008])], lambda t: .0075 + .003 * math.sin(t * math.pi), 9, .1, 9))
+    ends = ((-.30, .165, .050), (.34, .135, .046)) if NAME == 'elsa' else ((-.16, .150, .078), (.42, .120, .070))
+    for lean_x, long_, w0 in ends:
+        def tail(s, t, lean_x=lean_x, long_=long_, w0=w0):
+            w = w0 * (.34 + .66 * min(1, t * 1.9)) * (1 - .25 * t * (s > .5))
+            b = (s - .5) * w
+            ripple = .0075 * math.sin(s * 9 + t * 3 + lean_x * 7) * min(1, t * 2.5)
+            return KNOT + V([lean_x * long_ * t + b * math.cos(lean_x), -.010 - long_ * t * (.96 - .08 * s) + b * math.sin(lean_x) * .5, -.012 - .020 * math.sin(min(1, t * 1.4) * 1.57) + ripple - .010 * t])
+        c = sheet(8, 12, tail, lambda s, t: (s * w0 * 6, t * long_ * 6))
+        ring_ = list(range(9)) + [9 * j + 8 for j in range(1, 13)] + [12 * 9 + i for i in range(7, -1, -1)] + [9 * j for j in range(11, 0, -1)]
+        pieces += cloth_of(c if c.normals()[60][2] < 0 else c.flip(), .0022, ring_)
+    scarf_all = rigid(sewn_up(pieces), 'head')
+    low_end = np.clip((KNOT[1] - .03 - scarf_all.p.v[:, 1]) / .12, 0, 1) * (scarf_all.p.v[:, 2] < KNOT[2] + .02) * .55
+    scarf_all.w[:, M.bones.index('head')] = 1 - low_end; scarf_all.w[:, M.bones.index('neck_01')] = low_end
+    scarf_tree, _ = tree_of(scarf_all.p)
+    stands_off = (np.abs(q[:, 0]) > .050) & (q[:, 2] < ear_z + .045) | (q[:, 2] < ear_z)                      # beside the ear and at the nape one sees under the cloth
+    covered = np.array([1.0 if scarf_tree.ray_cast(Vector(v + n * .0005), Vector(n), .011 if o else .06)[0] is not None else 0.0 for v, n, o in zip(q, n_head, stands_off)])
+    low_ = eye_y - .016 - .060 * np.clip((ear_z + .004 - q[:, 2]) / .02, 0, 1)                                # behind the ear it grows farther down
+    bare = np.clip(scalp * 1.6 - .15, 0, 1)
+    near_rim = np.array([np.min(np.linalg.norm(scarf.p.v[rim] - v, axis=1)) for v in q])
+    # Only where skin shows: from there each hair runs up into the cloth. What grows below it nobody sees.
+    grows = bare * (near_rim < .056) * (covered < .5) * (q[:, 1] > low_) * ~head.ear
+    begins = np.clip(bare * (1 - bare) * 4, 0, 1) * (near_rim < .066) * (covered < .5) * (q[:, 1] > low_ - .010) * ~head.ear
+    ragged = lambda n: np.clip(R.gamma(9, 1 / 9, n), .5, 1.6)
+
+
+    RIM_ = even_ring(scarf.p.v[rim], 240, 2)
+
+
+    def back_way(at, nn, wild=.25):
+        """Along the skin, back and under the cloth, where the comb went. There every hair ends unseen. Also says how far that is."""
+        side = np.clip((np.abs(at[:, 0]) - .030) / .025, 0, 1)
+        # Straight up from the forehead. Beside it, to where the cloth lies over the ear. At the nape, up again.
+        side = side * np.clip((at[:, 2] - ear_z + .030) / .03, .25, 1)
+        goal = np.array([RIM_[np.argmin(np.linalg.norm(RIM_ - v, axis=1) - .62 * k * (v[2] - RIM_[:, 2]))] for v, k in zip(at, side)])
+        way = goal - at; far = np.linalg.norm(way, axis=1)
+        way /= np.maximum(far, 1e-4)[:, None]
+        way -= nn * (way * nn).sum(1, keepdims=True); way /= np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-6)
+        lean = np.stack([noise3(at, 48, 2, 2), noise3(at, 48, 2, 3), noise3(at, 48, 2, 4)], 1)
+        return way + lean * wild, np.clip(far + .016, .026, .085)
+
+
+    def coat(where, count, wide, long_, steps, up, bend, box, cells, tint, **more):
+        if where.max() <= 0:
+            return None
+        at, nn, tri, k = scatter(head.p, where + 1e-9, count, R)
+        ok = (where[tri] * k).sum(1) > .10; at, nn = at[ok], nn[ok]
+        nn = nn / np.linalg.norm(nn, axis=1, keepdims=True)
+        way, far = back_way(at, nn, more.pop('wild', .25))
+        piece, who = strands(at, nn, way + nn * up, (far if long_ is None else long_) * (ragged(len(at)) if long_ else R.uniform(.95, 1.2, len(at))), R, wide, steps, bend=bend, tint=tint, box=box, cells=cells, **more)
+        piece.soft = rounded(piece, who, at, nn, SKULL, .4)
+        return piece
+
+
+    dark = tuple(tuple(c * .62 for c in t) for t in HAIR)
+    coats = [
+        coat(grows, 820, (.011, .017), None, 4, .03, .0, STRANDS, 6, dark, curl=.05, root=.9, wild=.12, thin=.2),
+        coat(grows, 1250, (.007, .011), None, 5, .08, .0, STRANDS, 6, HAIR, curl=.08, root=.85, wild=.16, thin=.25),
+        coat(grows, 360, (.0020, .0034), None, 5, .13, .03, SINGLE, 10, HAIR, curl=.25, root=.9, wild=.30),
+        # Where it begins it is thin: fine single hairs, so that there is no edge.
+        coat(begins, 760, (.0016, .0028), .026, 3, .05, .0, SINGLE, 10, HAIR, curl=.12, root=1.0, wild=.22, dip=.0004),
+    ]
+    # A few hairs are never caught by any cloth: they fall over temple and forehead.
+    loose = []
+    for sx in (-1, 1):
+        for _ in range(26 if NAME == 'elsa' else 14):
+            x0 = sx * R.uniform(.022, .064)
+            for y0 in np.linspace(eye_y + F_ + .03, eye_y, 40):
+                hit = face_tree.ray_cast(Vector((x0 * 1.02, y0, .5)), Vector((0, 0, -1)))
+                if hit[0] is not None and scarf_tree.ray_cast(Vector((x0 * 1.02, y0, .5)), Vector((0, 0, -1)))[0] is None:
+                    loose.append((V(hit[0]) + V([0, .004, 0]), V(hit[1]), V([sx * R.uniform(.35, .9), -1.0, .10 + R.uniform(0, .3)])))
+                    break
+    if loose:
+        at, nn, way = (V([q_[k] for q_ in loose]) for k in range(3))
+        wisps, who_w = strands(at, nn, way, R.uniform(.045, .115 if NAME == 'elsa' else .070, len(at)), R, (.0018, .0034), 7, bend=.55, tint=HAIR, box=SINGLE, cells=10, curl=.50, loose=.05, root=.9)
+        wisps.soft = rounded(wisps, who_w, at, nn, SKULL, .4)
+        coats.append(wisps)
+    if NAME == 'elsa':                                       # the plait, coiled at the nape below the knot
+        c0 = V([0, eye_y - .062, back_z + .010]); turns = []
+        for strand in range(3):
+            def at_(t, strand=strand):
+                a = t * math.tau * 1.72; r = .030 - .013 * t
+                w = t * 46 + strand * math.tau / 3
+                return c0 + V([math.sin(a) * (r + .0052 * math.cos(w)), math.cos(a) * (r + .0052 * math.cos(w)) * .86, -.012 - .012 * t - .0048 * math.sin(w)])
+            p = tube([at_(t) for t in np.linspace(0, 1, 96)], .0074, 6, .02, 96)
+            p.c = np.ones((len(p.v), 3)) * (V(HAIR[0]) * .55 + V(HAIR[1]) * .45) * (.80 + .35 * R.random((len(p.v), 1)))
+            ring_n = 6; k = np.arange(len(p.v)) % ring_n
+            p.c *= (.78 + .34 * np.cos(k / ring_n * math.tau * 2)[:, None] ** 2)
+            along_ = np.arange(len(p.uv)) * 0
+            p.uv = np.stack([(p.uv[:, 0] % 1) * .06 + .03, .60 + (p.uv[:, 1] % .3)], 1)
+            n = p.normals(); p.soft = n
+            turns.append(p)
+        coil = join(turns); coil.soft = np.vstack([p.soft for p in turns])
+    coats = [c for c in coats if c is not None]
+else:
+    # Combed back from the face, wound into a knot at the back of the head, and held by two long pins. Not one hair is where it should not be.
+    back_z = float(q[np.abs(q[:, 1] - eye_y) < .02][:, 2].min())
+    out_ = V([0, .30, -1.0]); out_ /= np.linalg.norm(out_)
+    BUN = V(face_tree.ray_cast(Vector(SKULL + out_ * .4), Vector(-out_), .38)[0]) + out_ * .004
+    # In front of the ear it ends where the ear begins, and the ear stays free.
+    scalp = np.where(head.ear, 0, scalp) * (1 - np.clip((eye_y + .010 - q[:, 1]) / .012, 0, 1) * (q[:, 2] > ear_z - .006))
+    bare = np.clip(scalp * 1.6 - .22, 0, 1) * (q[:, 1] > eye_y - .060)
+    ragged = lambda n: np.clip(R.gamma(30, 1 / 30, n), .7, 1.3)
+    cap = head_of_hair(head, scalp, .62, .0040 + .0030 * np.clip((q[:, 1] - eye_y - .04) / .05, 0, 1), BUN, SKULL, (V(HAIR[0]) * .75, V(HAIR[0]) * 1.25), R, smooth=9)
+    cap.shapes = {}
+    hull = Skin(human).copy().only((body.group('head') > .5) & (v_[:, 1] > eye_y - .15) & ~EAR); hull.p.v = calm(hull.p.v, hull.p.f, 10, .5)
+    hull_tree, _ = tree_of(cap.p, hull.p)
+
+    def coat(where, count, wide, steps, lift, tint, much=(.80, 1.0), box=STRANDS, cells=6, **more):
+        at, nn, tri, k = scatter(head.p, where + 1e-9, count, R)
+        ok = (where[tri] * k).sum(1) > .10; at = at[ok]
+        piece, who = flowing(at, BUN + R.normal(0, .014, (len(at), 3)), R.uniform(*much, len(at)), hull_tree, SKULL, R, wide, steps, lift, tint=tint, box=box, cells=cells, **more)
+        piece.soft = rounded(piece, who, at, nn[ok], SKULL, .75)
+        return piece
+    begins = np.clip(scalp * (1 - scalp) * 4, 0, 1) * (scalp > .10) * (q[:, 1] > eye_y - .062)
+    coats = [
+        coat(bare, 620, (.010, .016), 6, (.0004, .0020), tuple(tuple(c * .8 for c in t) for t in HAIR), wander=.05, root=.95),
+        coat(bare, 900, (.006, .011), 7, (.0014, .0036), HAIR, wander=.07, root=.9),
+        coat(bare, 300, (.0020, .0034), 7, (.0026, .0052), HAIR, box=SINGLE, cells=10, wander=.10, root=.95),
+        coat(begins, 2200, (.0016, .0030), 4, (.0002, .0014), HAIR, much=(.10, .30), box=SINGLE, cells=10, wander=.05, root=1.0),
+    ]
+    # Well: two. One on each side in front of the ear, too short to be caught.
+    loose = []
+    for sx in (-1, 1):
+        for _ in range(9):
+            x0 = sx * R.uniform(.066, .074)
+            hit = face_tree.ray_cast(Vector((sx * .3, eye_y + R.uniform(.014, .028), ear_z + R.uniform(.016, .028))), Vector((-sx, 0, 0)))
+            loose.append((V(hit[0]), V(hit[1]), V([sx * R.uniform(.10, .30), -1.0, R.uniform(-.05, .20)])))
     at, nn, way = (V([q_[k] for q_ in loose]) for k in range(3))
-    wisps, who_w = strands(at, nn, way, R.uniform(.045, .115 if NAME == 'elsa' else .070, len(at)), R, (.0018, .0034), 7, bend=.55, tint=HAIR, box=SINGLE, cells=10, curl=.50, loose=.05, root=.9)
-    wisps.soft = rounded(wisps, who_w, at, nn, SKULL, .4)
-    coats.append(wisps)
-if NAME == 'elsa':                                       # the plait, coiled at the nape below the knot
-    c0 = V([0, eye_y - .062, back_z + .010]); turns = []
+    wisps, who_w = strands(at, nn, way, R.uniform(.030, .062, len(at)), R, (.0018, .0032), 6, bend=.35, tint=HAIR, box=SINGLE, cells=10, curl=.40, loose=.04, root=.95)
+    wisps.soft = rounded(wisps, who_w, at, nn, SKULL, .4); coats.append(wisps)
+    # The knot: a plait of three, laid round twice.
+    turns = []
+    x1 = V([1.0, 0, 0]); y1 = np.cross(out_, x1)
     for strand in range(3):
         def at_(t, strand=strand):
-            a = t * math.tau * 1.72; r = .030 - .013 * t
-            w = t * 46 + strand * math.tau / 3
-            return c0 + V([math.sin(a) * (r + .0052 * math.cos(w)), math.cos(a) * (r + .0052 * math.cos(w)) * .86, -.012 - .012 * t - .0048 * math.sin(w)])
-        p = tube([at_(t) for t in np.linspace(0, 1, 96)], .0074, 6, .02, 96)
+            a = t * math.tau * 2.15 + .6; r = .036 - .022 * t; w = t * 58 + strand * math.tau / 3
+            r = r + .0058 * math.cos(w)
+            return BUN + x1 * math.sin(a) * r + y1 * math.cos(a) * r + out_ * (.010 + .018 * t + .0054 * math.sin(w))
+        p = tube([at_(t) for t in np.linspace(0, 1, 120)], .0086, 7, .02, 120)
         p.c = np.ones((len(p.v), 3)) * (V(HAIR[0]) * .55 + V(HAIR[1]) * .45) * (.80 + .35 * R.random((len(p.v), 1)))
-        ring_n = 6; k = np.arange(len(p.v)) % ring_n
-        p.c *= (.78 + .34 * np.cos(k / ring_n * math.tau * 2)[:, None] ** 2)
-        along_ = np.arange(len(p.uv)) * 0
-        p.uv = np.stack([(p.uv[:, 0] % 1) * .06 + .03, .60 + (p.uv[:, 1] % .3)], 1)
-        n = p.normals(); p.soft = n
-        turns.append(p)
-    coil = join(turns); coil.soft = np.vstack([p.soft for p in turns])
-coats = [c for c in coats if c is not None]
+        p.c *= (.78 + .34 * np.cos((np.arange(len(p.v)) % 7) / 7 * math.tau * 2)[:, None] ** 2)
+        p.uv = np.stack([(p.uv[:, 0] % 1) * .06 + .03, .60 + (p.uv[:, 1] % .3)], 1); p.soft = p.normals(); turns.append(p)
+    core = lathe([(.001, .030), (.018, .026), (.030, .014), (.034, .000), (.030, -.012)], 20, .1)
+    core.v = core.v @ np.stack([x1, out_, y1], 0) + BUN; core.uv = np.clip(core.uv % 1, 0, 1) * .05 + V([.03, .62]); core.c = np.ones((len(core.v), 3)) * V(HAIR[0]) * .8; core.soft = core.normals(); turns.append(core)
+    knot_ = join(turns); knot_.soft = np.vstack([p.soft for p in turns])
+    coil = join([cap.p, knot_]); coil.soft = np.vstack([cap.p.soft, knot_.soft])
+    # Two pins of bone, with round heads.
+    pins_ = []
+    for a, dy in ((.62, .004), (-.52, -.006)):
+        w = x1 * math.cos(a) + y1 * math.sin(a); o = BUN + out_ * .026 + y1 * dy
+        pins_.append(tube([o - w * .058, o, o + w * .062], lambda t: .0014 + .0010 * t, 6, .1, 8)); ball_ = lathe([(.0002, -.0048), (.0040, -.0032), (.0050, 0), (.0040, .0032), (.0002, .0048)], 10, .1); pins_.append(ball_.move(tuple(o + w * .064)))
+    hairpins = rigid(join(pins_).tint(V([.92, .84, .66])), 'head')
 
 
 def as_hair(list_):
     p = join(list_); p.soft = np.vstack([c.soft for c in list_])
     # Nothing comes through the cloth: where that covers the head, a hair lies below it.
-    for i, v in enumerate(p.v):
+    for i, v in enumerate(p.v if not PINNED else ()):
         d = v - SKULL; r = np.linalg.norm(d); hit = hull_tree.ray_cast(Vector(SKULL + d / r * .4), Vector(-d / r), .38)          # no farther, or it finds the other side of the head
         if hit[0] is not None and (.4 - hit[3]) - .0045 < r:
             p.v[i] = SKULL + d / r * ((.4 - hit[3]) - .0045)
@@ -893,25 +990,27 @@ def as_hair(list_):
 
 # The brows.
 high = WHO['brow']
-arch = lambda t: V([.0120 + .039 * t, eye_y + (.0165 if NAME == 'elsa' else .0170) + (.0060 if NAME == 'elsa' else .0050) * math.sin(min(1, t * 1.25) * math.pi * .62) - .0060 * max(0, t - .55) / .45])
+arch = lambda t: V([.0120 + .039 * t, eye_y + {'elsa': .0165, 'marta': .0170, 'rowan': .0158}[NAME] + (.0050 if NAME == 'marta' else .0060) * math.sin(min(1, t * 1.25) * math.pi * .62) - .0060 * max(0, t - .55) / .45])
 at, nn, way = [], [], []
 for side in (-1, 1):
     for _ in range(120):
         t = R.random() ** .85; ax, ay = arch(t)
-        hit = face_tree.ray_cast(Vector((side * ax, ay + R.normal(0, (.0013 if NAME == 'elsa' else .0017) * (1.15 - .6 * t)), .4)), Vector((0, 0, -1)))
+        hit = face_tree.ray_cast(Vector((side * ax, ay + R.normal(0, (.0013 if SLIM else .0017) * (1.15 - .6 * t)), .4)), Vector((0, 0, -1)))
         at.append(V(hit[0])); nn.append(V(hit[1])); way.append(V([side * (.55 + .75 * t), .50 - .95 * t, 0]) + V(hit[1]) * .16 + R.normal(0, .08, 3))
 at, nn, way = V(at), V(nn), V(way)
 brow, who_b = strands(at, nn, way, R.uniform(.0045, .0080, len(at)) * ragged(len(at)), R, (.0014, .0028), 2, bend=.05, tint=high, box=SINGLE, cells=10, dip=.0006, curl=.08)
 brow.soft = rounded(brow, who_b, at, nn, V([0, eye_y, EYES['l'][2] - .06]), .2)
 ALL['body/hair'] = (as_hair(coats + [brow]), 'womanhair')
 dice, R = R, np.random.default_rng(77)
-low_coats = [c for c in (
+low_coats = [coat(bare, 330, (.015, .022), 4, (.0010, .0032), HAIR, wander=.05, root=.95)] if PINNED else [c for c in (
     coat(grows, 460, (.014, .020), None, 3, .04, .0, STRANDS, 6, HAIR, curl=.05, root=.9, wild=.12, thin=.2),
     coat(grows, 320, (.010, .015), None, 3, .10, .0, STRANDS, 6, HAIR, curl=.08, root=.88, wild=.16, thin=.25)) if c is not None]
 R = dice
 ALL['low/body/hair'] = (as_hair(low_coats + ([wisps] if loose else []) + [brow]), 'womanhair')
-if NAME == 'elsa':
-    ALL['body/coil'] = (solid(coil, 'head'), 'womanhair')
+if SLIM:
+    ALL['body/cap' if PINNED else 'body/coil'] = (solid(coil, 'head'), 'womanhair')
+if PINNED:
+    ALL['outfit/pins'] = (hairpins, 'clay')
 say('hair', sum(len(c.f) for c in coats), 'quads')
 
 # ---------------------------------------------------------------- where the skin is painted
@@ -922,14 +1021,15 @@ def spot(p, at, r):
 lip = np.clip(bend_ / bend_.max() * 1.6 - .5, 0, 1) * (np.abs(q[:, 1] - mouth_y) < .012) * (np.abs(q[:, 0]) < .026)
 brow_on = np.clip(np.exp(-np.min([((np.abs(q[:, 0]) - arch(t)[0]) ** 2 + (q[:, 1] - arch(t)[1]) ** 2) / .0036 ** 2 for t in np.linspace(0, 1, 24)], axis=0)) * (q[:, 2] > EYES['l'][2] - .03), 0, 1)
 cheeks = sum(spot(q, (s_ * .040, nose[1] + .010, nose[2] - .030), .022) for s_ in (-1, 1))
-flush = (.55 if NAME == 'elsa' else 1.0) * cheeks + (.35 if NAME == 'elsa' else .75) * spot(q, nose, .015)
+flush = {'elsa': .55, 'marta': 1.0, 'rowan': .42}[NAME] * cheeks + (.35 if SLIM else .75) * spot(q, nose, .015)
 # Freckles lie where the sun comes from: over the nose, on the cheeks, a few on the forehead, some on throat and arms.
 freckle = np.clip(cheeks * 1.1 + spot(q, nose + V([0, .012, -.008]), .024) * 1.1 + .35 * spot(q, (0, eye_y + .045, nose[2] - .02), .04) + .30 * np.clip((neck[1] + .02 - q[:, 1]) / .05, 0, 1), 0, 1) if NAME == 'elsa' else 0 * lip
 av = mirror(arms.p.v)
 to_hand = np.clip(((av - elbow) @ arm_way) / np.linalg.norm(wrist - elbow), 0, 1.6)
-grime_a = np.clip((to_hand - .95) * 2.0, 0, 1) * (.75 if NAME == 'elsa' else .0)
+# Elsa's hands know the earth, Rowan's the vat: the tips of her fingers stay blue.
+grime_a = np.clip((to_hand - .95) * 2.0, 0, 1) * (.75 if NAME == 'elsa' else .0) + (arms.group('(index|middle|ring|pinky|thumb)_0[23]_.') > .5) * (.8 if NAME == 'rowan' else .0)
 MASKS = {'body/head': {'scalp': np.clip(scalp, 0, 1), 'brow': brow_on, 'lip': np.clip(lip, 0, 1), 'flush': np.clip(flush, 0, 1), 'freckle': freckle, 'grime': spot(q, (.043, nose[1] - .010, nose[2] - .034), .010) * (.8 if NAME == 'elsa' else 0)},
-         'body/arms': {'scalp': 0 * to_hand, 'brow': 0 * to_hand, 'lip': 0 * to_hand, 'flush': np.clip((to_hand - .95) * (1.2 if NAME == 'elsa' else 2.2), 0, 1) * (.45 if NAME == 'elsa' else .8), 'freckle': np.clip(1 - to_hand, 0, 1) * .55 * (NAME == 'elsa') + .2 * (NAME == 'elsa'), 'grime': grime_a}}
+         'body/arms': {'scalp': 0 * to_hand, 'brow': 0 * to_hand, 'lip': 0 * to_hand, 'flush': np.clip((to_hand - .95) * (1.2 if SLIM else 2.2), 0, 1) * (.45 if SLIM else .8), 'freckle': np.clip(1 - to_hand, 0, 1) * .55 * (NAME == 'elsa') + .2 * (NAME == 'elsa'), 'grime': grime_a}}
 
 # What lies under linen and wool is not there: when she folds her arms, it would come through.
 in_linen, in_wool = tree_of(shift.p)[0], tree_of(bodice.p)[0]
@@ -963,6 +1063,19 @@ if NAME == 'elsa':                                       # a pouch for seeds, an
         irons.append(tube([b0 + f2 @ V([sx * .010, -.105, .012]), b0 + f2 @ V([sx * .012, -.140, .013]), b0 + f2 @ V([sx * .002, -.190, .014])], lambda t: .0042 - .0026 * t, 5, .1, 8))
         irons.append(tube([b0 + f2 @ (V([sx * (.011 + .009 * math.cos(t)), -.088 + .015 * math.sin(t), .012])) for t in np.linspace(0, math.tau, 12)[:-1]], .0021, 5, .1, 11, closed=True))
     things.append(tube([b0, b0 + f2 @ V([.004, -.04, .010]), b0 + f2 @ V([.0, -.075, .012])], .0019, 5, .05, 6).tint(V([1.5, 1.2, .8])))
+elif NAME == 'rowan':                                    # a cushion for pins, and shears on a ribbon
+    a = -1.02; r = float(np.interp(a % math.tau, np.arange(AROUND) / AROUND * math.tau, band_r, period=math.tau)) + .020
+    o = axis + V([math.sin(a) * r, TOPY - .012, math.cos(a) * r]); face = rot(0, a, 0)
+    cushion = lathe([(.001, -.026), (.014, -.024), (.023, -.014), (.025, 0), (.022, .012), (.012, .021), (.001, .023)], 18, .1); cushion.v = cushion.v @ face.T + o + face @ V([0, -.078, .020]); things.append(cushion.tint(V([.80, .20, .13]) * 1.4))
+    things.append(tube([o, o + face @ V([.002, -.028, .012]), o + face @ V([0, -.056, .019])], .0021, 5, .05, 6).tint(V([.8, .6, .3])))
+    for _ in range(11):
+        w_ = R.normal(size=3); w_[2] = abs(w_[2]) + .4; w_[1] = w_[1] * .7 + .35; w_ /= np.linalg.norm(w_); c0 = o + face @ (V([0, -.078, .020]) + w_ * .021); c1 = c0 + face @ w_ * .013
+        irons.append(tube([c0, c1], .0006, 4, .1, 2).tint(V([1.0, .82, .45]))); irons.append(lathe([(.0002, -.0018), (.0018, 0), (.0002, .0018)], 6, .1).move(tuple(c1)).tint(V([1.0, .80, .40])))
+    b0 = axis + V([math.sin(.86) * (r + .004), TOPY - .010, math.cos(.86) * (r + .004)]); f2 = rot(0, .86, 0)
+    for sx in (-1, 1):
+        irons.append(tube([b0 + f2 @ V([sx * .009, -.165, .014]), b0 + f2 @ V([sx * .010, -.205, .015]), b0 + f2 @ V([sx * .002, -.275, .016])], lambda t: .0052 - .0034 * t, 5, .1, 8))
+        irons.append(tube([b0 + f2 @ (V([sx * (.012 + .010 * math.cos(t)), -.146 + .017 * math.sin(t), .014])) for t in np.linspace(0, math.tau, 12)[:-1]], .0023, 5, .1, 11, closed=True))
+    things.append(tube([b0, b0 + f2 @ V([.004, -.06, .011]), b0 + f2 @ V([.0, -.132, .014])], .0022, 5, .05, 8).tint(V([.9, .66, .3])))
 else:                                                    # the keys of the house, and a cloth to wipe with
     a = 1.46; r = float(np.interp(a % math.tau, np.arange(AROUND) / AROUND * math.tau, band_r, period=math.tau)) + .030
     o = axis + V([math.sin(a) * r, TOPY - .020, math.cos(a) * r]); face = rot(0, a, 0)
@@ -977,6 +1090,126 @@ else:                                                    # the keys of the house
     ring_ = list(range(11)) + [11 * j + 10 for j in range(1, 15)] + [14 * 11 + i for i in range(9, -1, -1)] + [11 * j for j in range(13, 0, -1)]
     towel = sewn_up(cloth_of(cloth_ if cloth_.normals()[80].dot(face @ V([0, 0, 1])) > 0 else cloth_.flip(), .0025, ring_))
 hung = follow(join(irons), bodice, 60); hung.w[:] = hung.w.mean(0)
+
+# ---------------------------------------------------------------- Rowan alone: sleeves that are pinned on, the tape round her neck, and her spectacles
+if NAME == 'rowan':
+    c_n = np.linalg.norm(wrist - elbow)
+    FROM_, TO_ = CUFF - .030, .965 * c_n                 # from a hand above the elbow, where the shift puffs out, to the wrist
+    sleeves = coarse.copy().only((down_c > FROM_ - .05) & (down_c < TO_ + .06) & (np.abs(c_[:, 0]) > shoulder[0] + .03) & (coarse.group('thigh.*|calf.*|foot.*|ball.*') < .3))
+    parts = []
+    for sx in (-1, 1):
+        e_, w_ = elbow * [sx, 1, 1], arm_way * [sx, 1, 1]
+        k = sleeves.copy().only(sleeves.p.v[:, 0] * sx > 0); cut(k, e_ + w_ * FROM_, -w_); cut(k, e_ + w_ * TO_, w_); parts.append(k)
+    t = together(*parts); sleeves = Skin.__new__(Skin); sleeves.p, sleeves.w = t.p, t.w
+    finer(sewn(sleeves, .0006))
+    sleeves.p.v = calm(sleeves.p.v, sleeves.p.f, 5, .5, edge=[i for r_ in loops(sleeves.p) for i in r_])
+    along = (mirror(sleeves.p.v) - elbow) @ arm_way
+    crease = noise3(sleeves.p.v * V([1.5, 1.5, 1.5]), 24, 2, 7) * np.exp(-(along / .045) ** 2) * .0042 + noise3(sleeves.p.v, 30, 2, 9) * .0012
+    wide_ = .0072 + .0040 * np.clip(-along / .10, 0, 1) - .0018 * np.clip((along - .10) / .10, 0, 1)
+    sleeves.p.v = sleeves.p.v + sleeves.p.normals() * (wide_ + crease)[:, None]
+    off_ = mirror(sleeves.p.v) - shoulder; turn_a = np.arctan2(off_ @ sleeve_x, off_ @ sleeve_z); far_down = off_ @ arm_line
+    sleeves.p.uv = np.array([((turn_a[i] + (math.tau if max(turn_a[k] for k in f) - turn_a[i] > math.pi else 0)) * .10, far_down[i] * 2.2) for f in sleeves.p.f for i in f])
+    sleeve_tree, _ = tree_of(sleeves.p)
+    edges_ = [hem(sleeves.p.v[r_], .0030) for r_ in loops(sleeves.p)]
+    # The shift ends inside it: its last fingers are drawn in under the wool, so that the linen puffs out above.
+    up_way = (elbow - shoulder) / np.linalg.norm(elbow - shoulder)
+    m_ = mirror(shift.p.v) - elbow; d_ = m_ @ up_way; line_ = np.outer(d_, up_way); off_ = m_ - line_; r_ = np.linalg.norm(off_, axis=1)
+    top_ = float(((mirror(sleeves.p.v) - elbow) @ up_way).min())
+    for i in np.nonzero((np.abs(shift.p.v[:, 0]) > shoulder[0] + .03) & (d_ > top_ - .060))[0]:
+        w_ = off_[i] / max(r_[i], 1e-6); at_y = max(d_[i], top_ + .012); s_x = np.sign(shift.p.v[i, 0]) * V([1, 0, 0]) + V([0, 1, 1])
+        hit = sleeve_tree.ray_cast(Vector((elbow + up_way * at_y + w_ * .13) * s_x), Vector(-w_ * s_x), .13)
+        most = (.13 - hit[3] if hit[0] is not None else .040) - .0065
+        above = np.clip((top_ - d_[i]) / .060, 0, 1); most = most * (1 + 1.15 * above)
+        shift.p.v[i] = (elbow + line_[i] + w_ * min(r_[i], most)) * s_x
+    with_wool = (np.clip((d_ - top_ + .045) / .040, 0, 1) * (np.abs(shift.p.v[:, 0]) > shoulder[0] + .03))[:, None]
+    shift.w = shift.w * (1 - with_wool) + follow(shift.p, sleeves, 5).w * with_wool
+    # Pins: six hold the left sleeve to the shift, and five more wait on the forearm.
+    brass, w_l = [], arm_way
+    side_l = np.cross(w_l, V([0, 0, 1.0])); side_l /= np.linalg.norm(side_l); side_l = side_l * np.sign(side_l[1]); fore = np.cross(side_l, w_l); fore = fore * np.sign(fore[2])
+    where_ = [(FROM_ + .010, a, .30) for a in (-.9, -.35, .2, .75, 1.3)] + [(.30 * c_n + .013 * k_, .25 + .05 * k_, 1.25) for k_ in range(6)]
+    for d_, a, lean_p in where_:
+        w_ = side_l * math.cos(a) + fore * math.sin(a); hit = sleeve_tree.ray_cast(Vector(elbow + w_l * d_ + w_ * .12), Vector(-w_), .12)
+        if hit[0] is None:
+            continue
+        p0 = V(hit[0]) + w_ * .0022; t_ = np.cross(w_, w_l); dir_ = w_l * math.cos(lean_p) + t_ * math.sin(lean_p)
+        brass += [tube([p0 - dir_ * .012, p0 + w_ * .0014, p0 + dir_ * .013], .0008, 4, .1, 4), lathe([(.0002, -.0024), (.0018, -.0016), (.0024, 0), (.0018, .0016), (.0002, .0024)], 7, .1).move(tuple(p0 + dir_ * .014 + w_ * .0008))]
+    brass = follow(join(brass).tint(V([1.0, .78, .38]) * 1.2), sleeves, 5)
+    # The tape: linen, a mark for every thumb's breadth. It lies on her shoulders whether she measures or not.
+    over_all, _ = tree_of(shift.p, bodice.p, head.p, *trims)
+    path, outs = [], []
+
+    def lay(start, way, off=.0032):
+        way = V(way, float); way /= np.linalg.norm(way); hit = over_all.ray_cast(Vector(V(start) - way * .30), Vector(way), .34)
+        if hit[0] is not None:
+            path.append(V(hit[0]) - way * off); outs.append(-way)
+    ys_l = np.linspace(WAIST + .070, neck[1] - .075, 13); ys_r = np.linspace(neck[1] - .075, WAIST + .155, 10); side_x = lambda y: .070 - .012 * np.clip((y - WAIST) / .3, 0, 1)
+    for y in ys_l:
+        lay((side_x(y), y, .05), (0, 0, -1), .0042)
+    mid_ = V([0, neck[1] - .058, neck[2] - .004])
+    for t in np.linspace(.16, 1, 9):                     # up over the shoulder, and round behind the neck
+        a = t * math.pi / 2; way = V([-.28 * math.sin(a), -math.sin(a) * .95 - .05, -math.cos(a)]); lay(mid_ + V([.060 - .006 * t, 0, 0]), way)
+    for a in np.linspace(.25, 1, 5):
+        lay(mid_ + V([.056 * (1 - a), .034 * a, 0]), (-.35 * (1 - a), -.62 + .30 * a, .75 * a + .10))
+    n_half = len(path)
+    right, right_o = [p * V([-1, 1, 1]) for p in path[len(ys_l):n_half - 1]][::-1], [o * V([-1, 1, 1]) for o in outs[len(ys_l):n_half - 1]][::-1]
+    path += right; outs += right_o
+    for y in ys_r:
+        lay((-side_x(y), y, .05), (0, 0, -1), .0042)
+    # Below the breast it hangs straight down, and does not follow her in to the waist.
+    for order in (range(len(ys_l) - 2, -1, -1), range(len(path) - len(ys_r) + 1, len(path))):
+        for i in order:
+            j = i + 1 if i < len(ys_l) else i - 1; path[i] = V([path[i][0], path[i][1], max(path[i][2], path[j][2] - .10 * abs(path[j][1] - path[i][1]))])
+    path, outs = V(path), V(outs)
+    for _ in range(3):
+        path[1:-1] = (path[:-2] + path[1:-1] * 2 + path[2:]) / 4; outs[1:-1] = (outs[:-2] + outs[1:-1] * 2 + outs[2:]) / 4
+    # Many short steps, each brought out to the cloth again: it must lie on top everywhere.
+    run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]); steps_ = np.linspace(0, run[-1], 130)
+    path, outs = (np.stack([np.interp(steps_, run, a[:, j]) for j in range(3)], 1) for a in (path, outs))
+    outs /= np.linalg.norm(outs, axis=1, keepdims=True)
+    for p, o_ in zip(path, outs):
+        hit = over_all.ray_cast(Vector(p + o_ * .06), Vector(-o_), .075)
+        if hit[0] is not None:
+            p += o_ * max(0, .0046 - (.06 - hit[3]))
+    for _ in range(4):
+        path[1:-1] = (path[:-2] + path[1:-1] * 2 + path[2:]) / 4
+    tape = ribbon(path, outs, .017, .0012, 190, 5.0)
+    run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]); marks = []
+    for k_, d_ in enumerate(np.arange(.012, run[-1] - .006, .0255)):
+        c0 = V([np.interp(d_, run, path[:, j]) for j in range(3)]); o_ = V([np.interp(d_, run, outs[:, j]) for j in range(3)]); t_ = V([np.interp(d_ + .004, run, path[:, j]) for j in range(3)]) - c0
+        x_t = np.cross(t_, o_); x_t /= np.linalg.norm(x_t); o_ /= np.linalg.norm(o_); half = .0070 if k_ % 4 == 0 else .0040
+        marks.append(tube([c0 + o_ * .0017 - x_t * .0070, c0 + o_ * .0019 + x_t * (half * 2 - .0070)], .0008, 3, .1, 2, cap=False).tint(V([.16, .10, .07])))
+    chest = [M.bones.index('spine_03')]
+    tape = follow(join([sewn_up(tape).tint(V([1.0, .87, .52])), *marks]), together(shift, bodice), 40)
+    # The spectacles: two rounds of glass in horn, riveted over the nose. And a ribbon, blue at last, that ties them on.
+    HORN = V([.30, .150, .060]); GLASS_R = .0185
+    front_z = max(float(EYES['l'][2]) + .0215, 0); middle = {s: V([x * (abs(EYES[s][0]) + .0015), eye_y - .0030, front_z - .002]) for s, x in (('l', 1), ('r', -1))}
+    frame, lenses, tie = [], [], []
+    rivet = V([0, eye_y + .0135, front_z + .0065])
+    for s, x in (('l', 1), ('r', -1)):
+        ring_p = [middle[s] + V([math.cos(t) * GLASS_R, math.sin(t) * GLASS_R, -.0035 * x * math.cos(t) * 1.0]) for t in np.linspace(0, math.tau, 26)[:-1]]
+        frame.append(tube(ring_p, .0017, 7, .1, 40, closed=True)); inner = middle[s] + V([-x * GLASS_R * .80, GLASS_R * .62, .0028])
+        frame.append(tube([inner, (inner + rivet) / 2 + V([-x * .0015, .0022, .0015]), rivet], lambda t: .0024 - .0002 * t, 6, .1, 8))
+        lens = lathe([(.0001, .0016), (.008, .0013), (GLASS_R * .97, 0)], 24, .1); lens.v = np.stack([lens.v[:, 0], lens.v[:, 2], lens.v[:, 1]], 1) + middle[s]; lens.v[:, 2] -= .0035 * x * (lens.v[:, 0] - middle[s][0]) / GLASS_R
+        lenses.append(lens if lens.normals()[0][2] > 0 else lens.flip())
+        # The ribbon: from the outer rim, over the ear, to below the knot.
+        head_tree, _ = tree_of(coil, head.p)
+        line, outw = [middle[s] + V([x * GLASS_R, .0010, -.0035])], [V([x * .8, 0, .6])]
+        for t in np.linspace(.18, 1, 13):
+            a = math.pi / 2 - t * math.pi; d = V([x * math.cos(a), 0, math.sin(a)]); y = eye_y + .002 + .016 * math.sin(min(1, t * 1.6) * math.pi / 2) - .012 * max(0, t - .5) * 2
+            hit = head_tree.ray_cast(Vector(V([0, y, SKULL[2]]) + d * .3), Vector(-d), .28)
+            if hit[0] is not None:
+                line.append(V(hit[0]) + d * .0072); outw.append(d)
+        line, outw = V(line), V(outw)
+        for _ in range(2):
+            line[1:-1] = (line[:-2] + line[1:-1] * 2 + line[2:]) / 4
+        tie += ribbon(line, outw, .0085, .0010, 40, 3.0)
+        o = line[-1]
+        for bend_r, long_r in ((.030, .085), (.012, .062)):
+            tie += ribbon([o, o + V([x * bend_r * .4, -.012, -.010]), o + V([x * bend_r, -long_r * .6, -.012]), o + V([x * bend_r * 1.2, -long_r, -.006])], [V([0, .1, -1])] * 4, .0085, .0010, 10, 3.0)
+    frame.append(lathe([(.0002, .0024), (.0024, .0018), (.0030, 0), (.0024, -.0018), (.0002, -.0024)], 10, .1).move((0, 0, 0), (math.pi / 2, 0, 0)).move(tuple(rivet)))
+    ALL['outfit/spectacles'] = (rigid(join(frame).tint(HORN * 1.5), 'head'), 'clay')
+    ALL['outfit/lenses'] = (rigid(join(lenses), 'head'), 'lens')
+    ALL['outfit/ribbon'] = (rigid(sewn_up(tie).tint(V([.055, .145, .42]) * 1.6), 'head'), 'bleached')
 
 # ---------------------------------------------------------------- shade, dye and dirt
 say('shade')
@@ -1006,6 +1239,10 @@ if NAME == 'elsa':                                       # earth: where she wipe
     smear = sum(np.exp(-((v[:, 0] - x0) / rx) ** 2 - ((v[:, 1] - y0) / ry) ** 2) for x0, y0, rx, ry in ((.10, TOPY - .15, .050, .085), (-.115, TOPY - .17, .055, .09), (.09, .47, .085, .075), (-.08, .46, .08, .075)))
     earth = np.clip(smear * (.62 + 1.0 * noise3(v, 22, 4, 5)) + np.clip((LOW + .10 - v[:, 1]) / .10, 0, 1) * .5 * (.6 + noise3(v, 14, 3, 8)), 0, 1)
     apron.p.c = apron.p.c * (1 - .62 * earth[:, None]) + V([.27, .19, .12]) * .62 * earth[:, None]
+elif NAME == 'rowan':                                    # chalk, and nothing else
+    v = apron.p.v
+    chalk = np.clip((spot(v, (.11, TOPY - .12, axis[2] + .16), .055) + spot(v, (-.10, TOPY - .16, axis[2] + .16), .045)) * (.5 + 1.3 * noise3(v, 30, 3, 5)), 0, 1)
+    apron.p.c = apron.p.c * (1 - .30 * chalk[:, None]) + V([.82, .82, .80]) * .30 * chalk[:, None]
 else:                                                    # a splash of wine, and flour
     v = apron.p.v
     wine = np.clip(np.exp(-((v[:, 0] - .09) / .030) ** 2 - ((v[:, 1] - TOPY + .24) / .045) ** 2) * (.7 + 1.2 * noise3(v, 34, 3, 5)) * 1.2, 0, 1)
@@ -1017,10 +1254,10 @@ if NAME == 'marta':
     towel.tint(V([.80, .74, .62])).tint(.5 + .5 * hollow(towel, [], .05))
     t_ = follow(towel, bodice, 40); t_.w[:] = t_.w.mean(0)
     band_all = together(band_all, t_)
-scarf_all.p.tint(V(WHO['scarf_tint'])).tint(np.clip((.55 + .45 * hollow(scarf_all.p, [], .025)) * (1 - np.clip(((calm(scarf_all.p.v, scarf_all.p.f, 5, .6) - scarf_all.p.v) * scarf_all.p.normals()).sum(1) * 120, -.3, .45)), 0, 1.2))
+if not PINNED:
+    scarf_all.p.tint(V(WHO['scarf_tint'])).tint(np.clip((.55 + .45 * hollow(scarf_all.p, [], .025)) * (1 - np.clip(((calm(scarf_all.p.v, scarf_all.p.f, 5, .6) - scarf_all.p.v) * scarf_all.p.normals()).sum(1) * 120, -.3, .45)), 0, 1.2))
 shoes.p.tint(V(WHO['shoe']) * 1.5).tint(.5 + .5 * hollow(shoes.p, [], .05)).tint(np.clip(.6 + .4 * shoes.p.v[:, 1] / .08, .55, 1))
 stockings.p.tint(V([.40, .36, .31]))
-over = np.array([1.0 if scarf_tree.ray_cast(Vector(v + n * .001), Vector(n), .03)[0] is not None else 0 for v, n in zip(q, n_head)])
 
 
 def garment(name, s, material):
@@ -1028,8 +1265,14 @@ def garment(name, s, material):
 
 
 garment('outfit/shift', shift, 'bleached'); garment('outfit/bodice', wool, 'wool'); garment('outfit/skirt', skirt_all, 'wool')
-garment('outfit/apron', apron_all, 'bleached'); garment('outfit/band', band_all, 'bleached'); garment('outfit/scarf', scarf_all, 'bleached')
+garment('outfit/apron', apron_all, 'bleached'); garment('outfit/band', band_all, 'bleached')
+if not PINNED:
+    garment('outfit/scarf', scarf_all, 'bleached')
 garment('outfit/lacing', lacing, 'sackcloth'); garment('outfit/shoes', shoes, 'leather'); garment('outfit/stockings', stockings, 'wool'); garment('outfit/iron', hung, 'iron')
+if NAME == 'rowan':
+    n_s = len(sleeves.p.v); w_s = np.vstack([sleeves.w, *(follow(e, sleeves, 4).w for e in edges_)]); sleeves.p = join([sleeves.p, *edges_]); sleeves.w = w_s
+    sleeves.p.tint(V(WHO['sleeves']) * 1.55).tint(np.clip(folds(sleeves.p, 80), .5, 1.2))
+    garment('outfit/sleeves', sleeves, 'wool'); garment('outfit/tape', tape, 'bleached'); garment('outfit/brass', brass, 'iron')
 if things:
     t_ = follow(join(things), bodice, 60); t_.w[:] = t_.w.mean(0); garment('outfit/pouch', t_, 'leather')
 
@@ -1127,7 +1370,7 @@ def bake(what, samples):
 
 
 for n, o in made.items():
-    if n not in ('body/head', 'body/arms', 'outfit/shift', 'outfit/scarf'):
+    if n not in ('body/head', 'body/arms', 'outfit/shift', 'outfit/scarf', 'body/cap'):
         o.hide_render = True
 if not PAINTED:
     bake('skin', 4); bake('masks', 4); bake('marks', 4); bake('ao', 48)

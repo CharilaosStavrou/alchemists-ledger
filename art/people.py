@@ -208,6 +208,171 @@ def rounded(piece, who, roots, normals, middle, much=.55):
     return n / np.linalg.norm(n, axis=1, keepdims=True)
 
 
+def flowing(roots, goals, much, hull, middle, r, wide=(.006, .010), steps=6, lift=(.0008, .004), wander=.06, tint=(1, 1, 1), box=(0, 0, 1, 1), cells=6, thin=.25, root=.85):
+    """
+    Hair that was combed: cards that lie on the head and run over it from their roots toward a goal. much: how much of the way
+    each of them goes. hull is what they lie on, middle the middle of the head. Returns the same as strands().
+    """
+    v, f, uv, c, who = [], [], [], [], []
+    t0, t1 = (np.asarray(t, float) for t in (tint if np.ndim(tint) == 2 else (tint, tint)))
+    unit = lambda q: q / max(np.linalg.norm(q), 1e-9)
+    for k, (p, g, m) in enumerate(zip(roots, goals, much)):
+        d0, d1 = unit(p - middle), unit(g - middle)
+        side0 = unit(np.cross(d0, d1)); swing, phase = r.normal(0, wander), r.uniform(0, 6.28)
+        full = math.acos(np.clip(d0 @ d1, -1, 1)); up = r.uniform(*lift); w = r.uniform(*wide) / 2
+        line = []
+        for i in range(steps + 1):
+            t = i / steps * m
+            d = unit(d0 * math.sin((1 - t) * full) + d1 * math.sin(t * full) + side0 * swing * math.sin(t * math.pi) * (1 + .3 * math.sin(phase + t * 6))) if full > 1e-3 else d0
+            hit = hull.ray_cast(Vector(middle + d * .4), Vector(-d), .38)
+            far = .4 - hit[3] if hit[0] is not None and hit[3] < .35 else (np.linalg.norm(line[-1] - middle) if line else np.linalg.norm(p - middle))
+            line.append(middle + d * (far + up * min(1, i / 1.5) - (.0012 if i == 0 else 0)))
+        line = V(line); way = np.gradient(line, axis=0)
+        cell, flip = r.integers(cells), r.random() < .5
+        shade = (t0 + (t1 - t0) * r.random()) * r.uniform(.88, 1.12)
+        roll = r.uniform(-.35, .35)
+        for i in range(steps + 1):
+            t = i / steps; out = unit(line[i] - middle); side = unit(np.cross(way[i], out)); side = side * math.cos(roll) + out * math.sin(roll)
+            half = w * (1 - thin * t) * (.30 if i == 0 else 1); base = len(v)      # thin where it leaves the skin, so that the hairline has no steps
+            for s in (-1, 1):
+                v.append(line[i] + side * s * half); c.append(shade * (root + (1 - root) * min(1, t * 2))); who.append(k)
+            if i:
+                a = base - 2; f.append((a, a + 1, base + 1, base))
+                u0, v0, u1, v1 = box
+                x0, x1 = u0 + (u1 - u0) * (cell + .02) / cells, u0 + (u1 - u0) * (cell + .98) / cells
+                x0, x1 = (x1, x0) if flip else (x0, x1)
+                y0, y1 = v1 + (v0 - v1) * (i - 1) / steps, v1 + (v0 - v1) * t
+                uv += [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    return Piece(v, f, uv, np.array(c)), np.array(who)
+
+
+def head_of_hair(head, scalp, least, lift, whorl, middle, tint, r, smooth=5):
+    """
+    What lies below the single locks: one closed cap, so that no skin shows between them. lift: how far it stands off the skin, one
+    number for each point. It is painted with hair that runs away from the whorl, or toward the knot, which looks the same.
+    """
+    s = head.copy(); ok = scalp > least
+    used = np.array(sorted({i for f in s.p.f if all(ok[i] for i in f) for i in f}))
+    n = s.p.normals()[used]; s.only(ok)
+    p = s.p; k = np.clip((scalp[used] - least) / .35, 0, 1)
+    p.v = p.v + n * (lift[used] * k + .0004)[:, None]
+    seen = {}
+    for f in p.f:
+        for i in range(len(f)):
+            e = (min(f[i], f[i - 1]), max(f[i], f[i - 1])); seen[e] = seen.get(e, 0) + 1
+    rim = np.zeros(len(p.v), bool); rim[[i for e, m in seen.items() if m == 1 for i in e]] = True
+    a = np.array(list(seen)); a = np.vstack([a, a[:, ::-1]]); count = np.maximum(np.bincount(a[:, 0], minlength=len(p.v)), 1)
+    for _ in range(smooth):
+        mean = np.stack([np.bincount(a[:, 0], p.v[a[:, 1], j], len(p.v)) for j in range(3)], 1) / count[:, None]
+        p.v = np.where(rim[:, None], p.v, .5 * p.v + .5 * mean)
+    axis = V(whorl) - middle; axis /= np.linalg.norm(axis)
+    x = np.cross(axis, V([0, 0, 1.0])); x /= np.linalg.norm(x); z = np.cross(axis, x)
+    d = p.v - middle; round_ = np.arctan2(d @ x, d @ z); down = np.arccos(np.clip(d @ axis / np.linalg.norm(d, axis=1), -1, 1))
+    zig = lambda q: np.abs((q % 2) - 1)
+    at = np.stack([.03 + .06 * zig(round_ * 9 / math.pi), .60 + .30 * zig(down * 1.6)], 1)
+    p.uv = np.array([at[i] for f in p.f for i in f])
+    t0, t1 = V(tint[0]), V(tint[1])
+    streak = np.clip(.5 + .9 * noise3(np.stack([np.cos(round_) * 3, np.sin(round_) * 3, down * .5], 1), 3.0, 3, 6), 0, 1)[:, None]
+    p.c = (t0 + (t1 - t0) * streak) * r.uniform(.94, 1.06, (len(p.v), 1))
+    p.soft = p.normals()
+    s.w = rigid(p, 'head').w
+    return s
+
+
+def into_blender(ALL, rig, mine, masks=None, sharp=()):
+    """Everything that was sewn becomes an object again, hung on the skeleton. mine: a test for materials whose picture does not repeat."""
+    for o in list(bpy.data.objects):
+        if o is not rig:
+            bpy.data.objects.remove(o)
+    made = {}
+    for name, (s, material) in ALL.items():
+        p = s.p
+        if mine(material) and not hasattr(p, 'new_uv') and (p.uv.min() < -.001 or p.uv.max() > 1.001):
+            raise SystemExit(f'{name}: its picture does not repeat, but it reaches from {p.uv.min():.2f} to {p.uv.max():.2f}')
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata(np.stack([p.v[:, 0], -p.v[:, 2], p.v[:, 1]], 1).tolist(), [], p.f)
+        mesh.uv_layers.new(name='UVMap').data.foreach_set('uv', (p.new_uv if hasattr(p, 'new_uv') else p.uv).ravel())
+        if hasattr(p, 'new_uv'):
+            mesh.uv_layers.new(name='Old').data.foreach_set('uv', p.uv.ravel())
+        mesh.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', np.hstack([np.clip(p.c, 0, 1), np.ones((len(p.c), 1))]).ravel())
+        o = bpy.data.objects.new(name, mesh); bpy.context.scene.collection.objects.link(o)
+        w = s.w.copy(); least = np.sort(w, axis=1)[:, -4][:, None]     # four bones for each point is what the graphics card takes
+        w[w < least] = 0; w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
+        for b, bone in enumerate(M.bones):
+            idx = np.nonzero(w[:, b] > .004)[0]
+            if len(idx):
+                g = o.vertex_groups.new(name=bone)
+                for i in idx:
+                    g.add([int(i)], float(w[i, b]), 'REPLACE')
+        if getattr(s, 'shapes', None):
+            o.shape_key_add(name='Basis', from_mix=False)
+            for key, d in s.shapes.items():
+                k = o.shape_key_add(name=key, from_mix=False); k.value = 0      # a new shape starts at full strength
+                v = p.v + d
+                k.data.foreach_set('co', np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1).ravel())
+        mesh.shade_smooth()
+        if hasattr(p, 'soft'):
+            mesh.normals_split_custom_set_from_vertices(np.stack([p.soft[:, 0], -p.soft[:, 2], p.soft[:, 1]], 1).tolist())
+        if name in sharp:
+            mesh.set_sharp_from_angle(angle=math.radians(55))
+        o.parent = rig; o.modifiers.new('rig', 'ARMATURE').object = rig
+        mesh.materials.append(bpy.data.materials.get(material + '!') or bpy.data.materials.new(material + '!'))
+        made[name] = o
+    for n, m in (masks or {}).items():
+        for k, value in m.items():
+            made[n].data.attributes.new(k, 'FLOAT', 'POINT').data.foreach_set('value', np.asarray(value, float))
+    return made
+
+
+def skin_pictures(made, out, picture, channels, hide, samples=48):
+    """What the skin is painted from: the old picture, the masks (three to a picture), and the shade of the body on itself."""
+    scene = bpy.context.scene; scene.render.engine = 'CYCLES'
+    parts = ('body/head', 'body/arms')
+    for n, o in made.items():
+        o.hide_render = hide(n)
+    for what in ('skin', *channels, 'ao'):
+        im = bpy.data.images.new(what, 2048, 2048, alpha=False, float_buffer=False)
+        if what != 'skin':
+            im.colorspace_settings.name = 'Non-Color'
+        m = bpy.data.materials.new(what); m.use_nodes = True; t = m.node_tree; t.nodes.clear()
+        end, tgt = t.nodes.new('ShaderNodeOutputMaterial'), t.nodes.new('ShaderNodeTexImage'); tgt.image = im; t.nodes.active = tgt
+        if what == 'ao':
+            t.links.new(t.nodes.new('ShaderNodeBsdfDiffuse').outputs[0], end.inputs[0])
+        else:
+            em = t.nodes.new('ShaderNodeEmission'); t.links.new(em.outputs[0], end.inputs[0])
+            if what == 'skin':
+                uvn, old = t.nodes.new('ShaderNodeUVMap'), t.nodes.new('ShaderNodeTexImage')
+                uvn.uv_map = 'Old'; old.image = bpy.data.images.load(picture)
+                t.links.new(uvn.outputs[0], old.inputs[0]); t.links.new(old.outputs[0], em.inputs[0])
+            else:
+                mix = t.nodes.new('ShaderNodeCombineColor')
+                for i, k in enumerate(channels[what]):
+                    a = t.nodes.new('ShaderNodeAttribute'); a.attribute_name = k; t.links.new(a.outputs['Fac'], mix.inputs[i])
+                t.links.new(mix.outputs[0], em.inputs[0])
+        bpy.ops.object.select_all(action='DESELECT')
+        for n in parts:
+            o = made[n]; o.data.materials[0] = m; o.select_set(True); bpy.context.view_layer.objects.active = o
+            o.data.uv_layers.active = o.data.uv_layers['UVMap']
+        scene.cycles.samples = samples if what == 'ao' else 4; scene.render.bake.margin = 14
+        if what == 'ao':
+            w = scene.world or bpy.data.worlds.new('w'); scene.world = w; w.light_settings.distance = .09
+        bpy.ops.object.bake(type='AO' if what == 'ao' else 'EMIT')
+        im.filepath_raw = f'{out}/{what}.png'; im.file_format = 'PNG'; im.save()
+    for o in made.values():
+        o.hide_render = False
+    for n in parts:
+        d = made[n].data
+        d.materials.clear(); d.materials.append(bpy.data.materials.get('skin!') or bpy.data.materials.new('skin!'))
+        d.uv_layers.remove(d.uv_layers['Old'])
+        for k in {k for ks in channels.values() for k in ks}:
+            d.attributes.remove(d.attributes[k])
+
+
+def leave(rig, file):
+    """Out of Blender, with all clips."""
+    bpy.ops.export_scene.gltf(filepath=file, export_yup=True, export_animations=True, export_animation_mode='NLA_TRACKS', export_force_sampling=True, export_optimize_animation_size=True, export_vertex_color='ACTIVE', export_active_vertex_color_when_no_material=True, export_attributes=False, export_skins=True, export_morph=True, export_morph_normal=False, export_def_bones=False)
+
+
 def scatter(p, weight, count, r):
     """count points spread over the faces of a piece, more where weight (one number for each vertex) is high. Returns points, normals, faces."""
     n = p.normals()

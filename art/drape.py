@@ -346,9 +346,9 @@ def even_ring(v, n, calm_=3):
     return r
 
 
-def hem(v, r):
-    """A narrow roll along an edge."""
-    return tube([tuple(q) for q in even_ring(v, 64, 1)], r, 6, .05, 64, closed=True)
+def hem(v, r, n=64):
+    """A narrow roll along an edge. A deep fold needs more points than a neckline."""
+    return tube([tuple(q) for q in even_ring(v, n, 1)], r, 6, .05, n, closed=True)
 
 
 def rolled(v, trunk, pose):
