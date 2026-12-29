@@ -1,5 +1,6 @@
 import { BALANCE, EXTRA_IDS, FIRST_POTIONS, type FirstPotionId, INGREDIENT_IDS, POTION_IDS, TAUGHT, type IngredientId, type PotionId } from '../data/balance'
-import { LETTER_IDS, type LetterId, PEOPLE, THINGS, type ThingId, TRADE, WARES } from '../data/trade'
+import { CLOTHES, isCloth, SLOTS } from '../data/clothes'
+import { GLASS, LETTER_IDS, type LetterId, PEOPLE, THINGS, type ThingId, TRADE, WARES } from '../data/trade'
 import { emptyAlembic } from '../sim/alembic'
 import { newBrewery, type Brewery } from '../sim/brewery'
 import { newWorld, WEATHERS, type Weather, type World } from '../sim/weather'
@@ -197,13 +198,14 @@ const oneOf = <T extends string>(ids: readonly T[]) => (v: unknown): v is T => (
 const isPotion = oneOf<PotionId>(POTION_IDS)
 const isFirst = oneOf<FirstPotionId>(FIRST_POTIONS)
 const isGoods = oneOf(WARES)
+const isGlass = oneOf(GLASS)
 const listOf = <T>(v: unknown, fits: (x: unknown) => x is T): T[] => (Array.isArray(v) ? [...new Set(v.filter(fits))] : [])
 const isQuality = (v: unknown): v is number => isNumber(v, 0, 100)
 
 function readOrder(v: unknown): Order[] {
   if (!isDict(v) || !isLetter(v.id) || !isNumber(v.day, -1e6, 1e6) || !isNumber(v.wants, 1, 3) || !Array.isArray(v.sent)) return []
   const sent = v.sent.filter(isQuality)
-  return sent.length < v.wants ? [{ id: v.id, day: Math.floor(v.day), wants: Math.floor(v.wants), sent, ...(isNumber(v.whims, 1, 1e6) ? { whims: Math.floor(v.whims) } : {}) }] : []
+  return sent.length < v.wants ? [{ id: v.id, day: Math.floor(v.day), wants: Math.floor(v.wants), sent, ...(Array.isArray(v.glass) && v.glass.some(isGlass) ? { glass: sent.map((_, i) => { const g: unknown = (v.glass as unknown[])[i]; return isGlass(g) ? g : null }) } : {}), ...(isNumber(v.whims, 1, 1e6) ? { whims: Math.floor(v.whims) } : {}) }] : []
 }
 
 function readWork(v: unknown): Work | null {
@@ -215,7 +217,14 @@ function readWork(v: unknown): Work | null {
 }
 
 const readEntry = (v: unknown): Entry[] =>
-  isDict(v) && isNumber(v.day, -1e6, 1e6) && isNumber(v.pennies, -1e6, 1e6) && (isLetter(v.what) || isThing(v.what) || isPotion(v.what) || isGoods(v.what)) ? [{ day: v.day, what: v.what, pennies: v.pennies }] : []
+  isDict(v) && isNumber(v.day, -1e6, 1e6) && isNumber(v.pennies, -1e6, 1e6) && (isLetter(v.what) || isThing(v.what) || isPotion(v.what) || isGoods(v.what) || isCloth(v.what) || isGlass(v.what)) ? [{ day: v.day, what: v.what, pennies: v.pennies }] : []
+
+/** What hangs on his pegs. Anything that belongs somewhere else, or that nobody sells, is left out. */
+function readClothes(v: Dict): Pick<Trade, 'clothes' | 'wears' | 'gifts'> {
+  const clothes = listOf(v.clothes, isCloth).filter((id) => CLOTHES[id].price !== undefined)
+  const wears = Object.fromEntries(SLOTS.flatMap((slot) => { const id = isDict(v.wears) ? v.wears[slot] : undefined; return id === null || (isCloth(id) && CLOTHES[id].slot === slot) ? [[slot, id]] : [] }))
+  return { ...(clothes.length > 0 ? { clothes } : {}), ...(Object.keys(wears).length > 0 ? { wears } : {}), ...(isNumber(v.gifts, 0, TRADE.levels.masterpieces.length) ? { gifts: Math.floor(v.gifts) } : {}) }
+}
 
 function readTrade(v: unknown): Trade | undefined {
   if (!isDict(v) || (v.day !== null && !isNumber(v.day, -1e6, 1e6))) return undefined
@@ -245,6 +254,8 @@ function readTrade(v: unknown): Trade | undefined {
     ...(knows.length > 0 ? { knows } : {}),
     ...(Object.keys(stock).length > 0 ? { stock } : {}),
     ...(isLetter(v.rumour) ? { rumour: v.rumour } : {}),
+    ...readClothes(v),
+    ...(isDict(v.glass) && GLASS.some((id) => isNumber((v.glass as Dict)[id], 1, TRADE.bottles)) ? { glass: Object.fromEntries(GLASS.flatMap((id) => { const n = (v.glass as Dict)[id]; return isNumber(n, 1, TRADE.bottles) ? [[id, Math.floor(n)]] : [] })) } : {}),
   }
 }
 
@@ -275,7 +286,7 @@ function readHand(v: unknown): Hand {
   const brew = readBrew(v.brew)
   if (!brew) return null
   if (v.kind === 'brew') return { kind: 'brew', brew }
-  return v.kind === 'bottle' ? { kind: 'bottle', brew, report: scoreBrew(brew), ...(isNumber(v.count, 2, BALANCE.batch.most) ? { count: Math.floor(v.count) } : {}) } : null
+  return v.kind === 'bottle' ? { kind: 'bottle', brew, report: scoreBrew(brew), ...(isGlass(v.glass) ? { glass: v.glass } : {}), ...(isNumber(v.count, 2, BALANCE.batch.most) ? { count: Math.floor(v.count) } : {}) } : null
 }
 
 function readProgress(v: unknown): Progress | undefined {

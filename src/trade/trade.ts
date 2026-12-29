@@ -3,9 +3,11 @@
  * Plain data and pure functions. What the letters say is in src/i18n, and every number in src/data/trade.ts.
  */
 import { BALANCE, FIRST_POTIONS, type FirstPotionId, isTaught, type PotionId, type TaughtId } from '../data/balance'
-import { type Lesson, needsOf, TRADE, type LetterId, type Masterpiece, type PersonId, type RankId, type RewardId, type SellerId, type ThingId, WARES, type WareId } from '../data/trade'
+import { CLOTHES, type ClothesId, type Slot } from '../data/clothes'
+import { type Lesson, type GlassId, needsOf, TRADE, type LetterId, type Masterpiece, type PersonId, type RankId, type RewardId, type SellerId, type ThingId, WARES, type WareId } from '../data/trade'
 import type { DayPart } from '../sim/day'
 import { dueOf, levelOf, pointsOf, rankOf } from './levels'
+import { dressedFor, mayWear } from './clothes'
 import { lateDays } from './mornings'
 import { type Bill, billFor } from './pay'
 import { servedTo } from './tale'
@@ -17,6 +19,8 @@ export interface Order {
   /** How many bottles are asked for, and the qualities of those that are already in the strongbox. */
   wants: number
   sent: readonly number[]
+  /** The glass that those are in, in the same order. Not there as long as all are plain. */
+  glass?: readonly (GlassId | null)[]
   /** How often the nobleman has changed his mind about the hour. */
   whims?: number
 }
@@ -24,7 +28,7 @@ export interface Order {
 /** One line in the purse book. */
 export interface Entry {
   day: number
-  what: LetterId | ThingId | PotionId | WareId
+  what: LetterId | ThingId | PotionId | WareId | ClothesId | GlassId
   pennies: number
 }
 
@@ -69,6 +73,14 @@ export interface Trade {
   served?: Readonly<Partial<Record<PersonId, number>>>
   /** What Marta has told him: who will write next. It will be so. */
   rumour?: LetterId
+  /** Clothes from Rowan. What he came with, and what his rank brought, is not in here, see clothes.ts. */
+  clothes?: readonly ClothesId[]
+  /** What he has put on himself. Where he has not chosen he wears the best of what was given to him. Null is nothing. */
+  wears?: Readonly<Partial<Record<Slot, ClothesId | null>>>
+  /** Finer bottles from Tobias that are still empty. */
+  glass?: Readonly<Partial<Record<GlassId, number>>>
+  /** Up to which rank he knows of the clothes that came with it. */
+  gifts?: number
 }
 
 export const newTrade = (seed = 1): Trade => ({
@@ -93,6 +105,11 @@ export const newTrade = (seed = 1): Trade => ({
 export const laid = (past: readonly LetterId[], ...ids: LetterId[]): LetterId[] => [...past.filter((id) => !ids.includes(id)), ...ids]
 
 const LINES = 9
+/** What is bought by the handful gets one line for the same ware on the same day. */
+const again = (t: Trade, what: WareId | GlassId, price: number): readonly Entry[] => {
+  const [last, ...older] = t.book
+  return last && last.what === what && last.day === (t.day ?? 0) ? [{ ...last, pennies: last.pennies - price }, ...older] : note(t, what, -price)
+}
 const note = (t: Trade, what: Entry['what'], pennies: number): readonly Entry[] => [{ day: t.day ?? 0, what, pennies }, ...t.book].slice(0, LINES)
 
 export const levelNow = (t: Trade): number => levelOf(t.points, t.made)
@@ -137,6 +154,8 @@ export interface Bottle {
   quality: number
   /** How many. One, when nothing is said. */
   count?: number
+  /** What they are filled into. Plain, when nothing is said. */
+  glass?: GlassId
 }
 export interface Now {
   part: DayPart
@@ -186,14 +205,16 @@ export function sendTo(t: Trade, id: LetterId, bottle: Bottle, now: Now): Sent |
   const used = Math.min(bottle.count ?? 1, order.wants - order.sent.length)
   const points = used * pointsOf(bottle.quality, now.storm)
   const sent = [...order.sent, ...Array.from({ length: used }, () => bottle.quality)]
+  const before = order.glass ?? order.sent.map(() => null)
+  const glass = bottle.glass || order.glass ? [...before, ...Array.from({ length: used }, () => bottle.glass ?? null)] : null
   const after: Trade = { ...t, points: t.points + points }
   if (sent.length < order.wants) {
-    const open = t.open.map((o) => (o === order ? { ...o, sent } : o))
+    const open = t.open.map((o) => (o === order ? { ...o, sent, ...(glass ? { glass } : {}) } : o))
     return learned(t, { ...after, open }, { kind: 'more', id, left: order.wants - sent.length, points }, used)
   }
   const late = lateDays(order, t.day ?? 0)
   const kept = wishOf(order) === now.part
-  const bill = billFor(TRADE.letters[id], sent, kept, late)
+  const bill = billFor(TRADE.letters[id], sent, kept, late, (glass ?? []).map((g) => g ?? undefined))
   return learned(
     t,
     { ...after, open: t.open.filter((o) => o !== order), served: { ...t.served, [TRADE.letters[id].who]: servedTo(t, TRADE.letters[id].who) + 1 }, past: laid(t.past, id), chosen: t.chosen === id ? null : t.chosen, coins: t.coins + bill.total, book: note(t, id, bill.total) },
@@ -227,7 +248,8 @@ export function sendWork(t: Trade, bottle: Bottle, now: Now): Sent | null {
   const verdicts = FIRST_POTIONS.flatMap((potion): Verdict[] => (waits[potion] === undefined ? [] : [{ who: due.judges[potion], potion, quality: waits[potion], good: waits[potion] >= due.least }]))
   const accepted = verdicts.every((v) => v.good)
   const work = accepted ? null : { good: [...good, ...verdicts.filter((v) => v.good).map((v) => v.potion)], waits: {}, tries: tries + 1 }
-  return learned(t, { ...after, made: t.made + (accepted ? 1 : 0), work }, { kind: 'judged', rank: due.rank, verdicts, accepted, points })
+  const risen = accepted ? dressedFor({ ...after, made: t.made + 1, work }) : { ...after, work }
+  return learned(t, risen, { kind: 'judged', rank: due.rank, verdicts, accepted, points })
 }
 
 /** The first three deliveries, from before there were orders. They teach as much as any other, and a little silver comes with the thanks. */
@@ -259,6 +281,30 @@ export function decline(t: Trade, id: LetterId): Trade {
 export const mayBuy = (t: Trade, id: ThingId): boolean => !t.owned.includes(id) && t.coins >= TRADE.things[id].price
 export const buy = (t: Trade, id: ThingId): Trade => (mayBuy(t, id) ? { ...t, coins: t.coins - TRADE.things[id].price, owned: [...t.owned, id], book: note(t, id, -TRADE.things[id].price) } : t)
 
+/* Bottles from Tobias */
+
+export const bottlesLeft = (t: Trade, id: GlassId): number => t.glass?.[id] ?? 0
+export const mayBottle = (t: Trade, id: GlassId): boolean => t.coins >= TRADE.glass[id].price && bottlesLeft(t, id) + TRADE.glass[id].count <= TRADE.bottles
+/** Takes empty bottles from the shelf, or sets some on it with a negative number. */
+export function useGlass(t: Trade, id: GlassId, n: number): Trade {
+  const { [id]: _, ...rest } = t.glass ?? {}
+  const left = Math.max(0, bottlesLeft(t, id) - n)
+  return { ...t, glass: left > 0 ? { ...rest, [id]: left } : rest }
+}
+export function buyGlass(t: Trade, id: GlassId): Trade {
+  if (!mayBottle(t, id)) return t
+  const { price, count } = TRADE.glass[id]
+  return { ...useGlass(t, id, -count), coins: t.coins - price, book: again(t, id, price) }
+}
+export const isGlass = (id: string): id is GlassId => id in TRADE.glass
+
+/** Paid for, and he keeps it on. */
+export const buyCloth = (t: Trade, id: ClothesId): Trade => {
+  if (!mayWear(t, id)) return t
+  const { slot, price } = CLOTHES[id]
+  return { ...t, coins: t.coins - price!, clothes: [...(t.clothes ?? []), id], wears: { ...t.wears, [slot]: id }, book: note(t, id, -price!) }
+}
+
 /* Elsa's lessons, and what is bought by the handful */
 
 export const knows = (t: Trade, id: PotionId): boolean => !isTaught(id) || (t.knows ?? []).includes(id)
@@ -287,13 +333,11 @@ export const mayStock = (t: Trade, id: WareId): boolean => {
   const { recipe, price, portion } = TRADE.wares[id]
   return knows(t, recipe) && t.coins >= price && stockOf(t, id) + portion <= TRADE.shelf
 }
-/** Buys enough of it for one bottle. The purse book keeps one line for the same ware on the same day. */
+/** Buys enough of it for one bottle. */
 export function stockUp(t: Trade, id: WareId): Trade {
   if (!mayStock(t, id)) return t
   const { price, portion } = TRADE.wares[id]
-  const [last, ...older] = t.book
-  const book = last && last.what === id && last.day === (t.day ?? 0) ? [{ ...last, pennies: last.pennies - price }, ...older] : note(t, id, -price)
-  return { ...t, coins: t.coins - price, stock: shelved(t, id, portion), book }
+  return { ...t, coins: t.coins - price, stock: shelved(t, id, portion), book: again(t, id, price) }
 }
 /** Takes something from the shelf, or puts it back with a negative number. */
 export const useUp = (t: Trade, id: WareId, measures: number): Trade => ({ ...t, stock: shelved(t, id, -measures) })

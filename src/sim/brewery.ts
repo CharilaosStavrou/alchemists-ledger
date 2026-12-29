@@ -43,7 +43,7 @@ export const stepBrewery = (b: Brewery, { pestle = 0, stick = 0, tilts = false }
   cauldron: stepCauldron(b.cauldron, dt, outside.gust, gear, stick),
   alembic: stepAlembic(b.alembic, dt, gear),
   ...(b.drying ? { drying: dry(b.drying, b.cauldron.fire, dt) } : {}),
-  ...(b.jar ? { jar: stepJar(b.jar, tilts, dt, bottlesOf(b.jar.brew)) } : {}),
+  ...(b.jar ? { jar: stepJar(b.jar, tilts, dt, bottlesOf(b.jar.brew), gear) } : {}),
 })
 
 /** A log for the fire: first from those beside the hearth, then from the pile outside. */

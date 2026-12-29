@@ -50,7 +50,7 @@ export const HANGING: readonly Obstacle[] = [
   box('bottles', 3.6, 0.86, 0.3, 1.8, 2.34, 1.4),
 ]
 
-export type StationId = 'desk' | 'shelf' | 'mortar' | 'cauldron' | 'alembic' | 'bottling' | 'delivery' | 'fireside' | 'table'
+export type StationId = 'desk' | 'shelf' | 'mortar' | 'cauldron' | 'alembic' | 'bottling' | 'delivery' | 'fireside' | 'table' | 'pegs'
 
 export interface Station {
   id: StationId
@@ -146,6 +146,14 @@ export const STATIONS: Readonly<Record<StationId, Station>> = {
     stand: { x: 1.5, z: 0.35, yaw: STOOL.yaw },
     prompt: [1.5, 1.02, -0.15],
     camera: { from: [2.4, 1.52, 1.4], to: [0.34, 0.80, -1.7] },
+  },
+  /** The pegs beside the door, where his clothes hang. One sees him from in front, as in a mirror. */
+  pegs: {
+    id: 'pegs',
+    zone: { x: 0.62, z: 2.36 },
+    stand: { x: 0.62, z: 1.95, yaw: NORTH },
+    prompt: [0.6, 1.98, 2.86],
+    camera: { from: [0.24, 1.42, -0.95], to: [0.62, 0.9, 2.1] },
   },
   /** The bench at Marta's table, see INN in src/world/square/plan.ts. He looks out into the square. */
   table: {

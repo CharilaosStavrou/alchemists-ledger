@@ -207,7 +207,7 @@ export const COUNTERS = [
 ] as const
 
 /** Before Rowan's counter, when he tries something on: he turns his back to her table, and one sees him from the square, with her behind him. */
-export const MIRROR = { stand: { x: 12.3, z: 15.86, yaw: Math.PI / 2 }, eye: [9.35, 1.42, 16.34], to: [12.4, 0.93, 15.92] } as const
+export const MIRROR = { stand: { x: 12.3, z: 15.86, yaw: Math.PI / 2 }, all: { eye: [8.35, 1.5, 16.5], to: [12.4, 0.72, 15.92], fov: 41 }, head: { eye: [10.1, 1.66, 16.25], to: [12.4, 1.36, 15.95], fov: 38 } }
 
 /** The chimneys that smoke: where, how high, and whose. */
 export const CHIMNEYS: readonly { x: number; y: number; z: number; of: HouseId }[] = [

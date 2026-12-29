@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { BALANCE, type ExtraId, type FirstPotionId, INGREDIENT_IDS, type IngredientId, isTaught, type TaughtId } from '../data/balance'
-import { type LetterId, THINGS, type ThingId, TRADE, type WareId } from '../data/trade'
+import { CLOTHES, type ClothesId, CLOTHES_IDS, isCloth, type Slot, USES } from '../data/clothes'
+import { GLASS, type GlassId, type LetterId, THINGS, type ThingId, thingsOf, TRADE, type WareId } from '../data/trade'
 import * as alembic from '../sim/alembic'
 import { batchOf, bottlesOf, hoursFor } from '../sim/batch'
 import { gearOf, type Gear } from '../sim/gear'
@@ -15,7 +16,8 @@ import { airOf, gustAt, letWeatherIn, newWorld, passTime, skyOf, tomorrow, type 
 import { newMorning, nextWriter } from '../trade/mornings'
 import { together } from '../trade/tale'
 import { mailDay } from '../trade/today'
-import { type Answer, type Bottle, buy, chapelTakes, choose, decline, firstDelivery, giveAway, isWare, learn, lessonsFor, levelNow, mayBuy, mayStock, newTrade, type Now, ordersFor, type Risen, sendTo, sendWork, type Sent, stockOf, stockUp, type Trade, useUp, waresOf, wishOf, workNeeds } from '../trade/trade'
+import { giftsWait, hasCloth, mayWear, ofSlot, pegsFor, putOn, wornNow, type Worn } from '../trade/clothes'
+import { type Answer, type Bottle, bottlesLeft, buy, buyCloth, buyGlass, chapelTakes, choose, decline, firstDelivery, giveAway, isGlass, isWare, learn, lessonsFor, levelNow, mayBottle, mayBuy, mayStock, newTrade, type Now, ordersFor, type Risen, sendTo, sendWork, type Sent, stockOf, stockUp, type Trade, useGlass, useUp, waresOf, wishOf, workNeeds } from '../trade/trade'
 import { browserStorage, clearSave, loadSave, olderTrade, olderWorld, storeSave, strangers, type Folk, type SaveData } from '../save/save'
 import { DOOR, isStation, type Nearby, type Place, SPAWN, type StationId } from '../world/layout'
 import { placePlayer, player, pulse } from '../world/runtime'
@@ -31,10 +33,17 @@ import { allFulfilled, deliver, newProgress, noteBrew, readRequests, received, t
 export type Phase = 'title' | 'intro' | 'play'
 export type LedgerPage = 'recipes' | 'requests' | 'notes' | 'purse' | 'rank'
 /** A line that stands on the screen for a few seconds, and then goes by itself. */
-export type Notice = 'brewLeft' | 'brewBack' | 'doorStuck' | 'oneMore' | 'twoMore' | 'bramMore' | 'elsaMore' | 'martaMore' | 'tobiasMore' | 'rowanMore' | 'chapel' | 'workWaits' | 'ready'
+export type Notice = 'brewLeft' | 'brewBack' | 'doorStuck' | 'oneMore' | 'twoMore' | 'bramMore' | 'elsaMore' | 'martaMore' | 'tobiasMore' | 'rowanMore' | 'chapel' | 'workWaits' | 'ready' | 'gifts' | 'clothesStuck'
 
 /** What lies on somebody's counter: things from Bram, a lesson from Elsa, and what is sold by the handful. */
-export type GoodsId = ThingId | TaughtId | WareId
+export type GoodsId = ThingId | TaughtId | WareId | ClothesId | GlassId
+/** Before Rowan's counter, or at the pegs by his own door: the part of him that is being dressed, and what he holds up to it. Null is nothing. */
+export interface Fitting {
+  slot: Slot
+  held: ClothesId | null
+  /** Counts up whenever he should turn round once. */
+  turns: number
+}
 export interface Talk {
   who: VillagerId
   lines: readonly LineId[]
@@ -80,6 +89,9 @@ export interface GameState {
   talk: Talk | null
   folk: Folk
   notice: Notice | null
+  fitting: Fitting | null
+  /** Which finer bottle he will fill next, if there are any. */
+  glass: GlassId | null
 
   /** Cards that wait for the player: the bottled result, the letter back, the closing. */
   result: { report: BrewReport; best: boolean } | null
@@ -94,12 +106,14 @@ export interface GameState {
 
 const store = browserStorage()
 
-const fresh = (): Pick<GameState, 'progress' | 'hand' | 'brewery' | 'world' | 'trade' | 'rest' | 'lapse' | 'result' | 'reply' | 'answer' | 'closing' | 'rising' | 'risen' | 'near' | 'station' | 'ledger' | 'place' | 'passing' | 'talk' | 'folk' | 'notice'> => ({
+const fresh = (): Pick<GameState, 'progress' | 'hand' | 'brewery' | 'world' | 'trade' | 'rest' | 'lapse' | 'result' | 'reply' | 'answer' | 'closing' | 'rising' | 'risen' | 'near' | 'station' | 'ledger' | 'place' | 'passing' | 'talk' | 'folk' | 'notice' | 'fitting' | 'glass'> => ({
   place: 'workshop',
   passing: null,
   talk: null,
   folk: strangers(),
   notice: null,
+  fitting: null,
+  glass: null,
   progress: newProgress(),
   hand: null,
   brewery: newBrewery(),
@@ -182,12 +196,15 @@ export function continueGame(): void {
   if (!save) return set({ canContinue: false })
   placePlayer(save.player)
   const world = save.world ?? olderWorld(save.progress)
-  set({ ...fresh(), progress: save.progress, hand: save.hand, brewery: save.brewery, world, trade: save.trade ?? olderTrade(save.progress, mailDay(world.time)), place: save.player.place ?? 'workshop', folk: save.folk ?? strangers(), phase: 'play' })
+  const trade = save.trade ?? olderTrade(save.progress, mailDay(world.time))
+  // Whoever had his rank before there were clothes to go with it finds them on his pegs, and is told so once.
+  const gifts = giftsWait(trade)
+  set({ ...fresh(), progress: save.progress, hand: save.hand, brewery: save.brewery, world, trade: gifts ? { ...trade, gifts: trade.made } : trade, place: save.player.place ?? 'workshop', folk: save.folk ?? strangers(), phase: 'play', ...(gifts ? { notice: 'gifts' } : {}) })
 }
 
 export function returnToTitle(): void {
   saveNow()
-  set({ phase: 'title', station: null, rest: null, lapse: null, near: null, ledger: null, settingsOpen: false, result: null, reply: null, answer: null, closing: 'no', rising: null, risen: null, talk: null, passing: null, notice: null, place: 'workshop' })
+  set({ phase: 'title', station: null, rest: null, lapse: null, near: null, ledger: null, settingsOpen: false, result: null, reply: null, answer: null, closing: 'no', rising: null, risen: null, talk: null, passing: null, notice: null, fitting: null, place: 'workshop' })
 }
 
 /* Moving between stations, the Ledger and the settings */
@@ -196,7 +213,7 @@ export function enterStation(id: StationId): void {
   if (!canWalk(get())) return
   pulse('reach')
   if (id === 'desk') return openLedger('requests')
-  set({ station: id })
+  set({ station: id, ...(id === 'pegs' ? { fitting: fittingFor('hat', get().trade) } : {}) })
 }
 
 /** Whatever is within reach: a station, the door, or somebody. */
@@ -207,7 +224,11 @@ export function use(near: Nearby): void {
   goThrough(near === 'door' ? 'square' : 'workshop')
 }
 
-export const leaveStation = (): void => set({ station: null, rest: null })
+export function leaveStation(): void {
+  const changed = get().station === 'pegs'
+  set({ station: null, rest: null, fitting: null })
+  if (changed) saveNow()
+}
 
 export function openLedger(page?: LedgerPage): void {
   const s = get()
@@ -293,9 +314,11 @@ const atWork = (who: VillagerId, world: World): boolean => {
 }
 /** What lies on the counter. Nobody shows him anything that he could not use. */
 export function goodsOf({ trade }: Pick<GameState, 'trade'>, who: VillagerId): GoodsId[] {
-  if (who === 'bram') return trade.points > 0 && trade.owned.length < THINGS.length ? [...THINGS] : []
+  if (who === 'bram') return trade.points > 0 && thingsOf('bram').some((id) => !trade.owned.includes(id)) ? thingsOf('bram') : []
   if (who === 'marta') return waresOf(trade, 'marta')
-  if (who === 'tobias' || who === 'rowan') return []
+  // The two on the east side heard of him later. They sell to whoever gets letters.
+  if (who === 'tobias') return trade.day === null ? [] : [...GLASS, ...thingsOf('tobias')]
+  if (who === 'rowan') return trade.day === null ? [] : CLOTHES_IDS.filter((id) => CLOTHES[id].price !== undefined)
   return [...lessonsFor(trade).map((l) => l.recipe), ...waresOf(trade, 'elsa')]
 }
 /** A counter is open for whoever has earned something, and as long as there is anything on it. */
@@ -340,7 +363,7 @@ function heard({ talk, folk, trade }: GameState): Partial<GameState> {
   const { talks, heard: before } = folk[talk.who]
   const said = talk.lines.slice(0, talk.at + 1)
   const next = said.includes('gossip') && talk.gossip?.next
-  return { talk: null, folk: { ...folk, [talk.who]: { talks: talks + 1, heard: [...before, ...said].slice(-REMEMBERED) } }, ...(next ? { trade: { ...trade, rumour: next } } : {}) }
+  return { talk: null, fitting: null, folk: { ...folk, [talk.who]: { talks: talks + 1, heard: [...before, ...said].slice(-REMEMBERED) } }, ...(next ? { trade: { ...trade, rumour: next } } : {}) }
 }
 
 /** The next thing they say, or the end of it. */
@@ -359,19 +382,21 @@ export function lookAtCounter(open: boolean): void {
   if (!s.talk || (open && !counterOpen(s, s.talk.who))) return
   const { counter: _, ...talk } = s.talk
   pulse('reach')
-  set({ talk: open ? { ...talk, counter: { sold: null } } : talk })
+  set({ talk: open ? { ...talk, counter: { sold: null } } : talk, fitting: open && s.talk.who === 'rowan' ? fittingFor('robe', s.trade, true) : null })
 }
 
 const isThing = (id: GoodsId): id is ThingId => (THINGS as readonly GoodsId[]).includes(id)
 /** He has the silver for it, and room. */
-export const mayHave = (trade: Trade, id: GoodsId): boolean => (isThing(id) ? mayBuy(trade, id) : isWare(id) ? mayStock(trade, id) : lessonsFor(trade).some((l) => l.recipe === id && l.price <= trade.coins))
+export const mayHave = (trade: Trade, id: GoodsId): boolean => (isThing(id) ? mayBuy(trade, id) : isCloth(id) ? mayWear(trade, id) : isGlass(id) ? mayBottle(trade, id) : isWare(id) ? mayStock(trade, id) : lessonsFor(trade).some((l) => l.recipe === id && l.price <= trade.coins))
 
 export function buyGoods(id: GoodsId): void {
   const { talk, trade, brewery } = get()
   if (!talk?.counter || !mayHave(trade, id)) return
   pulse('coins')
   const sold = { talk: { ...talk, counter: { sold: id } } }
-  if (isWare(id)) set({ trade: stockUp(trade, id), ...sold })
+  if (isCloth(id)) set({ trade: buyCloth(trade, id), ...sold })
+  else if (isGlass(id)) set({ trade: buyGlass(trade, id), ...sold })
+  else if (isWare(id)) set({ trade: stockUp(trade, id), ...sold })
   else if (isThing(id)) {
     // The rack stands where his logs lay to dry. The boy has put them on it.
     const { drying: _, ...tidy } = brewery
@@ -383,6 +408,36 @@ export function buyGoods(id: GoodsId): void {
   }
   saveNow()
 }
+
+/* Clothes: before Rowan's counter, and at the pegs by the door */
+
+/** What lies ready for this part of him: in her shop what she sells, at home what is his. */
+export const choicesFor = ({ talk, trade }: Pick<GameState, 'talk' | 'trade'>, slot: Slot): (ClothesId | null)[] => (talk ? ofSlot(slot).filter((id) => CLOTHES[id].price !== undefined) : pegsFor(trade, slot))
+/** In the shop he begins with the first piece that is not his yet, at home with what he has on. */
+const fittingFor = (slot: Slot, trade: Trade, shop = false): Fitting => {
+  const worn = wornNow(trade)[slot]
+  const sold = shop ? ofSlot(slot).filter((id) => CLOTHES[id].price !== undefined) : []
+  return { slot, held: shop ? (sold.find((id) => !hasCloth(trade, id)) ?? sold[0]!) : worn, turns: 0 }
+}
+export function lookAt(slot: Slot): void {
+  const { fitting, trade, talk } = get()
+  if (fitting) set({ fitting: { ...fittingFor(slot, trade, talk !== null), turns: fitting.turns + 1 } })
+}
+/** Holds something up to him. At home that is all it takes: it is his. */
+export function tryOn(held: ClothesId | null): void {
+  const { fitting, talk, trade } = get()
+  if (!fitting || (held !== null && CLOTHES[held].slot !== fitting.slot)) return
+  pulse('reach')
+  set({ fitting: { ...fitting, held, turns: fitting.turns + 1 }, ...(talk ? {} : { trade: putOn(trade, fitting.slot, held) }) })
+}
+/** Something from Rowan that is his already, and that he wants to keep on. */
+export function wearNow(id: ClothesId): void {
+  set((s) => ({ trade: putOn(s.trade, CLOTHES[id].slot, id) }))
+  saveNow()
+}
+export const turnRound = (): void => set((s) => (s.fitting ? { fitting: { ...s.fitting, turns: s.fitting.turns + 1 } } : {}))
+/** What is to be seen on him at this moment: what he has on, and what he is trying. */
+export const wornOn = ({ trade, fitting }: Pick<GameState, 'trade' | 'fitting'>): Worn => (fitting ? { ...wornNow(trade), [fitting.slot]: fitting.held } : wornNow(trade))
 
 /** Walks away in the middle of it. It still counts: they have been heard. */
 export function endTalk(): void {
@@ -494,9 +549,9 @@ export function potTurnLid(): void {
   pot(turnLid)
 }
 
-export const gearNow = ({ trade }: Pick<GameState, 'trade'>): Gear => gearOf(trade.owned)
-/** How damp the wood is that he puts on the fire. From the rack it is always dry. */
-export const dampOf = ({ world, trade }: Pick<GameState, 'world' | 'trade'>): number => (gearOf(trade.owned).rack ? 0 : world.damp)
+export const gearNow = ({ trade }: Pick<GameState, 'trade'>): Gear => gearOf(trade.owned, wornNow(trade).gloves)
+/** How damp the wood is that he puts on the fire. From the rack it is always dry, and under a cloak it gets only half as wet. */
+export const dampOf = ({ world, trade }: Pick<GameState, 'world' | 'trade'>): number => (gearOf(trade.owned).rack ? 0 : world.damp * (wornNow(trade).cloak === 'cloak' ? USES.cloak.damp : 1))
 
 /** What the weather does to the hearth at this moment. */
 export const outsideNow = ({ world, trade }: GameState): Outside => ({ damp: dampOf({ world, trade }), gust: gustAt(world.brewed, airOf(world).wind) })
@@ -624,11 +679,17 @@ export function corkBottle(): void {
   if (hand?.kind !== 'brew') return
   const count = bottlesNow(s)
   const report = scoreBrew(hand.brew)
+  // A finer bottle for each of them, or a plain one for all.
+  const glass = glassNow(s, count)
   const best = report.quality > progress.notes[report.potion].best && progress.notes[report.potion].brewed > 0
   pulse('cork')
-  set({ hand: { kind: 'bottle', brew: hand.brew, report, ...(count > 1 ? { count } : {}) }, progress: noteBrew(progress, report), result: { report, best } })
+  set({ hand: { kind: 'bottle', brew: hand.brew, report, ...(count > 1 ? { count } : {}), ...(glass ? { glass } : {}) }, ...(glass ? { trade: useGlass(s.trade, glass, count) } : {}), progress: noteBrew(progress, report), result: { report, best } })
   saveNow()
 }
+
+/** The glass that he has picked, if there is enough of it for what he pours. */
+export const glassNow = ({ glass, trade }: Pick<GameState, 'glass' | 'trade'>, count: number): GlassId | null => (glass && bottlesLeft(trade, glass) >= count ? glass : null)
+export const pickGlass = (glass: GlassId | null): void => set({ glass })
 
 /** The hours that the brew in his hands has taken. */
 const hoursOf = (hand: Hand): number => (hand?.kind === 'bottle' ? hoursFor(hand.report.potion, hand.count ?? 1) : 0)
@@ -644,7 +705,7 @@ export function closeResult(keep: boolean): void {
 }
 
 type InHand = Extract<Hand, { kind: 'bottle' }>
-const bottleOf = ({ report: { potion, quality }, count }: InHand): Bottle => ({ potion, quality, ...(count ? { count } : {}) })
+const bottleOf = ({ report: { potion, quality }, count, glass }: InHand): Bottle => ({ potion, quality, ...(count ? { count } : {}), ...(glass ? { glass } : {}) })
 /** What is left in his hands when some of them are gone. */
 const without = (hand: InHand, used: number): Hand => {
   const { count = 1, ...one } = hand

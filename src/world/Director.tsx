@@ -12,6 +12,7 @@ import { closeUp, controls, held, onScreen, people, player, pouring, since, view
 import { useEdge } from './square/edge'
 import { smith } from './square/bram/smith'
 import { edgeAt, OUTSIDE, OUTSIDE_AT_NIGHT } from './square/walk'
+import { COUNTERS, MIRROR } from './square/plan'
 import { VILLAGERS } from './square/words'
 
 const WALK_SPEED = 2.7
@@ -93,6 +94,8 @@ interface Scene {
   to: THREE.Vector3
 }
 function sceneWith(other: Whereabouts): Scene {
+  const over = COUNTERS.find((c) => Math.hypot(other.x - c.x, other.z - c.z) < 0.45)
+  if (over) return { stand: { ...over.stand }, eye: new THREE.Vector3(...over.eye), to: new THREE.Vector3(...over.to) }
   const d = new THREE.Vector3(other.x - player.x, 0, other.z - player.z)
   if (d.lengthSq() < 0.01) d.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw))
   d.normalize()
@@ -147,10 +150,11 @@ function walk(s: GameState, dt: number, scene: Scene | null): void {
       view.pitch = 0.24
     } else if (s.talk && scene) {
       const pull = 1 - Math.exp(-6 * dt)
-      const p = movePlayer(player, (scene.stand.x - player.x) * pull, (scene.stand.z - player.z) * pull, area)
+      const stand = s.fitting ? MIRROR.stand : scene.stand
+      const p = movePlayer(player, (stand.x - player.x) * pull, (stand.z - player.z) * pull, area)
       player.x = p.x
       player.z = p.z
-      player.yaw = turnToward(player.yaw, Math.atan2(player.x - people[s.talk.who].x, player.z - people[s.talk.who].z), 8, dt)
+      player.yaw = turnToward(player.yaw, s.fitting ? MIRROR.stand.yaw : Math.atan2(player.x - people[s.talk.who].x, player.z - people[s.talk.who].z), 8, dt)
       view.yaw = player.yaw
       view.pitch = 0.16
       view.sinceLook = 0
@@ -310,6 +314,12 @@ export function Director() {
         want.eye.lerp(startled.eye, back)
         want.to.lerp(startled.to, back)
       }
+    } else if (talk.current && s.fitting) {
+      // A hat is looked at from nearer than a robe.
+      const from = s.fitting.slot === 'hat' ? MIRROR.head : MIRROR.all
+      want.eye.fromArray(from.eye)
+      want.to.fromArray(from.to)
+      fov = from.fov
     } else if (talk.current) {
       want.eye.copy(talk.current.eye)
       want.to.copy(talk.current.to)
@@ -338,7 +348,7 @@ export function Director() {
       fov = 54
     }
 
-    const key = s.phase !== 'play' ? s.phase : s.closing === 'showing' ? 'closing' : s.lapse ? 'play:workshop:lapse' : s.risen?.rank ? 'play:workshop:risen' : `play:${s.place}:${s.talk ? 'talk' : (s.station ?? '')}`
+    const key = s.phase !== 'play' ? s.phase : s.closing === 'showing' ? 'closing' : s.lapse ? 'play:workshop:lapse' : s.risen?.rank ? 'play:workshop:risen' : `play:${s.place}:${s.talk ? (s.fitting ? (s.fitting.slot === 'hat' ? 'hat' : 'fitting') : 'talk') : (s.station ?? '')}`
     // Between inside and outside the picture changes in the dark, so nothing has to travel.
     const outside = (k: string) => k.startsWith('play:square')
     const jumped = rig.key !== '' && outside(key) !== outside(rig.key)

@@ -3,6 +3,9 @@
  * and iron that turns galls black. Pure, like everything in here.
  */
 import { BALANCE, type ExtraId } from '../data/balance'
+import { USES } from '../data/clothes'
+import { TRADE } from '../data/trade'
+import { BARE, type Gear } from './gear'
 import { clamp, lerp, ramp, relax } from './maths'
 import type { CauldronState, Craft, JarState, Brew } from './types'
 
@@ -121,12 +124,12 @@ export const mustSettle = (b: Pick<Brew, 'ingredient' | 'poured'>): boolean => B
 
 export const fillJar = (brew: Brew): JarState => ({ brew, settled: 0, tilt: 0, poured: 0, drawn: 0 })
 
-/** How fast it may run before the sediment comes along. */
-export const clearFlow = (poured: number): number => lerp(J.clear[0], J.clear[1], ramp(poured, ...J.nearly))
+/** How fast it may run before the sediment comes along. In the tall jar that lies deeper. */
+export const clearFlow = (poured: number, gear: Gear = BARE): number => lerp(J.clear[0], J.clear[1], ramp(poured, ...J.nearly)) * (gear.tall ? TRADE.things.tall.clear : 1)
 export const flowOf = (tilt: number): number => J.runs * tilt ** 1.6
 
 /** `held` is true while somebody tilts it. */
-export function stepJar(j: JarState, held: boolean, dt: number, bottles = 1): JarState {
+export function stepJar(j: JarState, held: boolean, dt: number, bottles = 1, gear: Gear = BARE): JarState {
   const tilt = clamp(j.tilt + (held ? J.tilts : -J.rights) * dt)
   const flow = j.poured < 1 ? flowOf(tilt) : 0
   if (flow < 1e-4) {
@@ -135,7 +138,7 @@ export function stepJar(j: JarState, held: boolean, dt: number, bottles = 1): Ja
     return settled === j.settled && tilt === j.tilt ? j : { ...j, tilt, settled }
   }
   const gone = Math.min(1 - j.poured, flow * dt)
-  const draws = J.draws * Math.max(0, flow / clearFlow(j.poured) - 1) + J.bottom * ramp(j.poured, 0.86, 1) * J.deep
+  const draws = (J.draws * Math.max(0, flow / clearFlow(j.poured, gear) - 1) + J.bottom * ramp(j.poured, 0.86, 1) * J.deep * (gear.tall ? TRADE.things.tall.bottom : 1)) * (gear.fine ? USES.fine.stirred : 1)
   return { ...j, tilt, poured: j.poured + gone, drawn: j.drawn + gone * Math.min(2.5, draws) }
 }
 

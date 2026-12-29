@@ -766,6 +766,31 @@ h3:has(+ .stock) { margin-top: 1.1rem; }
 .counter .price { padding: 0 0.6rem; color: var(--teal); font-size: 1.15rem; }
 .talk .board { white-space: nowrap; }
 
+/* Trying on: a row for hat, robe, apron, gloves and cloak above the counter. He turns round above it, so it stays low. */
+.fitting { width: min(76rem, 100%); grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.3rem 1.2rem; padding: 0.4rem 1rem 0.55rem; }
+.fitting .sum { grid-column: 3; }
+.slots { grid-column: 1 / 3; display: flex; gap: 0.3rem; }
+.slots button { display: flex; align-items: center; gap: 0.35rem; padding: 0.15rem 0.7rem 0.2rem 0.4rem; border-radius: 8px; color: var(--ink); font-size: 1.05rem; }
+.slots svg { width: 1.9rem; height: 1.9rem; }
+.slots .is-held { background: rgb(255 246 214 / 0.75); box-shadow: inset 0 0 0 2px var(--gold); }
+.fitting .wares { flex-wrap: wrap; width: max-content; max-width: 18.2rem; gap: 0.2rem; }
+.fitting .ware { width: 4.4rem; height: 3.3rem; }
+.fitting .ware svg { width: 2.9rem; height: 2.9rem; }
+.fitting .ware.is-mine svg { opacity: 1; }
+.fitting .ware-text { min-height: 6.4rem; }
+.fitting .choices { flex-direction: column; align-items: stretch; gap: 0.3rem; }
+.fitting .board { padding-block: 0.3rem; }
+.helps { color: var(--teal); }
+
+/* Which bottle: three drawings above the buttons. */
+.glasses { display: flex; gap: 0.5rem; padding: 0.35rem 0.6rem; border-radius: var(--hand-cut); background: rgb(26 14 7 / 0.78); color: var(--gold-pale); }
+.glasses button { position: relative; display: flex; align-items: center; gap: 0.45rem; min-height: 3rem; padding: 0.2rem 0.7rem 0.25rem 0.4rem; border-radius: 8px; text-align: left; line-height: 1.15; }
+.glasses svg { width: 2.4rem; height: 2.4rem; }
+.glasses small { display: block; font-size: 0.86em; opacity: 0.8; }
+.glasses .is-picked { background: rgb(255 246 214 / 0.16); box-shadow: inset 0 0 0 2px var(--gold); }
+.glasses :disabled { opacity: 0.45; }
+.lens { display: block; width: min(18.75rem, 70vw); height: auto; margin: 0.2rem auto 0; }
+
 /* A step up: words in gold over the room. */
 .rise {
   position: absolute;
@@ -860,8 +885,40 @@ html[data-calm] .rise { animation: none; }
   .counter .sum .coin { width: 1.3rem; height: 1.3rem; }
   .counter .sum b { font-size: 1.35rem; }
   .counter .choices { grid-column: 1 / -1; justify-content: center; flex-wrap: wrap; }
+  .slots { grid-column: 1 / -1; justify-content: space-between; gap: 0.1rem; }
+  .slots button { flex: 1 1 0; flex-direction: column; gap: 0; min-width: 0; padding: 0.1rem 0.15rem; font-size: 0.88rem; }
+  .slots svg { width: 1.5rem; height: 1.5rem; }
+  .slots span { font-size: min(0.88rem, 3.3vw); }
+  .fitting { grid-template-columns: minmax(0, 1fr) auto; }
+  .fitting .wares { width: auto; max-width: none; flex-wrap: nowrap; }
+  .fitting .ware-text { grid-area: 3 / 1 / 4 / 3; min-height: 4.6rem; }
+  .fitting .sum { grid-area: 3 / 2; }
+  .fitting .choices { flex-direction: row; gap: 0.4rem; }
+  .fitting .ware { width: auto; height: 3rem; }
+  .fitting .ware svg { width: 2.5rem; height: 2.5rem; }
+  .glasses { gap: 0.2rem; padding: 0.25rem 0.35rem; }
+  .glasses button { padding: 0.15rem 0.4rem 0.2rem 0.25rem; font-size: 0.92rem; }
+  .glasses svg { width: 1.8rem; height: 1.8rem; }
+  .glasses .key { display: none; }
   .talk { padding-inline: 1.1rem; }
   .talk .choices { flex-wrap: wrap; }
+}
+
+/* A phone that lies on its side: everything beside each other, so that there is still somebody to look at. */
+@media (max-height: 540px) and (min-width: 600px) {
+  .fitting { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.1rem 0.7rem; padding: 0.25rem 0.6rem 0.35rem; }
+  .slots { grid-column: 1 / 3; justify-content: flex-start; }
+  .slots button { flex: 0 0 auto; padding: 0.1rem 0.7rem; }
+  .slots span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fitting .sum { grid-area: 1 / 3; }
+  .fitting .wares { grid-column: 1; max-width: 11.5rem; flex-wrap: wrap; }
+  .fitting .ware { flex: 0 0 auto; width: 2.7rem; height: 2.4rem; }
+  .fitting .ware svg { width: 2.1rem; height: 2.1rem; }
+  .fitting .ware-text { grid-area: 2 / 2; min-height: 5rem; }
+  .fitting .ware-text p { font-size: 0.9rem; line-height: 1.15; }
+  .fitting .ware-text h3 { padding: 0; }
+  .fitting .choices { grid-column: 3; flex-direction: column; gap: 0.15rem; }
+  .fitting .board { padding: 0.1rem 0.6rem; min-height: 2.1rem; }
 }
 
 /* Upright phone: one page under the other. */

@@ -1,4 +1,5 @@
 import { BALANCE } from '../data/balance'
+import { USES } from '../data/clothes'
 import { TRADE } from '../data/trade'
 import { BARE, type Gear } from './gear'
 import { clamp, relax } from './maths'
@@ -68,9 +69,9 @@ export function stepAlembic(s: AlembicState, dt: number, gear: Gear = BARE): Ale
   const cold = s.cold ?? 0
   const gained = Math.min(level, B.distilRate * rate * vapour * (1 + B.coldGain * cold) * dt)
   const spits = over ** BALANCE.batch.spits
-  const carried = spits * B.carryOver * (gear.coil ? TRADE.things.coil.dirt * over ** TRADE.things.coil.full : 1) * Math.max(0, vapour - cleanRate(gear, volume)) ** B.carryPower
-  const tails = B.tailsStrength * over ** BALANCE.batch.dregs * Math.max(0, s.collected - B.tailsAfter)
-  if (cold > 0.02) next.cold = relax(cold, 0, B.coldSeconds, dt)
+  const carried = spits * B.carryOver * (gear.coil ? TRADE.things.coil.dirt * over ** TRADE.things.coil.full : 1) * (gear.head ? TRADE.things.head.dirt : 1) * Math.max(0, vapour - cleanRate(gear, volume)) ** B.carryPower
+  const tails = B.tailsStrength * over ** BALANCE.batch.dregs * Math.max(0, s.collected - B.tailsAfter - (gear.head ? TRADE.things.head.tails : 0))
+  if (cold > 0.02) next.cold = relax(cold, 0, B.coldSeconds * (gear.thick ? USES.thick.cold : 1), dt)
   else delete next.cold
   next.collected = s.collected + gained
   next.impurity = s.impurity + gained * clamp(0.01 + carried + tails, 0, 0.95)

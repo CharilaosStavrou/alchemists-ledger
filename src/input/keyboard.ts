@@ -14,7 +14,7 @@ const WALK: Record<string, ['forward' | 'side', number]> = {
 }
 
 /** The name printed on a button for each physical key. */
-const LABEL: Record<string, string> = { KeyE: 'E', KeyX: 'X', KeyB: 'B', Space: 'Space', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', KeyW: '↑', KeyS: '↓', KeyA: '←', KeyD: '→' }
+const LABEL: Record<string, string> = { KeyE: 'E', KeyX: 'X', KeyB: 'B', KeyR: 'R', Space: 'Space', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', KeyW: '↑', KeyS: '↓', KeyA: '←', KeyD: '→' }
 const labelOf = (code: string): string | undefined => LABEL[code] ?? /^(?:Digit|Numpad)(\d)$/.exec(code)?.[1]
 
 const down = new Set<string>()

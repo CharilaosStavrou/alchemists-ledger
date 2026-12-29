@@ -9,8 +9,11 @@ import { BALANCE, type ExtraId, type FirstPotionId, type IngredientId, type Poti
 
 export type PersonId = 'marta' | 'elsa' | 'bram' | 'tobias' | 'rowan' | 'aldous' | 'lord'
 export type RankId = 'apprentice' | 'journeyman' | 'adept' | 'master' | 'grand'
-export type RewardId = 'tobias' | 'rowan' | 'hat' | 'aldous' | 'larger' | 'lord'
-export type ThingId = 'mortar' | 'rack' | 'marks' | 'bellows' | 'coil' | 'cauldron'
+export type RewardId = 'tobias' | 'rowan' | 'hat' | 'aldous' | 'larger' | 'lord' | 'apron' | 'robe'
+/** What stands in the workshop for good. The first six are made by Bram, the last three by Tobias. */
+export type ThingId = 'mortar' | 'rack' | 'marks' | 'bellows' | 'coil' | 'cauldron' | 'lens' | 'tall' | 'head'
+/** Better bottles from Tobias, used up one by one. A plain one costs nothing. */
+export type GlassId = 'clearGlass' | 'darkGlass'
 /** What is bought by the handful, and used up. The three old ingredients are not among them: they cost nothing. */
 export type WareId = Exclude<IngredientId, 'willowBark' | 'woodAsh' | 'vinegar'> | ExtraId
 /** Who sells by the handful. */
@@ -48,6 +51,8 @@ export interface Letter {
   days: number
   /** When they would like to have it. Whoever keeps to it earns a little more, and nobody loses anything. */
   wish?: DayPart
+  /** It has to stand in the light, and what is in it does not like that. Dark glass earns more. */
+  dark?: true
   /** It only comes once this one was answered or put aside, whoever wrote it. */
   after?: string
   /** It belongs to the time before Rowan wears the spectacles, or to the time after. */
@@ -68,6 +73,8 @@ export interface Masterpiece {
 const ask = (who: PersonId, potion: PotionId, bottles: 1 | 2 | 3, least: number, price: number, days: number, wish?: DayPart): Letter => ({ who, potion, bottles, least, price, days, ...(wish ? { wish } : {}) })
 /** The same, when it has to wait for something. */
 const then = (letter: Letter, more: Pick<Letter, 'after' | 'when' | 'tale'>): Letter => ({ ...letter, ...more })
+/** It will stand in the light, and what is in it does not like that. */
+const dark = (letter: Letter): Letter => ({ ...letter, dark: true })
 const usual = (who: PersonId, potion: PotionId, bottles: 1 | 2 | 3, price: number): Letter => ({ who, potion, bottles, least: 45, price, days: 3, usual: true })
 const [FEVER, TONIC, RUST, BALM, SLEEP, INK] = ['feverDraught', 'fieldTonic', 'rustRemover', 'comfreyBalm', 'sleepCordial', 'ironGallInk'] as const
 
@@ -80,13 +87,13 @@ const LETTERS = {
   marta5: ask('marta', FEVER, 2, 50, 6, 3, 'dusk'),
   marta6: ask('marta', RUST, 2, 50, 6, 3),
   marta7: ask('marta', TONIC, 2, 50, 6, 4, 'dawn'),
-  marta8: ask('marta', FEVER, 2, 60, 7, 2),
+  marta8: dark(ask('marta', FEVER, 2, 60, 7, 2)),
   marta9: ask('marta', RUST, 1, 70, 11, 3, 'day'),
   marta10: ask('marta', FEVER, 3, 50, 6, 4),
   marta11: ask('marta', TONIC, 3, 50, 6, 5),
   marta12: ask('marta', RUST, 3, 60, 7, 4, 'day'),
-  marta13: ask('marta', FEVER, 2, 65, 8, 2, 'dawn'),
-  marta14: ask('marta', TONIC, 2, 70, 9, 4),
+  marta13: dark(ask('marta', FEVER, 2, 65, 8, 2, 'dawn')),
+  marta14: dark(ask('marta', TONIC, 2, 70, 9, 4)),
 
   elsa1: ask('elsa', TONIC, 1, 45, 5, 3, 'dawn'),
   elsa2: ask('elsa', FEVER, 1, 50, 6, 2),
@@ -96,11 +103,11 @@ const LETTERS = {
   elsa6: ask('elsa', TONIC, 1, 60, 9, 3, 'night'),
   elsa7: ask('elsa', TONIC, 2, 50, 6, 4),
   elsa8: ask('elsa', RUST, 2, 50, 6, 3),
-  elsa9: ask('elsa', FEVER, 2, 65, 8, 2, 'dusk'),
-  elsa10: ask('elsa', TONIC, 1, 76, 13, 3, 'night'),
+  elsa9: dark(ask('elsa', FEVER, 2, 65, 8, 2, 'dusk')),
+  elsa10: dark(ask('elsa', TONIC, 1, 76, 13, 3, 'night')),
   elsa11: ask('elsa', FEVER, 3, 55, 6, 4),
   elsa12: ask('elsa', TONIC, 3, 50, 6, 5),
-  elsa13: ask('elsa', TONIC, 1, 84, 16, 4, 'night'),
+  elsa13: dark(ask('elsa', TONIC, 1, 84, 16, 4, 'night')),
   elsa14: ask('elsa', RUST, 2, 60, 7, 3),
 
   bram1: ask('bram', RUST, 1, 50, 6, 3),
@@ -113,7 +120,7 @@ const LETTERS = {
   bram8: ask('bram', TONIC, 1, 60, 9, 3, 'dawn'),
   bram9: ask('bram', RUST, 3, 55, 6, 4),
   bram10: ask('bram', RUST, 1, 76, 13, 3),
-  bram11: ask('bram', FEVER, 2, 50, 6, 3, 'evening'),
+  bram11: dark(ask('bram', FEVER, 2, 50, 6, 3, 'evening')),
   bram12: ask('bram', TONIC, 2, 60, 7, 4),
   bram13: ask('bram', RUST, 3, 65, 8, 4),
 
@@ -128,7 +135,7 @@ const LETTERS = {
   tobias9: then(ask('tobias', RUST, 1, 76, 13, 3, 'day'), { tale: true }),
   tobias10: ask('tobias', TONIC, 2, 55, 7, 4),
   tobias11: ask('tobias', RUST, 3, 60, 7, 4),
-  tobias12: ask('tobias', FEVER, 2, 65, 8, 3),
+  tobias12: dark(ask('tobias', FEVER, 2, 65, 8, 3)),
   tobias13: then(ask('tobias', RUST, 1, 84, 16, 3, 'day'), { tale: true, after: 'tobias31' }),
 
   rowan1: ask('rowan', RUST, 1, 50, 6, 3, 'day'),
@@ -139,29 +146,29 @@ const LETTERS = {
   rowan6: ask('rowan', FEVER, 1, 60, 8, 2, 'evening'),
   rowan7: ask('rowan', RUST, 2, 55, 7, 3),
   rowan8: then(ask('rowan', TONIC, 1, 65, 10, 3), { tale: true }),
-  rowan9: ask('rowan', FEVER, 2, 60, 7, 3),
+  rowan9: dark(ask('rowan', FEVER, 2, 60, 7, 3)),
   rowan10: then(ask('rowan', RUST, 1, 70, 12, 3, 'day'), { tale: true, after: 'tobias9' }),
   rowan11: ask('rowan', TONIC, 3, 55, 6, 5),
-  rowan12: ask('rowan', FEVER, 2, 65, 8, 2, 'dusk'),
+  rowan12: dark(ask('rowan', FEVER, 2, 65, 8, 2, 'dusk')),
 
   aldous1: ask('aldous', RUST, 1, 50, 7, 4),
   aldous2: ask('aldous', FEVER, 1, 50, 7, 2, 'night'),
   aldous3: ask('aldous', TONIC, 1, 50, 7, 4),
   aldous4: ask('aldous', RUST, 2, 55, 7, 3),
   aldous5: ask('aldous', FEVER, 1, 60, 9, 2, 'dawn'),
-  aldous6: ask('aldous', TONIC, 2, 55, 7, 4),
+  aldous6: dark(ask('aldous', TONIC, 2, 55, 7, 4)),
   aldous7: ask('aldous', RUST, 1, 70, 12, 3, 'day'),
-  aldous8: ask('aldous', FEVER, 2, 60, 7, 3),
+  aldous8: dark(ask('aldous', FEVER, 2, 60, 7, 3)),
   aldous9: ask('aldous', TONIC, 1, 70, 12, 3, 'dusk'),
   aldous10: ask('aldous', RUST, 3, 60, 7, 4),
   aldous11: ask('aldous', FEVER, 3, 60, 7, 4),
-  aldous12: ask('aldous', TONIC, 2, 70, 9, 4),
+  aldous12: dark(ask('aldous', TONIC, 2, 70, 9, 4)),
 
   lord1: ask('lord', FEVER, 2, 65, 22, 3, 'dawn'),
-  lord2: ask('lord', TONIC, 3, 65, 22, 4, 'night'),
+  lord2: dark(ask('lord', TONIC, 3, 65, 22, 4, 'night')),
   lord3: ask('lord', RUST, 3, 70, 25, 4, 'day'),
   lord4: ask('lord', FEVER, 3, 70, 25, 3, 'dawn'),
-  lord5: ask('lord', TONIC, 2, 76, 30, 4, 'dusk'),
+  lord5: dark(ask('lord', TONIC, 2, 76, 30, 4, 'dusk')),
   lord6: ask('lord', RUST, 2, 76, 32, 3, 'night'),
 
   // Two people, two small glasses, a swan, and a blue that will not come. This leads to a certain morning in the square.
@@ -179,17 +186,17 @@ const LETTERS = {
 
   // The recipes of Elsa. Everybody has a second thread of their story for these.
   marta21: ask('marta', BALM, 1, 45, 9, 4),
-  marta22: ask('marta', SLEEP, 1, 45, 10, 3, 'dusk'),
+  marta22: dark(ask('marta', SLEEP, 1, 45, 10, 3, 'dusk')),
   marta23: ask('marta', BALM, 2, 45, 8, 4, 'evening'),
   marta24: ask('marta', SLEEP, 2, 50, 10, 3, 'night'),
   marta25: ask('marta', BALM, 2, 55, 9, 4),
-  marta26: ask('marta', SLEEP, 1, 65, 13, 3, 'dusk'),
+  marta26: dark(ask('marta', SLEEP, 1, 65, 13, 3, 'dusk')),
   marta27: ask('marta', BALM, 3, 60, 9, 5),
 
   elsa21: ask('elsa', BALM, 1, 45, 9, 4),
   elsa22: ask('elsa', SLEEP, 1, 50, 10, 3, 'night'),
   elsa23: ask('elsa', INK, 1, 50, 12, 4),
-  elsa24: ask('elsa', SLEEP, 2, 60, 11, 3, 'dusk'),
+  elsa24: dark(ask('elsa', SLEEP, 2, 60, 11, 3, 'dusk')),
   elsa25: ask('elsa', INK, 1, 76, 18, 4, 'night'),
 
   bram21: ask('bram', BALM, 1, 45, 9, 4),
@@ -228,16 +235,16 @@ const LETTERS = {
 
   aldous21: ask('aldous', INK, 1, 45, 13, 9),
   aldous22: ask('aldous', INK, 2, 50, 12, 4, 'day'),
-  aldous23: ask('aldous', SLEEP, 1, 50, 11, 3, 'night'),
+  aldous23: dark(ask('aldous', SLEEP, 1, 50, 11, 3, 'night')),
   aldous24: ask('aldous', INK, 1, 60, 14, 3),
   aldous25: ask('aldous', BALM, 1, 55, 11, 4),
   aldous26: ask('aldous', INK, 1, 70, 16, 3, 'day'),
-  aldous27: ask('aldous', SLEEP, 2, 60, 12, 3, 'dusk'),
+  aldous27: dark(ask('aldous', SLEEP, 2, 60, 12, 3, 'dusk')),
   aldous28: ask('aldous', INK, 2, 65, 14, 4),
   aldous29: ask('aldous', BALM, 3, 60, 10, 5, 'dawn'),
   aldous30: ask('aldous', INK, 1, 84, 24, 5, 'day'),
 
-  lord21: ask('lord', SLEEP, 2, 65, 26, 4, 'night'),
+  lord21: dark(ask('lord', SLEEP, 2, 65, 26, 4, 'night')),
   lord22: ask('lord', INK, 2, 70, 30, 4, 'day'),
   lord23: ask('lord', BALM, 2, 76, 32, 4, 'dusk'),
 
@@ -287,7 +294,7 @@ export const TRADE = {
       { id: 'grand', from: 18 },
     ] as readonly { id: RankId; from: number }[],
     /** What a level brings. From 8 on the points count, and the next phase says what for. */
-    rewards: { 2: 'tobias', 3: 'rowan', 4: 'hat', 5: 'aldous', 6: 'larger', 7: 'lord' } as Readonly<Record<number, RewardId>>,
+    rewards: { 2: 'tobias', 3: 'rowan', 4: 'hat', 5: 'aldous', 6: 'larger', 7: 'lord', 8: 'apron', 13: 'robe' } as Readonly<Record<number, RewardId>>,
     masterpieces: [
       { rank: 'journeyman', least: 80, judges: { feverDraught: 'marta', fieldTonic: 'elsa', rustRemover: 'bram' } },
       { rank: 'adept', least: 83, judges: { feverDraught: 'rowan', fieldTonic: 'aldous', rustRemover: 'tobias' } },
@@ -322,6 +329,9 @@ export const TRADE = {
     floor: 0.5,
     /** The first three letters promised nothing. This comes with the thanks. */
     thanks: 5,
+    /** What a finer bottle earns, as a share of the price, and at least a penny for each: clear glass everywhere, dark glass where it is needed. */
+    clear: 0.16,
+    dark: 0.4,
   },
 
   /** What Bram makes. Each number is a change to the brewing in balance.ts. None of it is needed for 100. */
@@ -338,7 +348,17 @@ export const TRADE = {
     coil: { price: 280, clean: 1.8, dirt: 0.4, full: 0.55 },
     /** Good heat changes this much slower: down at any time, and up in the last few degrees before the brew would spoil. */
     cauldron: { price: 440, changes: 0.35, near: 6 },
+    /** From Tobias. A lens over the mortar: one sees exactly how fine it is, and where the best grind begins and ends. It changes nothing in the bowl. */
+    lens: { price: 35 },
+    /** A settling jar as tall as an arm. What sinks lies deeper: it may run this much faster, and so much less comes along at the end. */
+    tall: { price: 90, clear: 1.35, bottom: 0.45 },
+    /** A head of glass on the still. One sees the first drops, and what comes last runs back: the tails begin later, and carry less. */
+    head: { price: 160, tails: 0.03, dirt: 0.88 },
   },
+  /** Finer bottles: what Tobias asks for one, and how many he gives at once. */
+  glass: { clearGlass: { price: 3, count: 3 }, darkGlass: { price: 4, count: 2 } },
+  /** As many of each as fit on the shelf. */
+  bottles: 24,
 
   /**
    * What Elsa teaches, and what she and Marta sell. The first recipe comes soon after one has met her, the ink when Brother Aldous has none left.
@@ -370,6 +390,10 @@ export const TRADE = {
 
 export const PEOPLE: readonly PersonId[] = ['marta', 'elsa', 'bram', 'tobias', 'rowan', 'aldous', 'lord']
 export const THINGS = Object.keys(TRADE.things) as ThingId[]
+/** Who made it. */
+export const madeBy = (id: ThingId): 'bram' | 'tobias' => (id === 'lens' || id === 'tall' || id === 'head' ? 'tobias' : 'bram')
+export const thingsOf = (who: 'bram' | 'tobias'): ThingId[] => THINGS.filter((id) => madeBy(id) === who)
+export const GLASS = Object.keys(TRADE.glass) as GlassId[]
 export const LETTER_IDS = Object.keys(LETTERS) as LetterId[]
 export const WARES = Object.keys(TRADE.wares) as WareId[]
 /** Everything that one bottle of a recipe needs. */

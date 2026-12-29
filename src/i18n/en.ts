@@ -12,11 +12,12 @@ import type { ProportionReason, PurityReason, StrengthReason } from '../sim/scor
 import type { Weather } from '../sim/weather'
 import type { Notice } from '../state/game'
 import type { HintId } from '../state/guide'
-import type { PersonId, RankId, RewardId, ThingId } from '../data/trade'
+import type { GlassId, PersonId, RankId, RewardId, ThingId } from '../data/trade'
 import type { SpotId, StationId } from '../world/layout'
 import type { LinesOf, VillagerId } from '../world/square/words'
 import type { Edge } from '../world/square/walk'
-import { letters, manners, masterpieces, whims, wishes } from './letters'
+import { clothes } from './clothes'
+import { darkGlass, letters, manners, masterpieces, whims, wishes } from './letters'
 import { rowan, tobias } from './east'
 import { elsa, marta } from './village'
 
@@ -236,6 +237,7 @@ export const en = {
     delivery: { name: 'Delivery box', prompt: 'Send a potion' },
     fireside: { name: 'Stool by the fire', prompt: 'Sit by the fire' },
     table: { name: 'Table at the inn', prompt: 'Sit down at the table' },
+    pegs: { name: 'Pegs by the door', prompt: 'Change clothes' },
   } satisfies Record<StationId, { name: string; prompt: string }>,
 
   /** The door, from inside and from outside, and the people. */
@@ -263,6 +265,8 @@ export const en = {
     chapel: 'The chapel sends its thanks. Tonight somebody will sleep better, and will not know why.',
     workWaits: 'It lies on the table of the judges, under a cloth. They have promised not to look before everything is there.',
     ready: 'You have learned enough for the next rank. In the morning the village will ask you for a masterpiece.',
+    gifts: clothes.gifts,
+    clothesStuck: clothes.stuck,
   } satisfies Record<Notice, string>,
   /** Said at the door while something is brewing. */
   brewAtDoor: 'You can go. Nothing burns while you are out: your brew will wait for you.',
@@ -286,6 +290,9 @@ export const en = {
     give: 'Give the bottle',
     back: 'Back to the talk',
   },
+
+  clothes,
+  darkGlass,
 
   /** What Bram says, and when, is decided in src/world/square/bram/words.ts. */
   bram: {
@@ -521,6 +528,7 @@ export const en = {
       scoop: 'Scoop it out',
       grains: { whole: 'Whole', coarse: 'Coarse', medium: 'Medium', fine: 'Fine', dust: 'Dust' } satisfies Record<GrindWord, string>,
       grainLabel: 'How fine it is',
+      lens: (side: 'before' | 'right' | 'past') => `Through the lens: ${{ before: 'not fine enough yet', right: 'just right', past: 'finer than it should be' }[side]}`,
     },
 
     cauldron: {
@@ -587,6 +595,12 @@ export const en = {
       takeClear: 'Take the clear part',
       emptyJar: 'Pour the jar away',
       jar: 'The settling jar',
+      which: 'Which bottle',
+      plain: 'Plain bottles',
+      free: 'free',
+      left: (n: number) => (n === 1 ? 'one left' : `${n} left`),
+      wantsDark: 'Somebody has asked for dark glass for this.',
+      into: { plain: 'The plain bottles cost nothing.', clearGlass: 'Clear glass: every bottle pays a little more.', darkGlass: 'Dark glass: it pays where it has to stand in the light.' },
     },
 
     fireside: {
@@ -761,6 +775,7 @@ export const en = {
     least: (least: number) => `${least} or better`,
     due: (days: number) => (days === 1 ? 'by tonight' : days === 2 ? 'by tomorrow' : `within ${days} days`),
     late: (days: number) => (days === 1 ? 'a day late' : `${days} days late`),
+    dark: 'in dark glass, which pays more',
     price: (pennies: number, n: number) => (n === 1 ? `${pennies} pennies, more for fine work` : `${pennies} pennies each, more for fine work`),
     inBox: (there: number, wants: number) => `${there} of ${wants} in the strongbox`,
     choose: 'Do this one next',
@@ -787,6 +802,7 @@ export const en = {
     bottles: (n: number) => (n === 1 ? 'One bottle' : n === 2 ? 'Two bottles' : 'Three bottles'),
     better: 'For fine work',
     wish: 'At the right hour',
+    glass: 'For the glass',
     late: 'Late',
     total: 'In all',
     quality: (list: readonly number[]) => `${list.join(' and ')} out of 100`,
@@ -804,7 +820,7 @@ export const en = {
     intro: 'Silver pennies. They are small, and they add up.',
     empty: 'Nothing yet. The first letters will change that.',
     came: 'What came and went',
-    owned: 'From the counter of Bram',
+    owned: 'From the counters of Bram and Tobias',
     /** What was bought by the handful, and what was learned. */
     learned: (potion: string) => `Learned from Elsa: ${potion}`,
     house: 'In the house',
@@ -834,6 +850,8 @@ export const en = {
       aldous: 'Then the library will have heard of me.',
       larger: 'Then people will trust me with larger orders.',
       lord: 'Then it will be known as far as Highmoor.',
+      apron: 'With the next rank come a better apron and gloves. Rowan and Bram are fighting over the leather.',
+      robe: 'With the next rank comes a robe. Rowan will not say what colour. She only looked at me, for a long time.',
     } satisfies Record<RewardId, string>,
     came: {
       tobias: 'Tobias, the glassblower, writes to me.',
@@ -842,6 +860,8 @@ export const en = {
       aldous: 'Brother Aldous writes to me.',
       larger: 'I am trusted with larger orders.',
       lord: 'Lord Percival writes to me. Nobody could prevent it.',
+      apron: "I wear the apron and the gloves of an Adept.",
+      robe: 'I wear the robe of a Master.',
     } satisfies Record<RewardId, string>,
   },
 
@@ -853,6 +873,8 @@ export const en = {
     aldous: 'Brother Aldous has looked you up and found nothing bad. He will write.',
     larger: 'People trust you with larger orders now.',
     lord: 'Your name has reached Highmoor. It was only a matter of time.',
+    apron: 'Rowan has sewn you an apron of chestnut hide, and gloves with a yellow border.',
+    robe: 'Rowan has sewn you a robe. Deep green, with a border of small alembics. She counted them twice.',
     plain: ['Your hands know a little more than yesterday.', 'The fire answers you sooner. Or you ask it better.', 'You have stopped counting the ladles. They are right all the same.', 'The old alchemist would nod, and say nothing, and nod again.'],
     go: 'Go on',
   } satisfies Record<RewardId, string> & { plain: string[]; go: string },
@@ -885,7 +907,17 @@ export const en = {
       bellows: { name: 'Great bellows', short: 'great bellows', about: 'One push does the work of three, and the pot is hot sooner.', sold: 'They breathe deeper than I do. Do not point them at the cat.' },
       coil: { name: 'Long coil', short: 'a long coil', about: 'The still may run nearly twice as fast, and stays clean.', sold: 'Eleven turns, and I counted every one of them aloud. My neighbours can confirm it.' },
       cauldron: { name: 'Thick cauldron', short: 'a thick cauldron', about: 'Holds its heat. Take the wood away, and it simmers on.', sold: 'It took two men and a horse to lift it. The horse did not help much.' },
+      lens: { name: 'Lens for the mortar', short: 'a lens', about: 'Shows exactly how fine the grind is, and where the best begins and ends. The grinding is still up to you.', sold: 'Do not leave it in the sun. I did. Once. The table forgave me, mostly.' },
+      tall: { name: 'Tall settling jar', short: 'a tall settling jar', about: 'As long as an arm. What sinks lies deeper, so you can pour faster, and nearly to the last drop.', sold: 'It is all one piece, from here to here! I carried it over myself, and only met one door.' },
+      head: { name: 'Glass head for the still', short: 'a glass head', about: 'You see the first drops as they come. The bad last part comes later, and brings less dirt with it.', sold: 'I blew it in one breath. Then I sat down for a while. Look, you can see right through it, both ways!' },
     } satisfies Record<ThingId, { name: string; short: string; about: string; sold: string }>,
+    /** Better bottles, used up one by one. */
+    glass: {
+      clearGlass: { name: 'Clear bottles', about: 'Clear as water. People see what they get, and pay a little more for every bottle.' },
+      darkGlass: { name: 'Dark bottles', about: 'Blue, and nearly black. For those who write that it has to stand in the light: they pay much more. The others do not mind.' },
+    } satisfies Record<GlassId, { name: string; about: string }>,
+    bottles: (count: number, there: number) => `${NUMBERS[count]!.replace(/^./, (c) => c.toUpperCase())} in the basket. ${there === 0 ? 'None at home.' : there === 1 ? 'One at home.' : `${there} at home.`}`,
+    breaks: ['Careful, careful, careful. Good. I always say it three times.', 'I packed them in straw. The straw is from Marta. So it smells of soup.', 'If one of them hums, that is normal. If it stops humming, call me.', 'These did not fall down once! Well, one did. It bounced. I cannot explain it.'],
   },
 
   closing: {

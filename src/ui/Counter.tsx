@@ -1,31 +1,40 @@
 /**
- * What somebody sells: the things of Bram, the recipes and herbs of Elsa, honey and wax from Marta. They lie in a row at the
+ * What somebody sells: the things of Bram, the recipes and herbs of Elsa, honey and wax from Marta, glass from Tobias. Clothes have a panel of
+ * their own, see Fitting.tsx. They lie in a row at the
  * bottom of the screen, one of them in his hand, with what it is and what it costs. The row lies low, so that whoever sells is
  * in view above it.
  */
 import { useRef, useState } from 'react'
 import type { TaughtId } from '../data/balance'
+import { CLOTHES, isCloth } from '../data/clothes'
 import { type ThingId, TRADE, type WareId } from '../data/trade'
 import { t } from '../i18n'
 import { useStationActions } from '../input/actions'
 import { buyGoods, goodsOf, type GoodsId, lookAtCounter, mayHave, type Talk, useGame } from '../state/game'
-import { isWare, stockOf, type Trade } from '../trade/trade'
+import { bottlesLeft, isGlass, isWare, stockOf, type Trade } from '../trade/trade'
 import type { VillagerId } from '../world/square/words'
+import { Fitting } from './Fitting'
 import { Coin, GoodsDrawing, Key } from './icons'
 import { useRoomAbove } from './panel'
 
 export function Counter() {
   const talk = useGame((s) => s.talk)
-  return talk?.counter ? <Goods key={talk.who} who={talk.who} counter={talk.counter} /> : null
+  if (!talk?.counter) return null
+  return talk.who === 'rowan' ? <Fitting /> : <Goods key={talk.who} who={talk.who} counter={talk.counter} />
 }
 
 const isThing = (id: GoodsId): id is ThingId => id in TRADE.things
-const priceOf = (id: GoodsId): number => (isThing(id) ? TRADE.things[id].price : isWare(id) ? TRADE.wares[id].price : TRADE.lessons.find((l) => l.recipe === id)!.price)
-export const nameOf = (id: GoodsId): string => (isThing(id) ? t.counter.things[id].name : isWare(id) ? t.ingredients[id].name : t.potions[id].name)
+const priceOf = (id: GoodsId): number => (isThing(id) ? TRADE.things[id].price : isCloth(id) ? CLOTHES[id].price! : isGlass(id) ? TRADE.glass[id].price : isWare(id) ? TRADE.wares[id].price : TRADE.lessons.find((l) => l.recipe === id)!.price)
+export const nameOf = (id: GoodsId): string => (isThing(id) ? t.counter.things[id].name : isCloth(id) ? t.clothes.things[id].name : isGlass(id) ? t.counter.glass[id].name : isWare(id) ? t.ingredients[id].name : t.potions[id].name)
 
 /** What it is, and once it is his, what they say to that. */
 function wordsOn(id: GoodsId, who: VillagerId, trade: Trade, sold: boolean): string {
   if (isThing(id)) return sold ? t.counter.things[id].sold : t.counter.things[id].about
+  if (isGlass(id)) {
+    const there = bottlesLeft(trade, id)
+    const { count } = TRADE.glass[id]
+    return sold ? `${t.counter.breaks[(there / count) % t.counter.breaks.length | 0]} ${t.counter.bottles(count, there)}` : `${t.counter.glass[id].about} ${t.counter.bottles(count, there)}`
+  }
   if (!isWare(id)) return sold ? t.counter.lessons[id as TaughtId].sold : t.counter.lessons[id as TaughtId].about
   const { portion } = TRADE.wares[id as WareId]
   const measure = t.ingredients[id].measure(portion)
@@ -84,7 +93,7 @@ function Goods({ who, counter }: { who: VillagerId; counter: NonNullable<Talk['c
           ) : (
             <button type="button" className={`board${can ? ' main' : ''}`} disabled={!can} onMouseDown={(e) => e.preventDefault()} onClick={() => buyGoods(held)}>
               <Key name="E" />
-              {isThing(held) || isWare(held) ? t.counter.buy(price) : t.counter.learn(price)}
+              {isThing(held) || isWare(held) || isGlass(held) ? t.counter.buy(price) : t.counter.learn(price)}
             </button>
           )}
           <button type="button" className="board plain" onMouseDown={(e) => e.preventDefault()} onClick={() => lookAtCounter(false)}>
