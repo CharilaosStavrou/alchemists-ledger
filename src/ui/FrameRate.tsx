@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import type * as THREE from 'three'
+import { WebGLRenderTarget } from 'three'
 import { art, DOWNLOAD_BYTES, LATER_BYTES, VILLAGE_BYTES } from '../world/art/load'
 import { useLoading } from '../world/art/progress'
 import { picture } from '../world/Picture'
@@ -11,8 +12,8 @@ import { sunBytes } from '../world/square/sun'
 
 export const wantsFrameRate = new URLSearchParams(location.search).has('fps')
 
-/** For scripts/measure.mjs and scripts/cost.mjs. */
-const frames = window as unknown as { ledgerFrames?: number; ledgerScene?: THREE.Scene }
+/** For scripts/measure.mjs, scripts/cost.mjs and scripts/heaviest.mjs. */
+const frames = window as unknown as { ledgerFrames?: number; ledgerScene?: THREE.Scene; ledgerInfo?: () => { calls: number; triangles: number }; ledgerGl?: THREE.WebGLRenderer; ledgerEye?: THREE.Camera }
 
 function gpuName(gl: THREE.WebGLRenderer): string {
   const context = gl.getContext()
@@ -73,7 +74,7 @@ function useCardTime(gl: THREE.WebGLRenderer): { before: () => void; after: () =
 
 /** A plain read-out for measuring on a real machine. Only with ?fps in the address. */
 export function FrameRate() {
-  const { gl, size, scene } = useThree()
+  const { gl, size, scene, camera } = useThree()
   const level = useLevel()
   const box = useRef<HTMLPreElement | null>(null)
   const times = useRef<number[]>([])
@@ -86,9 +87,11 @@ export function FrameRate() {
     pre.style.cssText = 'position:fixed;left:8px;bottom:8px;margin:0;padding:6px 10px;z-index:30;background:#000c;color:#fff;font:13px/1.45 monospace;pointer-events:none;white-space:pre-wrap;max-width:46rem'
     document.body.append(pre)
     frames.ledgerScene = scene
+    Object.assign(frames, { ledgerGl: gl, ledgerEye: camera, ledgerTarget: WebGLRenderTarget })
+    frames.ledgerInfo = () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles })
     box.current = pre
     return () => pre.remove()
-  }, [scene])
+  }, [scene, gl, camera])
 
   // Round everything that is drawn: before the first pass, and after the last one in Picture.tsx.
   // On Low the page draws by itself, and something that runs after it would stop that. There the time is not taken.

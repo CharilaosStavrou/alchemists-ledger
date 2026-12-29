@@ -16,12 +16,17 @@ import { FrontDoors } from './FrontDoors'
 import { Lamps, Smoke } from './Fires'
 import { bakeOf, openAir, outdoorMaterial } from './outdoor'
 import { Rain } from './Rain'
+import { cellAt, inSight, numberOf } from './sight'
 import { Smithy } from './Smithy'
 import { Woman } from './Woman'
 
 const base = (name: string) => name.split(/[@#]/)[0]!
-/** What one stands close to comes first and hides the rest. The ground comes last, and after it only the sky. */
-const ORDER: Record<string, number> = { masonry: 1, plaster: 1, thatch: 1, shingle: 1, tile: 1, ground: 2, groundfar: 3, greens: 3 }
+/**
+ * What one stands close to comes first and hides the rest, so that nothing behind it is painted for nothing. Every piece tells three.js
+ * how far away it is, because all of them stand at the same place in the file. The ground comes last, and after it only the sky.
+ */
+const LAST: Record<string, number> = { ground: 2, groundfar: 3, greens: 3 }
+const orderAt = (last: number, away: number): number => last + Math.min(0.9, away / 90)
 /** Throws no shadow worth drawing. */
 const FLAT = new Set(['ground', 'groundfar', 'panes', 'water', 'coal', 'dark'])
 
@@ -141,13 +146,27 @@ export function Square({ shown }: { shown: boolean }) {
   }, [pieces, level])
   useEffect(() => () => materials.forEach((m) => m.dispose()), [materials])
   useShadows(village.scene)
-  const drawn = useRef<{ fine: THREE.Mesh | null; plain: THREE.Mesh | null }[]>([])
+  const drawn = useRef<{ fine: THREE.Mesh | null; plain: THREE.Mesh | null; last: number; number: number }[]>([])
   useFrame(() => {
     if (!shown) return
+    const cell = cellAt(camera.position.x, camera.position.y, camera.position.z)
     for (const d of drawn.current) {
-      if (!d?.fine || !d.plain) continue
-      const away = whole.copy(d.fine.geometry.boundingSphere!).applyMatrix4(d.fine.matrixWorld).distanceToPoint(camera.position)
-      const near = away < (d.fine.visible ? FAR.goes : FAR.comes)
+      if (!d?.fine) continue
+      if (!inSight(cell, d.number)) {
+        d.fine.visible = false
+        if (d.plain) d.plain.visible = false
+        continue
+      }
+      whole.copy(d.fine.geometry.boundingSphere!).applyMatrix4(d.fine.matrixWorld)
+      const away = whole.distanceToPoint(camera.position)
+      const order = orderAt(d.last, Math.max(0, away + whole.radius * 0.5))
+      d.fine.renderOrder = order
+      if (!d.plain) {
+        d.fine.visible = true
+        continue
+      }
+      d.plain.renderOrder = order
+      const near = away < (d.plain.visible ? FAR.comes : FAR.goes)
       d.fine.visible = near
       d.plain.visible = !near
     }
@@ -172,8 +191,8 @@ export function Square({ shown }: { shown: boolean }) {
   return (
     <group ref={root} visible={shown}>
       {pieces.flatMap(({ name, mesh, plain }, i) => {
-        const place = (drawn.current[i] ??= { fine: null, plain: null })
-        const how = { material: materials.get(base(name))!, matrixAutoUpdate: false, renderOrder: ORDER[base(name)] ?? 0 }
+        const place = (drawn.current[i] ??= { fine: null, plain: null, last: LAST[base(name)] ?? 0, number: numberOf(name) })
+        const how = { material: materials.get(base(name))!, matrixAutoUpdate: false, renderOrder: LAST[base(name)] ?? 0 }
         return [
           <mesh key={`${level}-${nameOf(mesh)}`} ref={(m) => void (place.fine = m)} geometry={mesh.geometry} matrix={mesh.matrixWorld} {...how} />,
           plain && <mesh key={`${level}-${nameOf(mesh)}-plain`} ref={(m) => void (place.plain = m)} visible={false} geometry={plain.geometry} matrix={plain.matrixWorld} {...how} />,

@@ -141,14 +141,16 @@ float sunAtPlace(vec3 at) {
     float c_ = cos(turn), s_ = sin(turn); mat2 spin = mat2(c_, s_, -s_, c_);
     // From fourteen metres on the soft edge is narrower than two pixels, and every second point is enough.
     vec3 off = at - cameraPosition; int step_ = dot(off, off) > 196.0 ? 2 : 1;
-    for (int i = 0; i < 7; i += step_) s += texture(sunMap, vec3(p.xy + spin * SUN_DISC[i], p.z - 0.00055));
-    s /= step_ == 2 ? 4.0 : 7.0;
+    // The three outermost first. Where they agree, as nearly everywhere, the others would say the same.
+    for (int i = 4; i < 7; i++) s += texture(sunMap, vec3(p.xy + spin * SUN_DISC[i], p.z - 0.00055));
+    if (s > 0.001 && s < 2.999 && step_ == 1) { for (int i = 0; i < 4; i++) s += texture(sunMap, vec3(p.xy + spin * SUN_DISC[i], p.z - 0.00055)); s /= 7.0; } else s /= 3.0;
     vec3 q = (folkView * vec4(at, 1.0)).xyz;
     rim = abs(q.xy - 0.5);
     if (s > 0.0 && max(rim.x, rim.y) < 0.49) {
       float f = 0.0;
-      for (int i = 0; i < 5; i++) f += texture(folkMap, vec3(q.xy + spin * FOLK_DISC[i], q.z - 0.00012));
-      s *= f / 5.0;
+      for (int i = 2; i < 5; i++) f += texture(folkMap, vec3(q.xy + spin * FOLK_DISC[i], q.z - 0.00012));
+      if (f > 0.001 && f < 2.999) { for (int i = 0; i < 2; i++) f += texture(folkMap, vec3(q.xy + spin * FOLK_DISC[i], q.z - 0.00012)); f /= 5.0; } else f /= 3.0;
+      s *= f;
     }
     return s;
   #endif

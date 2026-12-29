@@ -81,6 +81,13 @@ const slope: Obstacle[] = Array.from({ length: 18 }, (_, i) => {
 
 const tall = solid.filter((o) => o.y1 > 1.2 && !o.name.startsWith('post'))
 
+/** What nobody can look through: houses, and the closed sides of the smithy. A little smaller than they are, so that no edge is counted twice. */
+const within = (o: Obstacle): Obstacle => ({ ...o, w: o.w - 0.24, d: o.d - 0.24, y1: o.y1 - 0.3 })
+export const WALLS: readonly Obstacle[] = [
+  ...[home, elsa, inn, houseOf('library')].map((h) => within(box(h.id, h.x0, h.x1, h.z0, h.z1, h.eaves))),
+  ...solid.filter((o) => ['back wall', 'south wall', 'north wall'].includes(o.name)).map((o) => ({ ...o, w: o.w - 0.1, d: o.d - 0.1 })),
+]
+
 /** What is thin and stands or hangs in the open: posts, signs, lanterns, the edges of roofs. */
 const lantern = (i: number): Obstacle => box(`lantern ${i}`, LANTERNS[i]![0] - 0.16, LANTERNS[i]![0] + 0.16, LANTERNS[i]![2] - 0.16, LANTERNS[i]![2] + 0.16, LANTERNS[i]![1] + 0.5, LANTERNS[i]![1] - 0.3)
 const near: Obstacle[] = [

@@ -13,5 +13,7 @@ import { MARTA } from './world/square/marta/mind'
 import { women } from './world/square/women'
 import { openAir } from './world/square/outdoor'
 import { airNow, readMirror } from './world/square/air'
+import { isFree } from './world/navigation'
+import { OUTSIDE } from './world/square/walk'
 
-Object.assign(window, { ledger: { useGame, player, view, closeUp, held, STATIONS, SPOTS, cat, strikeNow, deskNow, pouring, figure, bram, people, women, controls, HERS: { elsa: ELSA.spots, marta: MARTA.spots }, smith, openAir, airNow, readMirror } })
+Object.assign(window, { ledger: { useGame, player, view, closeUp, held, STATIONS, SPOTS, cat, strikeNow, deskNow, pouring, figure, bram, people, women, controls, HERS: { elsa: ELSA.spots, marta: MARTA.spots }, smith, openAir, airNow, readMirror, freeOutside: (x: number, z: number) => isFree(x, z, OUTSIDE) } })

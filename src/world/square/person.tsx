@@ -13,6 +13,7 @@ import { HAND_BONES, type Hand, readHand } from '../character/hands'
 import { dot } from '../materials'
 import type { Level } from '../quality'
 import { BLOCKS, onlyForShadows } from '../sky/beam'
+import { behindWalls } from './sight'
 
 const { damp, lerp, clamp } = THREE.MathUtils
 const UP = new THREE.Vector3(0, 1, 0)
@@ -96,6 +97,8 @@ const NEARER = 6.4
 /** Round the alchemist the shadows of people are drawn, see sun.ts. */
 const SHADED = 4.6
 
+/** From here on nobody sees how the tips of the hair get thin, nor teeth and lashes. */
+const SOFT = 4.4
 /** And from here on, what is smaller than a finger is not drawn at all. */
 const TINY = 11
 const TRIFLES = /lacing|iron|coil|buckle/
@@ -122,18 +125,20 @@ export interface Clothes {
 export function useClothes(gltf: GLTF, level: Level, { paint, hair, small, shelter }: Wardrobe): Clothes {
   const worn = useMemo(() => meshesOf<THREE.SkinnedMesh>(gltf.scene, level), [gltf, level])
   const paints = useMemo(() => worn.map(({ name }) => movingMaterial(paint[name]![0], level, { ...paint[name]![1], ...(level === 'low' && name === hair.part ? hair.low : {}) }, undefined, true, undefined, shelter)), [worn, level, paint, hair, shelter])
-  const sets = useRef({ fine: [] as THREE.Object3D[], plain: [] as THREE.Object3D[], trifles: [] as THREE.Object3D[], shades: [] as THREE.Object3D[], near: true })
+  const sets = useRef({ fine: [] as THREE.Object3D[], plain: [] as THREE.Object3D[], trifles: [] as THREE.Object3D[], shades: [] as THREE.Object3D[], soft: [] as THREE.Object3D[], near: true })
   useEffect(() => {
     for (const l of ['high', 'low'] as const) for (const { mesh } of meshesOf<THREE.SkinnedMesh>(gltf.scene, l)) mesh.visible = false
     const fine: THREE.Object3D[] = []
     const plain: THREE.Object3D[] = []
     const shades: THREE.Object3D[] = []
     const trifles: THREE.Object3D[] = []
-    sets.current = { fine, plain, trifles, shades, near: true }
+    const soft: THREE.Object3D[] = []
+    sets.current = { fine, plain, trifles, shades, soft, near: true }
     worn.forEach(({ name, mesh }, i) => {
       Object.assign(mesh, { material: paints[i]!, visible: true, castShadow: false, receiveShadow: false, frustumCulled: false, renderOrder: name === 'body/lashes' ? 1 : -8 })
       mesh.layers.disable(BLOCKS)
       fine.push(mesh)
+      if (UNSEEN.test(name)) soft.push(mesh)
     })
     const thick = worn.find(({ name }) => name === hair.part)!.mesh
     const thin = new THREE.SkinnedMesh(thick.geometry, movingMaterial(hair.picture, level, level === 'low' ? { ...hair.fringe, ...hair.low } : hair.fringe, undefined, true, undefined, shelter))
@@ -144,6 +149,7 @@ export function useClothes(gltf: GLTF, level: Level, { paint, hair, small, shelt
     Object.assign(thin, { frustumCulled: false, renderOrder: 2, morphTargetDictionary: thick.morphTargetDictionary, morphTargetInfluences: thick.morphTargetInfluences })
     thick.parent!.add(thin)
     fine.push(thin)
+    soft.push(thin)
     if (level !== 'low') {
       // The same clothes on a body that is made for being seen across the square, see art/afar.mjs.
       const afar = new Map(meshesOf<THREE.SkinnedMesh>(gltf.scene, 'far').map((f) => [f.name, f.mesh]))
@@ -182,12 +188,14 @@ export function useClothes(gltf: GLTF, level: Level, { paint, hair, small, shelt
       // The camera has moved since it was drawn last.
       camera.updateMatrixWorld()
       reach.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-      // Somebody just outside the picture may be in it a moment later.
-      const seen = view.setFromProjectionMatrix(reach).intersectsSphere(whole.set(whole.center.set(x, 1, z), 1.9))
+      view.setFromProjectionMatrix(reach)
+      // Three balls, from the feet to a raised hand, are nearly what a person fills. One ball round all of it would be drawn long before he is seen.
+      const seen = BALLS.some(([y, r]) => view.intersectsSphere(whole.set(whole.center.set(x, y, z), r))) && !behindWalls(camera.position, x, z)
       const far = Math.hypot(camera.position.x - x, camera.position.z - z)
       s.near = s.plain.length === 0 || far < (s.near ? FAR : NEARER)
       for (const o of s.fine) o.visible = seen && s.near
       for (const o of s.plain) o.visible = seen && !s.near
+      if (far > SOFT) for (const o of s.soft) o.visible = false
       if (far > TINY) for (const o of s.trifles) o.visible = false
       const shaded = toPlayer < SHADED
       for (const o of s.shades) o.visible = shaded
@@ -197,6 +205,8 @@ export function useClothes(gltf: GLTF, level: Level, { paint, hair, small, shelt
   )
   return { faces, show }
 }
+/** Height and size. A leg that steps out, an elbow and a skirt are in them. */
+const BALLS = [[0.5, 0.78], [1.15, 0.82], [1.8, 0.62]] as const
 const reach = new THREE.Matrix4()
 const view = new THREE.Frustum()
 const whole = new THREE.Sphere()

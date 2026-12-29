@@ -25,7 +25,7 @@ const OWN = CANDLES.map((at) => Object.values(CANDLES_AT).indexOf(at))
 const { coals } = SMITHY
 const OUT = LANTERNS.map((at) => new THREE.Vector3(...at))
 const IN = { hearth: FIRE_AT.clone(), aim: new THREE.Vector3(0, 1.0, 2.4) }
-const FORGE = { at: new THREE.Vector3(coals.x + 0.12, coals.y + 0.28, coals.z), aim: new THREE.Vector3(-4.5, 1.15, 12.0) }
+const FORGE = { at: new THREE.Vector3(coals.x + 0.12, coals.y + 0.28, coals.z), aim: new THREE.Vector3(-4.5, 1.15, 12.0), seen: 9.5 }
 
 /** The dusk is a wide sky, not a lamp in the window frame: it stands well outside, so the desk is not flooded. */
 const SKY = new THREE.Vector3(-5.6, 2.75, 2.1)
@@ -57,7 +57,7 @@ export function Lights() {
     for (const l of [hearth, west]) l.current.target.updateMatrixWorld()
   }, [gl, scene])
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera }) => {
     const t = clock.elapsedTime
     const calm = useSettings.getState().reducedMotion
     const outside = useGame.getState().place === 'square'
@@ -67,6 +67,8 @@ export function Lights() {
       hearth.current.position.copy(at)
       hearth.current.target.position.copy(aim)
       hearth.current.target.updateMatrixWorld()
+      hearth.current.shadow.autoUpdate = true
+      hearth.current.shadow.intensity = 1
       lamp.current.position.copy(outside ? OUT[0]! : CANDLES_AT.lamp)
       // Outside there is no big window. Its lamp is dark, and needs no picture of the shadows either.
       west.current.shadow.autoUpdate = !outside
@@ -82,6 +84,10 @@ export function Lights() {
       l.intensity = strong * power
     }
     if (outside) {
+      // Only whoever stands close to the forge can see a shadow in its light. From elsewhere nobody has to be drawn for it.
+      const close = Math.hypot(camera.position.x - FORGE.at.x, camera.position.z - FORGE.at.z) < FORGE.seen && openAir.coals.value > 0.03
+      hearth.current.shadow.autoUpdate = close
+      hearth.current.shadow.intensity = close ? 1 : 0
       const [forge, lamps] = [openAir.forgeLight.value, openAir.lampLight.value]
       set(hearth.current, forge, 4.4)
       set(lamp.current, lamps, 2.6)
