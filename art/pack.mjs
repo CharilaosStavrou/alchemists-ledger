@@ -109,10 +109,11 @@ if (what === 'mesh') {
   }
   // Medium and High skip what is out of view, chunk by chunk. A chunk is only a list of corners: the points stay shared.
   let chunks = 0
+  const far = [0, 0]
   for (const node of doc.getRoot().listNodes()) {
     const name = node.getName()
     const mesh = node.getMesh()
-    if (!mesh || name.startsWith('low/') || name.startsWith('loose/') || node.getSkin() || isPerson) continue
+    if (!mesh || name.startsWith('low/') || name.startsWith('far/') || name.startsWith('loose/') || node.getSkin() || isPerson) continue
     const p = mesh.listPrimitives()[0]
     const place = p.getAttribute('POSITION')
     const corners = p.getIndices().getArray()
@@ -143,11 +144,21 @@ if (what === 'mesh') {
       const chunk = doc.createNode(label).setMesh(doc.createMesh(label).addPrimitive(q)).setMatrix(node.getMatrix()).setExtras({ ...node.getExtras(), ball: [...middle, reach] })
       doc.getRoot().listScenes()[0].addChild(chunk)
       chunks++
+      if (!isVillage || mine.length < 900) return
+      // Across the square nobody sees a difference of two centimetres. Its rim stays as it is, so that it closes with its neighbours, whichever version they are in.
+      const points = new Float32Array(place.getCount() * 3)
+      for (let i = 0, el = []; i < place.getCount(); i++) points.set(place.getElement(i, el), i * 3)
+      const [kept] = MeshoptSimplifier.simplify(new Uint32Array(mine), points, 3, Math.floor(mine.length * 0.04) * 3, 0.022 / node.getScale()[0], ['LockBorder', 'ErrorAbsolute'])
+      if (kept.length > mine.length * 0.8) return
+      const plain = p.clone().setIndices(doc.createAccessor().setType('SCALAR').setArray(points.length / 3 > 65535 ? kept : new Uint16Array(kept)).setBuffer(place.getBuffer()))
+      doc.getRoot().listScenes()[0].addChild(doc.createNode(`far/${label}`).setMesh(doc.createMesh(`far/${label}`).addPrimitive(plain)).setMatrix(node.getMatrix()).setExtras({ ...node.getExtras(), ball: [...middle, reach] }))
+      far[0] += mine.length / 3
+      far[1] += kept.length / 3
     })
     mesh.dispose()
     node.dispose()
   }
-  if (chunks) console.log(`${chunks} chunks`)
+  if (chunks) console.log(`${chunks} chunks${far[0] ? `, ${Math.round(far[0] / 1000)}k triangles are ${Math.round(far[1] / 1000)}k from afar` : ''}`)
   await doc.transform(prune({ keepAttributes: true, keepExtras: true }))
   await io.write(to, doc)
   console.log(`${to}: ${Math.round(triangles)} triangles, ${Math.round(few)} on Low, ${kB(from)} -> ${kB(to)}`)

@@ -10,16 +10,18 @@ import { bakedMaterial, glassMaterial } from './surfaces'
 export const nameOf = (o: THREE.Object3D): string => (o.userData.name as string | undefined) ?? o.name
 
 const LIGHT = 'low/'
+const ACROSS = 'far/'
 /**
  * Every mesh of a file, at the wanted level of detail. Each one is there twice: the second set, called low/...,
- * uses the same points with a quarter of the triangles.
+ * uses the same points with a quarter of the triangles. What is called far/... is for seeing it across the square.
  */
-export function meshesOf<T extends THREE.Mesh>(root: THREE.Object3D, level: Level): { name: string; mesh: T }[] {
+export function meshesOf<T extends THREE.Mesh>(root: THREE.Object3D, level: Level | 'far'): { name: string; mesh: T }[] {
   const out: { name: string; mesh: T }[] = []
   root.traverse((o) => {
     if (!(o as THREE.Mesh).isMesh) return
     const name = nameOf(o)
-    if (name.startsWith(LIGHT) === (level === 'low')) out.push({ name: name.replace(LIGHT, ''), mesh: o as T })
+    const kind = name.startsWith(LIGHT) ? 'low' : name.startsWith(ACROSS) ? 'far' : 'fine'
+    if (kind === (level === 'low' || level === 'far' ? level : 'fine')) out.push({ name: name.replace(LIGHT, '').replace(ACROSS, ''), mesh: o as T })
   })
   return out
 }

@@ -17,7 +17,7 @@ import { INN } from '../square/plan'
 import { brewColour, CarriedBottle, CarriedCrate } from '../stations/Bottling'
 import { turn } from './arms'
 import { CORNER, CUPPED, FLAT, grasp, HAND_BONES, lay, readHand, ROUND, type Grip, type Hand } from './hands'
-import { BLOCKS } from '../sky/beam'
+import { BLOCKS, onlyForShadows } from '../sky/beam'
 import { journeymansHat } from './hat'
 import { JOURNEYMAN, lap, middle, paint, STARTING_LOOK, wardrobe, wears } from './wardrobe'
 
@@ -99,6 +99,7 @@ export function Alchemist() {
         Object.assign(mesh, { material: unseen, visible: true, castShadow: true, receiveShadow: false, frustumCulled: false, renderOrder: 9 })
         // Sun and moon are stopped by him as well.
         mesh.layers.enable(BLOCKS)
+        onlyForShadows(mesh)
       }
     return () => paints.forEach((p) => p.dispose())
   }, [worn, paints, look, level])

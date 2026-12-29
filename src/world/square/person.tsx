@@ -12,7 +12,7 @@ import { turn } from '../character/arms'
 import { HAND_BONES, type Hand, readHand } from '../character/hands'
 import { dot } from '../materials'
 import type { Level } from '../quality'
-import { BLOCKS } from '../sky/beam'
+import { BLOCKS, onlyForShadows } from '../sky/beam'
 
 const { damp, lerp, clamp } = THREE.MathUtils
 const UP = new THREE.Vector3(0, 1, 0)
@@ -96,6 +96,21 @@ const NEARER = 6.4
 /** Round the alchemist the shadows of people are drawn, see sun.ts. */
 const SHADED = 4.6
 
+/** And from here on, what is smaller than a finger is not drawn at all. */
+const TINY = 11
+const TRIFLES = /lacing|iron|coil|buckle/
+/** Not even at the distance at which the simple body takes over. */
+const UNSEEN = /lashes|teeth/
+/** The same shape without the smile, the frown and the rest. From afar nobody sees them, and every one of them costs time at every point. */
+function blank(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  if (Object.keys(g.morphAttributes).length === 0) return g
+  const plain = new THREE.BufferGeometry()
+  plain.index = g.index
+  for (const [name, a] of Object.entries(g.attributes)) plain.setAttribute(name, a)
+  plain.boundingSphere = g.boundingSphere
+  return plain
+}
+
 export interface Clothes {
   /** Every mesh of the face. */
   faces: THREE.SkinnedMesh[]
@@ -107,13 +122,14 @@ export interface Clothes {
 export function useClothes(gltf: GLTF, level: Level, { paint, hair, small, shelter }: Wardrobe): Clothes {
   const worn = useMemo(() => meshesOf<THREE.SkinnedMesh>(gltf.scene, level), [gltf, level])
   const paints = useMemo(() => worn.map(({ name }) => movingMaterial(paint[name]![0], level, { ...paint[name]![1], ...(level === 'low' && name === hair.part ? hair.low : {}) }, undefined, true, undefined, shelter)), [worn, level, paint, hair, shelter])
-  const sets = useRef({ fine: [] as THREE.Object3D[], plain: [] as THREE.Object3D[], shades: [] as THREE.Object3D[], near: true })
+  const sets = useRef({ fine: [] as THREE.Object3D[], plain: [] as THREE.Object3D[], trifles: [] as THREE.Object3D[], shades: [] as THREE.Object3D[], near: true })
   useEffect(() => {
     for (const l of ['high', 'low'] as const) for (const { mesh } of meshesOf<THREE.SkinnedMesh>(gltf.scene, l)) mesh.visible = false
     const fine: THREE.Object3D[] = []
     const plain: THREE.Object3D[] = []
     const shades: THREE.Object3D[] = []
-    sets.current = { fine, plain, shades, near: true }
+    const trifles: THREE.Object3D[] = []
+    sets.current = { fine, plain, trifles, shades, near: true }
     worn.forEach(({ name, mesh }, i) => {
       Object.assign(mesh, { material: paints[i]!, visible: true, castShadow: false, receiveShadow: false, frustumCulled: false, renderOrder: name === 'body/lashes' ? 1 : -8 })
       mesh.layers.disable(BLOCKS)
@@ -128,25 +144,30 @@ export function useClothes(gltf: GLTF, level: Level, { paint, hair, small, shelt
     Object.assign(thin, { frustumCulled: false, renderOrder: 2, morphTargetDictionary: thick.morphTargetDictionary, morphTargetInfluences: thick.morphTargetInfluences })
     thick.parent!.add(thin)
     fine.push(thin)
-    if (level !== 'low')
+    if (level !== 'low') {
+      // The same clothes on a body that is made for being seen across the square, see art/afar.mjs.
+      const afar = new Map(meshesOf<THREE.SkinnedMesh>(gltf.scene, 'far').map((f) => [f.name, f.mesh]))
+      for (const f of afar.values()) f.visible = false
       for (const { name, mesh } of meshesOf<THREE.SkinnedMesh>(gltf.scene, 'low')) {
         const i = worn.findIndex((w) => w.name === name)
-        if (i >= 0) {
-          // The same clothes on the simple body, for whoever is far away.
-          const twin = new THREE.SkinnedMesh(mesh.geometry, paints[i]!)
+        if (i >= 0 && !UNSEEN.test(name)) {
+          const twin = new THREE.SkinnedMesh(blank((afar.get(name) ?? mesh).geometry), paints[i]!)
           twin.bind(mesh.skeleton, mesh.bindMatrix)
           twin.position.copy(mesh.position)
           twin.quaternion.copy(mesh.quaternion)
           twin.scale.copy(mesh.scale)
-          Object.assign(twin, { visible: false, frustumCulled: false, renderOrder: name === 'body/lashes' ? 1 : -8 })
+          Object.assign(twin, { visible: false, frustumCulled: false, renderOrder: -8 })
           mesh.parent!.add(twin)
           plain.push(twin)
+          if (TRIFLES.test(name)) trifles.push(twin)
         }
         if (small.test(name)) continue
         shades.push(mesh)
         Object.assign(mesh, { material: unseen, visible: true, castShadow: true, receiveShadow: false, frustumCulled: false, renderOrder: 9 })
+        onlyForShadows(mesh)
         mesh.layers.enable(BLOCKS)
       }
+    }
     return () => {
       paints.forEach((p) => p.dispose())
       thin.removeFromParent()
@@ -167,6 +188,7 @@ export function useClothes(gltf: GLTF, level: Level, { paint, hair, small, shelt
       s.near = s.plain.length === 0 || far < (s.near ? FAR : NEARER)
       for (const o of s.fine) o.visible = seen && s.near
       for (const o of s.plain) o.visible = seen && !s.near
+      if (far > TINY) for (const o of s.trifles) o.visible = false
       const shaded = toPlayer < SHADED
       for (const o of s.shades) o.visible = shaded
       return seen || shaded

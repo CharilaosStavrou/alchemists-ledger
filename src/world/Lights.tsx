@@ -68,6 +68,8 @@ export function Lights() {
       hearth.current.target.position.copy(aim)
       hearth.current.target.updateMatrixWorld()
       lamp.current.position.copy(outside ? OUT[0]! : CANDLES_AT.lamp)
+      // Outside there is no big window. Its lamp is dark, and needs no picture of the shadows either.
+      west.current.shadow.autoUpdate = !outside
       single.current.forEach((l, i) => l?.position.copy(outside ? OUT[i + 1]! : CANDLES[i]!))
       still.current.position.copy(outside ? OUT[4]! : STILL_AT)
       still.current.color.set(outside ? '#ff9a48' : '#ffa04d')

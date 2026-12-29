@@ -82,12 +82,16 @@ const loaderOf = (gl: THREE.WebGLRenderer) => new KTX2Loader().setTranscoderPath
 /** `tex/stone.normal.ktx2` is `stone.normal`. */
 const nameOf = (file: string) => /(\w+\.\w+)\.ktx2$/.exec(file)![1]!
 
+const GROUND = new Set(['cobble', 'mud', 'turf', 'sand'])
+
 function dress(t: THREE.Texture, name: string, gl: THREE.WebGLRenderer): THREE.Texture {
   // Sharp floors at a low angle cost a weak machine a lot.
   const plain = useSettings.getState().quality === 'low'
   const [set, kind] = name.split('.') as [string, string]
   if (!SHEETS.has(set)) t.wrapS = t.wrapT = THREE.RepeatWrapping
-  t.anisotropy = !plain && (kind === 'colour' || kind === 'normal') ? Math.min(8, gl.capabilities.getMaxAnisotropy()) : 1
+  // The ground outside mixes four kinds of stone and earth, and fills half the picture: there half as sharp is sharp enough.
+  const sharp = GROUND.has(set) ? (kind === 'colour' ? 4 : 2) : 8
+  t.anisotropy = !plain && (kind === 'colour' || kind === 'normal') ? Math.min(sharp, gl.capabilities.getMaxAnisotropy()) : 1
   if (plain && t.mipmaps.length > 1) t.minFilter = THREE.LinearMipmapNearestFilter
   t.name = name
   return t
