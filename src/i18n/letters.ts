@@ -634,7 +634,7 @@ export const letters = {
     best: 'They are so bright that I could see her window in them, behind me, without turning round. There were two small moons in it. They were reading.',
   },
   tobias32: {
-    letter: 'In the evening somebody sits on the bench over there and looks at my furnace. Not at the swan. At the furnace. For three days I have blown nothing but blue, because that is when she leans forward. I am hot and cold by turns, and I have combed my hair. Is that a fever? One bottle, please. I would like to be sure that it is not the fever.',
+    letter: 'In the evening somebody sits on the bench over there and looks at my furnace. Not at the swan. At the furnace. For three days I have blown nothing but blue, because then she leans forward. I am hot and cold by turns, and I have combed my hair. Is that a fever? One bottle, please. I would like to be sure that it is not.',
     thanks: 'It was not the fever.',
     best: 'I am in perfect health. That is bad news. I have combed my hair again, it did not help, but I wanted you to know how things stand.',
   },
@@ -726,7 +726,7 @@ export const letters = {
     best: 'As good as new, and I have used it at once. There is a small one just above your chimney. I thought that you ought to know.',
   },
   rowan40: {
-    letter: 'I am writing down all my patterns, so that I can find them again. While I was at it I turned back to the first page, where I tried your ink, and there stands a name. In different sizes. I shall leave it there. But the page after it is still empty, and I would like to put something on it that is not a sleeve. The best that you have.',
+    letter: 'I am writing down all my patterns, so that I can find them again. While I was at it I came upon the page where I first tried your ink, and there stands a name. In different sizes. I shall leave it there. But the page after it is still empty, and I would like to put something on it that is not a sleeve. The best that you have.',
     thanks: 'It is one line. It is not about buttons.',
     best: 'It is one line, and it stands there as if it had been cut out. I showed it to him. He read it, and dropped a jug, and we both looked at the pieces, and they were all blue.',
   },
@@ -856,6 +856,17 @@ export const whims: readonly [string, string, string, string, string] = [
 
 /** The wish for an hour, as it stands under a letter. */
 export const wishes: Record<DayPart, string> = { dawn: 'best at dawn', day: 'best by daylight', evening: 'best in the evening', dusk: 'best at dusk', night: 'best at night' }
+
+/** Below a letter that asks for dark glass: where the bottle will stand. */
+export const darkGlass: Record<PersonId, string> = {
+  marta: 'P.S. Dark glass, if you have some. It stands on my windowsill, and the sun drinks it before we do.',
+  elsa: 'P.S. In dark glass, please. It has to stand on the bench outside, and light makes it stupid.',
+  bram: 'P.S. Dark glass would be good. It stands beside the forge, and that is light enough for two suns.',
+  tobias: 'P.S. In dark glass, please! My window is all sun. I should have some myself. I had some. It fell.',
+  rowan: 'P.S. Dark glass. My table stands in full light, for good reasons, and I do not move my table.',
+  aldous: 'P.S. In dark glass, if it may be. The library has one south window, and everything on that shelf has gone pale, including me.',
+  lord: 'P.S. In dark glass. Mine shall not be seen to be half empty.',
+}
 
 /** The village asks for a masterpiece. */
 export const masterpieces: Record<Exclude<RankId, 'apprentice'>, { from: string; letter: string; accepted: string; again: string }> = {

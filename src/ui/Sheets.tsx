@@ -165,6 +165,7 @@ function Thanks({ answer, inPerson }: { answer: Extract<Answered, { kind: 'done'
     [t.bill.bottles(sent.length), bill.bottles],
     ...(bill.better > 0 ? [[t.bill.better, bill.better] as [string, number]] : []),
     ...(bill.wish > 0 ? [[t.bill.wish, bill.wish] as [string, number]] : []),
+    ...(bill.glass > 0 ? [[t.bill.glass, bill.glass] as [string, number]] : []),
     ...(bill.late < 0 ? [[t.bill.late, bill.late] as [string, number]] : []),
   ]
   return (

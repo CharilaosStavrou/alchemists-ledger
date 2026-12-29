@@ -1,7 +1,7 @@
 /** Vessels and liquids that move or change. The ones that only stand there are part of the room. */
 import * as THREE from 'three'
 import type { Level } from '../quality'
-import { glassMaterial } from './surfaces'
+import { glassMaterial, type Sort } from './surfaces'
 
 /** Turned round an axis through a soft curve. Follows smooth_profile() and lathe() in art/kit.py. */
 export function turned(points: readonly (readonly [number, number])[], sides = 40, steps = 30): THREE.BufferGeometry {
@@ -21,10 +21,11 @@ export function liquidMaterial(): THREE.MeshStandardMaterial {
   return m
 }
 
-const glasses = new Map<Level, THREE.Material>()
-/** One glass for all vessels that move. */
-export function movingGlass(level: Level): THREE.Material {
-  let m = glasses.get(level)
-  if (!m) glasses.set(level, (m = glassMaterial(false, level)))
+const glasses = new Map<string, THREE.Material>()
+/** One glass of each sort for all vessels that move. */
+export function movingGlass(level: Level, sort: Sort = 'old'): THREE.Material {
+  const key = `${level}-${sort}`
+  let m = glasses.get(key)
+  if (!m) glasses.set(key, (m = glassMaterial(false, level, sort)))
   return m
 }

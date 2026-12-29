@@ -1,13 +1,14 @@
 /** The pages of the Ledger that came with the orders: the letters, the purse, and what he has learned. */
 import { type ReactNode, useState } from 'react'
 import { FIRST_POTIONS, type FirstPotionId, isTaught, type PotionId } from '../data/balance'
-import { type LetterId, THINGS, TRADE, type ThingId, type WareId, WARES } from '../data/trade'
+import { type ClothesId, isCloth } from '../data/clothes'
+import { GLASS, type GlassId, type LetterId, madeBy, thingsOf, TRADE, type ThingId, type WareId, WARES } from '../data/trade'
 import { t } from '../i18n'
 import { hoursFor } from '../sim/batch'
 import { chooseOrder, declineOrder, useGame } from '../state/game'
 import { pointsFor } from '../trade/levels'
 import { lateDays } from '../trade/mornings'
-import { dueNow, levelNow, mayDecline, type Order, rankNow, rewardsBetween, stockOf, type Trade, whimOf, wishOf, workNow } from '../trade/trade'
+import { bottlesLeft, dueNow, levelNow, mayDecline, type Order, rankNow, rewardsBetween, stockOf, type Trade, whimOf, wishOf, workNow } from '../trade/trade'
 import { Coin, Quill, Sprig } from './icons'
 
 export const signed = (id: LetterId): string => {
@@ -17,7 +18,7 @@ export const signed = (id: LetterId): string => {
 export const orderOf = (o: Pick<Order, 'id' | 'wants'>): string => t.orders.what(o.wants, t.potions[TRADE.letters[o.id].potion].name)
 
 function OrderLetter({ order, today, chosen }: { order: Order; today: number; chosen: boolean }) {
-  const { least, price, days, potion } = TRADE.letters[order.id]
+  const { who, least, price, days, potion, dark } = TRADE.letters[order.id]
   const left = order.wants - order.sent.length
   // To say no takes two clicks, because the letter does not come back.
   const [sure, setSure] = useState(false)
@@ -34,12 +35,14 @@ function OrderLetter({ order, today, chosen }: { order: Order; today: number; ch
       <p className="body">
         {t.letters[order.id].letter}
         {whim !== null && ` ${t.whims[whim]}`}
+        {dark && ` ${t.darkGlass[who]}`}
       </p>
       <p className="signed">{signed(order.id)}</p>
       <ul className="terms">
         <li>{t.orders.least(least)}</li>
         <li className={late > 0 ? 'is-late' : undefined}>{late > 0 ? t.orders.late(late) : t.orders.due(order.day + days - today)}</li>
         {wish && <li>{t.wishes[wish]}</li>}
+        {dark && <li>{t.orders.dark}</li>}
         <li>{t.time.order(hoursFor(potion, 1), left, hoursFor(potion, left))}</li>
         <li className="pays">
           <Coin />
@@ -135,12 +138,14 @@ function OrderPage({ side }: { side: 0 | 1 }) {
 }
 
 /** What a line in the purse book is about. */
-function entryName(what: LetterId | ThingId | PotionId | WareId): string {
+function entryName(what: LetterId | ThingId | PotionId | WareId | ClothesId | GlassId): string {
   if (what in TRADE.letters) {
     const { who, potion } = TRADE.letters[what as LetterId]
     return `${t.people[who].name}, ${t.potions[potion].name}`
   }
-  if (what in TRADE.things) return `Bram, ${t.counter.things[what as ThingId].short}`
+  if (what in TRADE.things) return `${t.people[madeBy(what as ThingId)].name}, ${t.counter.things[what as ThingId].short}`
+  if (what in TRADE.glass) return `${t.people.tobias.name}, ${t.counter.glass[what as GlassId].name.toLowerCase()}`
+  if (isCloth(what)) return `${t.people.rowan.name}, ${t.clothes.things[what].name.toLowerCase()}`
   if (what in TRADE.wares) return `${t.people[TRADE.wares[what as WareId].from].name}, ${t.ingredients[what as WareId].name.toLowerCase()}`
   const { name } = t.potions[what as PotionId]
   return isTaught(what as PotionId) ? t.purse.learned(name) : t.purse.first(name)
@@ -178,7 +183,7 @@ function PurseRight() {
   const trade = useGame((s) => s.trade)
   const { owned } = trade
   const stock = WARES.filter((id) => stockOf(trade, id) > 0)
-  const next = THINGS.find((id) => !owned.includes(id))
+  const next = thingsOf('bram').find((id) => !owned.includes(id))
   return (
     <>
       <h3>{t.purse.owned}</h3>
@@ -192,10 +197,16 @@ function PurseRight() {
         ))}
       </ul>
       <p className="use">{next ? t.purse.more(t.counter.things[next].short, TRADE.things[next].price) : t.purse.all}</p>
-      {stock.length > 0 && (
+      {(stock.length > 0 || GLASS.some((id) => bottlesLeft(trade, id) > 0)) && (
         <>
           <h3>{t.purse.house}</h3>
           <ul className="book stock">
+            {GLASS.filter((id) => bottlesLeft(trade, id) > 0).map((id) => (
+              <li key={id} data-stock={id}>
+                <span>{t.counter.glass[id].name}</span>
+                <span>{bottlesLeft(trade, id)}</span>
+              </li>
+            ))}
             {stock.map((id) => (
               <li key={id} data-stock={id}>
                 <span>{t.ingredients[id].name}</span>

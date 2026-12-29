@@ -1,9 +1,12 @@
 /** Small ink drawings, made for this game. */
 import type { ReactNode } from 'react'
 import type { PotionId } from '../data/balance'
-import { type ThingId, TRADE } from '../data/trade'
+import { type ClothesId, isCloth } from '../data/clothes'
+import { type GlassId, type ThingId, TRADE } from '../data/trade'
 import type { GrindWord } from '../sim/mortar'
 import type { GoodsId } from '../state/game'
+import { isGlass } from '../trade/trade'
+import { ClothesDrawing } from './ClothesDrawing'
 
 const line = { fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
@@ -267,7 +270,7 @@ export const Quill = () => (
   </svg>
 )
 
-/** What lies on the counter of Bram. */
+/** What lies on the counters of Bram and Tobias. */
 export function ThingDrawing({ thing }: { thing: ThingId }) {
   const thick = { ...line, stroke: '#4a2d18', strokeWidth: 2.600 }
   const thin = { ...line, stroke: '#4a2d18', strokeWidth: 1.500 }
@@ -335,6 +338,36 @@ export function ThingDrawing({ thing }: { thing: ThingId }) {
         <path {...thin} d="M36 18c-5-6 3-8-1-14M52 18c-5-6 3-8-1-14M68 18c-5-6 3-8-1-14" opacity="0.6" />
       </>
     ),
+    lens: (
+      <>
+        <circle cx="42" cy="40" r="27" fill="#cfe0dc" opacity="0.75" />
+        <circle {...thick} cx="42" cy="40" r="27" stroke="#b98a34" strokeWidth="6" />
+        <circle {...thin} cx="42" cy="40" r="30.500" />
+        <circle {...thin} cx="42" cy="40" r="23.500" />
+        <path {...thick} d="M62 60l24 26" strokeWidth="9" stroke={wood} />
+        <path {...thin} d="M59 63l23 26M66 57l23 26" />
+        <path d="M28 32c4-8 12-11 18-9" fill="none" stroke="#fff8e4" strokeWidth="4" strokeLinecap="round" />
+        <path {...thin} d="M36 48h.1M44 42h.1M50 50h.1M42 54h.1" strokeWidth="5" />
+      </>
+    ),
+    tall: (
+      <>
+        <path d="M34 8h32v62c0 12-4 20-16 20s-16-8-16-20z" fill="#cfe0dc" opacity="0.7" />
+        <path d="M35 66h30v6c0 10-4 17-15 17s-15-7-15-17z" fill="#7b5a34" opacity="0.85" />
+        <path d="M35 26h30v40H35z" fill="#d9a12a" opacity="0.45" />
+        <path {...thick} d="M34 8h32v62c0 12-4 20-16 20s-16-8-16-20zM30 8h40" />
+        <path {...thin} d="M66 24h5M66 36h5M66 48h5M66 60h5M42 14v44" />
+      </>
+    ),
+    head: (
+      <>
+        <path d="M22 60C18 30 34 14 50 14s30 14 28 34l14 26-6 4-14-22c-2 4-4 6-8 8z" fill="#cfe0dc" opacity="0.75" />
+        <path {...thick} d="M22 60C18 30 34 14 50 14s30 14 28 34l14 26-6 4-14-22c-2 4-4 6-8 8H22z" />
+        <path {...thick} stroke={copper} strokeWidth="7" d="M24 68h38" />
+        <path {...thin} d="M32 44c2-10 8-16 16-18" stroke="#fff8e4" strokeWidth="4" />
+        <path d="M89 80c2 4 4 6 4 8a4 4 0 0 1-8 0c0-2 2-4 4-8z" fill="#4c8a78" />
+      </>
+    ),
   }
   return (
     <svg className="thing" viewBox="0 0 100 100" aria-hidden="true">
@@ -343,8 +376,26 @@ export function ThingDrawing({ thing }: { thing: ThingId }) {
   )
 }
 
+/** An empty bottle: the plain greenish one with its bubbles, a clear one, and a dark one. */
+function BottleDrawing({ glass }: { glass: GlassId | 'plain' }) {
+  const [body, shine] = { plain: ['#a9b88a', '#dfe6c4'], clearGlass: ['#dcebea', '#ffffff'], darkGlass: ['#26396b', '#8fa8e0'] }[glass]
+  const shape = 'M44 8h12v18c16 6 20 18 20 32v24c0 8-6 10-12 10H36c-6 0-12-2-12-10V58c0-14 4-26 20-32z'
+  return (
+    <svg className="thing" viewBox="0 0 100 100" aria-hidden="true">
+      <path d={shape} fill={body} opacity={glass === 'darkGlass' ? 0.95 : 0.8} />
+      <path {...line} stroke="#4a2d18" strokeWidth="2.600" d={shape} />
+      <path {...line} stroke="#4a2d18" strokeWidth="5" d="M40 8h20" />
+      <path d="M34 52c2-8 6-12 10-14" fill="none" stroke={shine} strokeWidth="5" strokeLinecap="round" />
+      <path d="M33 62v14" stroke={shine} strokeWidth="5" strokeLinecap="round" />
+      {glass === 'plain' && <path {...line} stroke="#4a2d18" strokeWidth="4" d="M56 56h.1M62 70h.1M50 78h.1M60 48h.1" opacity="0.5" />}
+      {glass === 'clearGlass' && <path {...line} stroke="#7fa8a4" strokeWidth="2" d="M70 20v10M65 25h10M80 38v8M76 42h8" />}
+    </svg>
+  )
+}
+
+type Ware = Exclude<GoodsId, ThingId | ClothesId | GlassId>
 /** What is sold by the handful, and the page that Elsa hands over with a recipe. */
-function WareDrawing({ ware }: { ware: Exclude<GoodsId, ThingId> }) {
+function WareDrawing({ ware }: { ware: Ware }) {
   const thick = { ...line, stroke: '#4a2d18', strokeWidth: 2.600 }
   const thin = { ...line, stroke: '#4a2d18', strokeWidth: 1.500 }
   const page = (colour: string) => (
@@ -357,7 +408,7 @@ function WareDrawing({ ware }: { ware: Exclude<GoodsId, ThingId> }) {
       <circle cx="74" cy="78" r="9" fill="#b3261c" stroke="#4a2d18" strokeWidth="1.800" />
     </>
   )
-  const drawings: Record<Exclude<GoodsId, ThingId>, ReactNode> = {
+  const drawings: Record<Ware, ReactNode> = {
     comfreyBalm: page('#cdbb76'),
     sleepCordial: page('#d9a12a'),
     ironGallInk: page('#1d1a20'),
@@ -441,7 +492,11 @@ function WareDrawing({ ware }: { ware: Exclude<GoodsId, ThingId> }) {
 }
 
 /** Whatever lies on a counter. */
-export const GoodsDrawing = ({ goods }: { goods: GoodsId }) => (goods in TRADE.things ? <ThingDrawing thing={goods as ThingId} /> : <WareDrawing ware={goods as Exclude<GoodsId, ThingId>} />)
+export const GoodsDrawing = ({ goods }: { goods: GoodsId | 'plain' }) => {
+  if (goods === 'plain' || isGlass(goods)) return <BottleDrawing glass={goods} />
+  if (isCloth(goods)) return <ClothesDrawing id={goods} />
+  return goods in TRADE.things ? <ThingDrawing thing={goods as ThingId} /> : <WareDrawing ware={goods as Ware} />
+}
 
 /** An eye from the peacock's tail. It is stamped on the label of a bottle that could not be better. */
 export const Plume = () => (

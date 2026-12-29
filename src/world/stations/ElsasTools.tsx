@@ -107,11 +107,15 @@ export function PotTools() {
   )
 }
 
-/** The jar: straight walls, a foot, and a lip to pour over. */
-const HIGH = 0.3
-const WIDE = 0.077
-const jarGlass = turned([[0, 0.008], [WIDE - 0.012, 0.004], [WIDE, 0.02], [WIDE, 0.05], [WIDE - 0.001, 0.15], [WIDE, 0.27], [WIDE + 0.004, 0.292], [WIDE + 0.011, HIGH], [WIDE + 0.004, HIGH + 0.003], [WIDE - 0.004, 0.292]], 40, 40)
-const jarFull = turned([[0, 0.012], [WIDE - 0.014, 0.012], [WIDE - 0.006, 0.024], [WIDE - 0.006, 0.15], [WIDE - 0.006, 0.255], [0, 0.256]], 36, 30)
+/** The jar: straight walls, a foot, and a lip to pour over. The one of Tobias is taller and slimmer, and has a blue thread laid round it. */
+const jarOf = (high: number, wide: number) => ({
+  high,
+  wide,
+  glass: turned([[0, 0.008], [wide - 0.012, 0.004], [wide, 0.02], [wide, 0.05], [wide - 0.001, high * 0.5], [wide, high * 0.9], [wide + 0.004, high - 0.008], [wide + 0.011, high], [wide + 0.004, high + 0.003], [wide - 0.004, high - 0.008]], 40, 40),
+  full: turned([[0, 0.012], [wide - 0.014, 0.012], [wide - 0.006, 0.024], [wide - 0.006, high * 0.5], [wide - 0.006, high * 0.85], [0, high * 0.853]], 36, 30),
+  threads: mergeGeometries([high * 0.9, high * 0.93, 0.03].map((y, i) => new THREE.TorusGeometry(wide + 0.0012, i === 1 ? 0.0016 : 0.0026, 6, 44).rotateX(Math.PI / 2).translate(0, y, 0))),
+})
+const [OLD_JAR, TALL_JAR] = [jarOf(0.3, 0.077), jarOf(0.43, 0.066)]
 /** The clean flask beside it. */
 const cleanGlass = turned([[0, 0.006], [0.05, 0], [0.082, 0.01], [0.1, 0.05], [0.094, 0.096], [0.06, 0.142], [0.036, 0.165], [0.034, 0.2], [0.047, 0.212]], 40, 36)
 const cleanFull = turned([[0, 0.004], [0.046, 0.005], [0.076, 0.014], [0.094, 0.052], [0.088, 0.094], [0.058, 0.132], [0, 0.134]], 34, 30)
@@ -139,6 +143,8 @@ function layered(): THREE.MeshStandardMaterial & { layers: Record<'level' | 'lin
 export function SettlingJar() {
   const level = useLevel()
   const learned = useGame((s) => knows(s.trade, 'sleepCordial'))
+  const tall = useGame((s) => s.trade.owned.includes('tall'))
+  const made = tall ? TALL_JAR : OLD_JAR
   const jar = useRef<THREE.Group>(null!)
   const body = useRef<THREE.Mesh>(null!)
   const clean = useRef<THREE.Mesh>(null!)
@@ -155,6 +161,7 @@ export function SettlingJar() {
     const lifts = smoothstep(tilt, 0, 0.3)
     jar.current.rotation.x = -angle
     // Seen from its foot the lip lies at the far side, and must come to lie over the neck of the flask.
+    const { high: HIGH, wide: WIDE } = made
     lip.set(0, HIGH, -(WIDE + 0.008)).applyAxisAngle(X, -angle)
     jar.current.position.set(JAR[0], JAR[1] + lifts * (0.24 - Math.min(0, lip.y - HIGH)), lerp(JAR[2], CLEAN[2] + 0.012 - lip.z, lifts))
     body.current.visible = clean.current.visible = runs.current.visible = false
@@ -167,10 +174,10 @@ export function SettlingJar() {
       m.layers.murky.value.setRGB(mr / 255, mg / 255, mb / 255, THREE.SRGBColorSpace)
     }
     const foot = jar.current.position.y
-    const still = foot + 0.014 + 0.236 * (1 - poured * 0.94)
+    const still = foot + 0.014 + HIGH * 0.787 * (1 - poured * 0.94)
     const at = lerp(still, foot + lip.y - 0.002, smoothstep(tilt, 0.12, 0.4))
     const l = looks.jar.layers
-    l.level.value = Math.min(foot + 0.256, at)
+    l.level.value = Math.min(foot + HIGH * 0.853, at)
     // The sediment sinks, and stays below as long as nobody hurries.
     l.line.value = lerp(at, foot + 0.05 + 0.03 * Math.min(1, drawn * 3), settled)
     l.mix.value = (1 - settled) * 0.92
@@ -190,12 +197,13 @@ export function SettlingJar() {
       runs.current.scale.set(thick, Math.max(0.01, from - high), thick)
     }
   })
-  if (!learned) return null
+  if (!learned && !tall) return null
   return (
     <>
       <group ref={jar} position={JAR as unknown as [number, number, number]}>
-        <mesh ref={body} geometry={jarFull} material={looks.jar} renderOrder={1} visible={false} />
-        <mesh geometry={jarGlass} material={movingGlass(level)} renderOrder={2} />
+        <mesh ref={body} geometry={made.full} material={looks.jar} renderOrder={1} visible={false} />
+        {tall && <mesh geometry={made.threads} material={blue} />}
+        <mesh geometry={made.glass} material={movingGlass(level, tall ? 'clearGlass' : 'old')} renderOrder={2} />
       </group>
       <group position={CLEAN as unknown as [number, number, number]}>
         <mesh ref={clean} geometry={cleanFull} material={looks.clean} renderOrder={1} visible={false} />
@@ -205,4 +213,5 @@ export function SettlingJar() {
     </>
   )
 }
+const blue = new THREE.MeshStandardMaterial({ color: '#234f9e', roughness: 0.15 })
 const X = new THREE.Vector3(1, 0, 0)

@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { BALANCE } from '../../data/balance'
 import { brewRgb } from '../../data/look'
 import type { Brew } from '../../sim/types'
-import { bottlesNow, useGame } from '../../state/game'
+import { bottlesNow, glassNow, useGame } from '../../state/game'
 import { liquidMaterial, movingGlass, turned } from '../art/glassware'
 import { movingMaterial } from '../art/surfaces'
 import { FUNNEL } from '../layout'
@@ -38,6 +38,8 @@ export function Bottling() {
   const stream = useRef<THREE.Mesh>(null!)
   const liquid = useMemo(liquidMaterial, [])
   const wood = useMemo(() => movingMaterial('table', level, { color: '#ffe2b4' }), [level])
+  // The bottle that he has picked stands there before anything is in it.
+  const sort = useGame((s) => (s.hand?.kind === 'bottle' ? s.hand.glass : glassNow(s, bottlesNow(s)))) ?? 'old'
 
   useFrame(({ clock }) => {
     const s = useGame.getState()
@@ -80,7 +82,7 @@ export function Bottling() {
           <group key={i} position={[0, 0, -i * APART]} visible={i === 0}>
             <mesh geometry={inside} material={liquid} position={[0, 0.008, 0]} renderOrder={1} />
             <mesh geometry={cork} material={wood} />
-            <mesh geometry={flask} material={movingGlass(level)} renderOrder={2} />
+            <mesh geometry={flask} material={movingGlass(level, sort)} renderOrder={2} />
           </group>
         ))}
       </group>
@@ -94,12 +96,13 @@ const trickle = turned([[0, 0], [0.0036, 0], [0.0042, 0.3], [0.0062, 0.85], [0.0
 /** The corked bottle, for the player's hand and the strongbox. */
 export function CarriedBottle({ material }: { material: THREE.Material }) {
   const level = useLevel()
+  const sort = useGame((s) => (s.hand?.kind === 'bottle' ? s.hand.glass : undefined)) ?? 'old'
   const wood = useMemo(() => movingMaterial('table', level, { color: '#ffe2b4' }), [level])
   return (
     <>
       <mesh geometry={inside} material={material} position={[0, 0.008, 0]} renderOrder={1} />
       <mesh geometry={cork} material={wood} position={[0, 0.27, 0]} />
-      <mesh geometry={flask} material={movingGlass(level)} renderOrder={2} />
+      <mesh geometry={flask} material={movingGlass(level, sort)} renderOrder={2} />
     </>
   )
 }

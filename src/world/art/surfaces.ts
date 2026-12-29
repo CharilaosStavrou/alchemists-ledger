@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import type { Level } from '../quality'
 import { BEAM } from '../sky/beam'
+import { STILL } from '../layout'
 import { SWAY, windNow } from '../sky/wind'
 import { HAZE, haze, SUNSHINE, sunNow } from '../square/sun'
 import { glow } from './light'
@@ -241,6 +242,7 @@ export function bakedMaterial(name: string, mapped: boolean, level: Level): THRE
         .replace('#include <opaque_fragment>', 'vec3 lit = bakedLight(); outgoingLight = diffuseColor.rgb * (lit.r * glowFire + lit.g * glowWindow + lit.b * glowCandles + beamLight * beamAt(vPlace) * max(dot(normalize(cross(dFdx(vPlace), dFdy(vPlace))), beamFrom), 0.0));\n#include <opaque_fragment>')
     }
     m.customProgramCacheKey = () => `baked-low-${mapped}-${name in SWAYS ? name : ''}`
+    if (name === 'copper') withoutHead(m)
     return m
   }
   const m = new THREE.MeshStandardMaterial({ ...common, normalMap, roughness: look.rough ?? 1, metalness: 0 })
@@ -258,7 +260,16 @@ export function bakedMaterial(name: string, mapped: boolean, level: Level): THRE
       .replace('#include <aomap_fragment>', '')
   }
   m.customProgramCacheKey = () => `baked-${mapped}-${surface !== null}-${name === 'wax' || name in SWAYS ? name : ''}`
+  if (name === 'copper') withoutHead(m)
   return m
+}
+/** 1 as soon as the still has its head of glass. Then the one of copper, which is part of the room, is not drawn. */
+export const glassHead = { value: 0 }
+function withoutHead(m: THREE.Material): void {
+  also(m, 'headless', (s) => {
+    s.uniforms.glassHead = glassHead
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform float glassHead;\nvoid main() {\n if (glassHead > 0.5 && vPlace.y > ${(STILL[1] + 0.585).toFixed(3)} && vPlace.y < ${(STILL[1] + 0.9).toFixed(3)} && distance(vPlace.xz, vec2(${STILL[0].toFixed(3)}, ${STILL[2].toFixed(3)})) < 0.138) discard;`)
+  })
 }
 
 /**
@@ -412,8 +423,12 @@ export function movingMaterial(name: string, level: Level, more: THREE.MeshStand
  * Thick glass without a second look at the room: clear where you look straight through it,
  * dark and green toward its edge, with highlights that stay bright.
  */
-export function glassMaterial(baked: boolean, level: Level): THREE.Material {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: baked, color: baked ? '#ffffff' : '#c3dccd', roughness: 0.07, metalness: 0, transparent: true, depthWrite: false, envMapIntensity: level === 'low' ? 0.8 : 1.5 })
+/** How the glass itself looks: the old green sort, the clear one of Tobias, and his dark one, which keeps the light out. */
+export type Sort = 'old' | 'clearGlass' | 'darkGlass'
+const SORTS = { old: ['#c3dccd', 0.1, 0.8, 0.09], clearGlass: ['#e6f3ff', 0.05, 0.6, 0.13], darkGlass: ['#7a3a10', 0.62, 0.97, 0.34] } as const
+export function glassMaterial(baked: boolean, level: Level, sort: Sort = 'old'): THREE.Material {
+  const [tone, middle, rim, takes] = SORTS[sort]
+  const m = new THREE.MeshStandardMaterial({ vertexColors: baked, color: baked ? '#ffffff' : tone, roughness: 0.07, metalness: 0, transparent: true, depthWrite: false, envMapIntensity: level === 'low' ? 0.8 : 1.5 })
   m.blending = THREE.CustomBlending
   m.blendSrc = THREE.OneFactor
   m.blendDst = THREE.OneMinusSrcAlphaFactor
@@ -427,10 +442,10 @@ export function glassMaterial(baked: boolean, level: Level): THREE.Material {
     s.fragmentShader = s.fragmentShader.replace(
       '#include <opaque_fragment>',
       /* glsl */ `float edge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 1.7);
-      float body = mix(0.10, 0.80, edge);
-      gl_FragColor = vec4(totalDiffuse * 0.09 * body + totalSpecular * 1.25, body * 0.9);`,
+      float body = mix(${middle.toFixed(2)}, ${rim.toFixed(2)}, edge);
+      gl_FragColor = vec4(totalDiffuse * ${takes.toFixed(2)} * body + totalSpecular * 1.25, body * 0.9);`,
     )
   }
-  m.customProgramCacheKey = () => `glass-${baked}`
+  m.customProgramCacheKey = () => `glass-${baked}-${sort}`
   return m
 }

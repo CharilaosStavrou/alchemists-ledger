@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BALANCE, EXTRA_IDS, type ExtraId, FIRST_POTIONS, type FirstPotionId, type IngredientId, isTaught, type PotionId, type Window } from '../data/balance'
 import { BREW_COLOUR, brewRgb, cssRgb, sedimentRgb } from '../data/look'
 import { t } from '../i18n'
-import { THINGS, TRADE, type WareId } from '../data/trade'
+import { GLASS, thingsOf, TRADE, type WareId } from '../data/trade'
 import { bottlesOf, hoursFor } from '../sim/batch'
 import { useStationActions, type StationAction } from '../input/actions'
 import { dampShare } from '../sim/cauldron'
@@ -16,7 +16,7 @@ import { flaskLook, headedPot, headedStill, potLook, stillLook } from '../sim/re
 import { gradeOf } from '../sim/scoring'
 import type { CauldronState, JarState } from '../sim/types'
 import { airOf } from '../sim/weather'
-import { enoughFor, isWare, knows, mayBuy, stockOf, tooGoodFor, wishOf, workNow } from '../trade/trade'
+import { bottlesLeft, enoughFor, isWare, knows, mayBuy, stockOf, tooGoodFor, wishOf, workNow } from '../trade/trade'
 import {
   bottlesNow,
   dampOf,
@@ -26,6 +26,7 @@ import {
   firstDays,
   gearNow,
   lateWishes,
+  glassNow,
   goalsFor,
   jarEmpty,
   jarFill,
@@ -37,6 +38,7 @@ import {
   mayRest,
   mostBottles,
   onShelf,
+  pickGlass,
   plentyOf,
   potAddCharge,
   potAddExtra,
@@ -69,7 +71,8 @@ import {
 import { nextOpenRequest } from '../state/progress'
 import type { StationId } from '../world/layout'
 import { controls } from '../world/runtime'
-import { BottlesIcon, GrainIcon, Key } from './icons'
+import { Fitting } from './Fitting'
+import { BottlesIcon, GoodsDrawing, GrainIcon, Key } from './icons'
 import { benchPotion } from './Ledger'
 import { orderOf } from './Orders'
 import { useRoomAbove } from './panel'
@@ -180,7 +183,7 @@ function Plan({ potion, bottles }: { potion: PotionId; bottles: number }) {
   const order = trade.open.find((o) => o.id === trade.chosen && TRADE.letters[o.id].potion === potion)
   const wish = order ? wishOf(order) : null
   const { starts, ends } = BALANCE.bram
-  const closes = hourOf(time) > starts && hourOf(time) < ends && hourOf(then) > ends && THINGS.some((id) => mayBuy(trade, id))
+  const closes = hourOf(time) > starts && hourOf(time) < ends && hourOf(then) > ends && thingsOf('bram').some((id) => mayBuy(trade, id))
   return (
     <p className="plan" data-hours={hours}>
       {t.time.until(hours, hourOf(then))} {order && wish === partOf(then) ? t.time.right(t.people[TRADE.letters[order.id].who].name) : closes ? t.time.bram : null}
@@ -269,6 +272,7 @@ function MortarBench() {
   const word = load ? grindWord(load.fineness) : null
   const wanted = load ? BALANCE.ingredients[load.ingredient].idealGrind : null
   const ingredient = load?.ingredient ?? (hand?.kind === 'ingredient' ? hand.portion.ingredient : null)
+  const lens = useGame((s) => s.trade.owned.includes('lens'))
 
   if (!load) {
     const liquid = hand?.kind === 'ingredient' && BALANCE.ingredients[hand.portion.ingredient].liquid
@@ -299,7 +303,23 @@ function MortarBench() {
             </div>
           ))}
         </div>
+        {lens && <Lens fineness={load.fineness} wanted={wanted!} />}
       </Bench>
+  )
+}
+
+/** Through the lens: a brass scale from whole to dust, the best grind marked green on it, and a thread that shows where he is. */
+function Lens({ fineness, wanted: [from, to] }: { fineness: number; wanted: Window }) {
+  const at = (v: number) => 8 + v * 284
+  return (
+    <svg className="lens" width="300" height="26" viewBox="0 0 300 26" role="img" aria-label={t.station.mortar.lens(fineness < from ? 'before' : fineness > to ? 'past' : 'right')} data-side={fineness < from ? 'before' : fineness > to ? 'past' : 'right'}>
+      <rect x="6" y="9" width="288" height="9" rx="4" fill="#c99a45" stroke="#4a2d18" strokeWidth="1.5" />
+      <rect x={at(from)} y="9" width={at(to) - at(from)} height="9" fill="#4c8a55" />
+      {Array.from({ length: 21 }, (_, i) => (
+        <path key={i} d={`M${at(i / 20)} 18v${i % 5 ? 4 : 7}`} stroke="#f2dfb2" strokeWidth="1.4" />
+      ))}
+      <path d={`M${at(fineness)} 3v18`} stroke="#b3261c" strokeWidth="2.6" strokeLinecap="round" />
+    </svg>
   )
 }
 
@@ -498,6 +518,8 @@ function BottlingBench() {
   const jar = useGame((s) => s.brewery.jar)
   const waits = useGame(jarWaits)
   const text = t.station.bottling
+  const trade = useGame((s) => s.trade)
+  const picked = useGame((s) => glassNow(s, n))
   useEffect(() => () => void (controls.hold = false), [])
   const pour = (down: boolean) => void (controls.hold = down)
   if (hand?.kind === 'brew') {
@@ -512,7 +534,32 @@ function BottlingBench() {
           ]}
         />
       )
-    return <Bench says={what} tools={[{ key: 'E', label: text.pour, hold: pour, main: true }]} />
+    // Better bottles are only spoken of once there are some.
+    const kinds = [null, ...GLASS.filter((id) => bottlesLeft(trade, id) > 0)]
+    if (kinds.length < 2) return <Bench says={what} tools={[{ key: 'E', label: text.pour, hold: pour, main: true }]} />
+    const dark = trade.open.some((o) => TRADE.letters[o.id].dark && TRADE.letters[o.id].potion === potionOf(hand.brew.ingredient))
+    return (
+      <Bench
+        says={`${what}. ${picked ? text.into[picked] : dark ? text.wantsDark : text.into.plain}`}
+        tools={[
+          { key: 'E', label: text.pour, hold: pour, main: true },
+          ...kinds.map((id, i) => ({ key: String(i + 1), label: id ? t.counter.glass[id].name : text.plain, run: () => pickGlass(id), disabled: id !== null && bottlesLeft(trade, id) < n, silent: true })),
+        ]}
+      >
+        <div className="glasses" role="radiogroup" aria-label={text.which}>
+          {kinds.map((id, i) => (
+            <button key={id ?? 'plain'} type="button" role="radio" aria-checked={picked === id} data-glass={id ?? 'plain'} disabled={id !== null && bottlesLeft(trade, id) < n} className={picked === id ? 'is-picked' : undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => pickGlass(id)}>
+              <GoodsDrawing goods={id ?? 'plain'} />
+              <span>
+                {id ? t.counter.glass[id].name : text.plain}
+                <small>{id ? text.left(bottlesLeft(trade, id)) : text.free}</small>
+              </span>
+              <Key name={String(i + 1)} />
+            </button>
+          ))}
+        </div>
+      </Bench>
+    )
   }
   if (jar) {
     const clear = jar.settled > 0.93
@@ -658,6 +705,7 @@ const BENCHES: Record<Exclude<StationId, 'desk'>, () => ReactNode> = {
   delivery: DeliveryBench,
   fireside: FiresideBench,
   table: TableBench,
+  pegs: Fitting,
 }
 
 export function StationBench() {
