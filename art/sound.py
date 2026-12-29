@@ -187,6 +187,14 @@ def strike(rate, bright, seconds):
     n = int(seconds * SR); y = np.zeros(n); y[:min(n, len(x))] += x[:n] / np.abs(x).max(); ring = ring[:n]; y[:len(ring)] += ring / np.abs(ring).max() * bright
     return ends(room(tone(y, 180, 9000), .22, .16, 3800)[:n], .0005, .4)
 
+def snip():
+    """Shears through wool: two edges that slide along each other, and meet."""
+    n = int(.30 * SR); t = np.arange(n) / SR; slides = rng.normal(0, 1, n) * np.exp(-((t - .10) / .055) ** 2) * (.6 + .4 * np.sin(t * 900 + 40 * t ** 2))
+    y = tone(slides, 2600, 8200) * .7; m = t - .165; on = m > 0
+    y += on * np.exp(-np.maximum(m, 0) * 38) * (np.sin(2 * np.pi * 3150 * m) * .16 + np.sin(2 * np.pi * 4720 * m) * .11 + np.sin(2 * np.pi * 7390 * m) * .05)
+    y += tone(rng.normal(0, 1, n) * on * np.exp(-np.maximum(m, 0) * 160), 900, 6000) * .5
+    return ends(room(y, .14, .10, 4000)[:n], .004, .06)
+
 def mud(n):
     """A boot in wet earth: soft and low, and it lets go with a small smack."""
     x = tone(load(f'mud/mud_{n}.ogg'), 70, 2600, ((180, 1.0, 5),)); return trim(x[:int(.42 * SR)], -38)
@@ -252,6 +260,7 @@ SOUNDS = {
     **{f'drip-{i + 1}': ('shot', -10, (lambda f, s: lambda: drip(f, s))(f, i)) for i, f in enumerate((880, 1040, 760))},
     'bloom': ('shot', -9, lambda: bloom(('d4', 'a4', 'd5', 'f#5', 'a5'))),
     'poof': ('shot', -4, poof),
+    'snip': ('shot', -14, snip),
     'coins': ('shot', -13, coins),
     'rise': ('shot', -8, lambda: rise(('d4', 'f#4', 'a4', 'd5', 'f#5', 'a5', 'd6'), .13, 4.6)),
     'peacock': ('shot', -8, lambda: rise(('d3', 'a3', 'd4', 'f#4', 'b4', 'c#5', 'e5', 'f#5', 'a5', 'd6'), .19, 6.0)),
