@@ -1,6 +1,6 @@
 /** What one steps on, for the sound of it. The picture of the ground is painted finer (art/village.py), from the same places. */
 import { DOOR } from '../layout'
-import { HERBS, houseOf, INN, SMITHY, STREETS } from './plan'
+import { CLOTH, GLASS, HERBS, houseOf, INN, SMITHY, STREETS } from './plan'
 
 export type Underfoot = 'cobbles' | 'mud'
 
@@ -33,10 +33,11 @@ export function underfoot(x: number, z: number): Underfoot {
 const share = (deep: number, full: number): number => Math.max(0, Math.min(1, deep / full))
 /** Under the roof of the smithy, 0 to 1. It is dark there, and the eye has to get used to it. */
 export const inSmithy = (x: number, z: number): number => share(Math.min(smithy.x1 + 0.6 - x, x - smithy.x0, z - smithy.z0 + 0.4, smithy.z1 - z), 0.8)
-/** Under any roof, 0 to 1: the one of the smithy, the porch of Elsa, and the upper floor of the inn with its eaves. There the rain is on the shingles and no longer on oneself. */
+/** Under any roof, 0 to 1: the one of the smithy, the porch of Elsa, the upper floor of the inn with its eaves, and the raised shutters of the two shops. There the rain is on the shingles and no longer on oneself. */
 export function underRoof(x: number, z: number): number {
   const { porch } = HERBS
   const elsa = z < 3 ? 0 : share(Math.min(x - porch.x0 + 0.2, porch.x1 + 0.2 - x, porch.z1 + 0.12 - z), 0.4)
   const marta = share(Math.min(x - inn.x0 + 0.3, inn.x1 + 0.3 - x, z - (inn.z0 - INN.jetty - 0.44)), 0.3)
-  return Math.max(inSmithy(x, z), elsa, marta)
+  const shops = Math.max(...[GLASS.opening, CLOTH.opening].map((o) => share(Math.min(x - 12.2, z - o.z0 + 0.1, o.z1 + 0.1 - z), 0.3)))
+  return Math.max(inSmithy(x, z), elsa, marta, shops)
 }

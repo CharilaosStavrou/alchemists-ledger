@@ -167,6 +167,8 @@ export const CLOTH = {
   seat: { x: 13.28, z: 19.42, w: 0.44, top: 0.45 },
   /** The line across the street: where it is tied, and how high. */
   line: { x: 15.95, z0: 11.0, z1: 14.0, y: 2.06 },
+  /** The step she stands on when she hangs something up. */
+  step: { x: 15.59, z: 12.48, w: 0.24, d: 0.16, high: 0.2 },
   /** Her dye vat and the poles with wool, between her house and the inn. */
   vat: { x: 14.25, z: 20.62, r: 0.46, top: 0.86 },
   poles: { x: 14.2, z0: 20.05, z1: 22.15, y: 1.82 },
@@ -197,6 +199,15 @@ export const LANTERNS: readonly (readonly [number, number, number])[] = [
   [13.2, 2.14, 7.92],
   [13.02, 2.16, 17.92],
 ]
+
+/** Where one talks over a counter: who stands behind it, where he stands before it, and from where one sees both. */
+export const COUNTERS = [
+  { x: GLASS.counter.x + 0.7, z: (GLASS.racks[0].z1 + GLASS.racks[1].z0) / 2, stand: { x: 12.72, z: 9.44 }, eye: [11.72, 1.66, 8.42], to: [13.86, 1.30, 9.40] },
+  { x: CLOTH.table.x + CLOTH.table.w + 0.3, z: CLOTH.table.z + 0.12, stand: { x: 12.98, z: 16.06 }, eye: [12.02, 1.60, 14.98], to: [14.34, 1.10, 16.08] },
+] as const
+
+/** Before Rowan's counter, when he tries something on: he turns his back to her table, and one sees him from the square, with her behind him. */
+export const MIRROR = { stand: { x: 12.3, z: 15.86, yaw: Math.PI / 2 }, eye: [9.35, 1.42, 16.34], to: [12.4, 0.93, 15.92] } as const
 
 /** The chimneys that smoke: where, how high, and whose. */
 export const CHIMNEYS: readonly { x: number; y: number; z: number; of: HouseId }[] = [

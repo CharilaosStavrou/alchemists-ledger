@@ -1,24 +1,29 @@
 /**
- * What the hands of Elsa and Marta do, and what they hold. Every act says how the back is bent, where each tool goes, and what each
+ * What the hands of Elsa and Marta do, and what they hold. Those of Tobias and Rowan are in crafts.ts, and use what is said here. Every act says how the back is bent, where each tool goes, and what each
  * hand takes hold of. All of it in the axes of the room: `f` metres ahead of her, `r` to her right, `y` above the ground.
  */
 import * as THREE from 'three'
 import { smooth } from '../../sim/maths'
 import { CUPPED, FLAT, grasp, type Grip, type Hand, lay, ROUND } from '../character/hands'
+import { craftHands, craftOf } from './crafts'
 import type { Mind } from './day'
+import type { NeighbourId } from './neighbours'
 import { aim, glide, type Tool, tool } from './person'
 import { HERBS, INN } from './plan'
+import type { Gob } from './tobias/mind'
 
 const { damp, lerp } = THREE.MathUtils
-const UP = new THREE.Vector3(0, 1, 0)
-const FIST: Grip = { finger: [0.9, 1.15, 0.75], thumb: [0.45, 0.4, 0.45] }
-const LOOSE: Grip = { finger: [0.35, 0.4, 0.3], thumb: [0.15, 0.15, 0.15] }
+export const UP = new THREE.Vector3(0, 1, 0)
+export const FIST: Grip = { finger: [0.9, 1.15, 0.75], thumb: [0.45, 0.4, 0.45] }
+export const LOOSE: Grip = { finger: [0.35, 0.4, 0.3], thumb: [0.15, 0.15, 0.15] }
 
-export type ThingName = 'bundle' | 'jug' | 'broom' | 'rag'
-type Side = 'l' | 'r'
+const THINGS = ['bundle', 'jug', 'broom', 'rag', 'pipe', 'shears', 'seam', 'needle', 'wet', 'bolt', 'skein', 'ball'] as const
+export type ThingName = (typeof THINGS)[number]
+export type Side = 'l' | 'r'
 
-/** What each woman carries from one picture to the next. */
+/** What each of them carries from one picture to the next. */
 export interface Doing {
+  who: NeighbourId
   lean: number
   twist: number
   held: Record<Side, number>
@@ -28,8 +33,26 @@ export interface Doing {
   /** Water runs out of the jug: how much, 0 to 1. */
   pours: number
   first: boolean
+  /** How far she stands on her toes, 0 to 1. */
+  tip: number
+  /** And how far up on the step before the line. */
+  step: number
+  /** How far her shears are open, 0 to 1. */
+  open: number
+  /** The pipe is in his hands. Otherwise it leans where he left it. */
+  carries: boolean
+  /** The glass on it, where it is, and how far it has been turned. */
+  gob: Gob
+  end: THREE.Vector3
+  spin: number
+  /** Where his lips were in the last picture, in the room. */
+  lips: THREE.Vector3
 }
-export const newDoing = (): Doing => ({ lean: 0, twist: 0, held: { l: 0, r: 0 }, things: { bundle: tool(), jug: tool(), broom: tool(), rag: tool() }, seen: { bundle: false, jug: false, broom: false, rag: false }, pours: 0, first: true })
+const each = <T>(make: () => T) => Object.fromEntries(THINGS.map((n) => [n, make()])) as Record<ThingName, T>
+export const newDoing = (who: NeighbourId): Doing => ({
+  who, lean: 0, twist: 0, held: { l: 0, r: 0 }, things: each(tool), seen: each(() => false), pours: 0, first: true,
+  tip: 0, step: 0, open: 0, carries: false, gob: { there: false, size: 0, heat: 0, long: 0 }, end: new THREE.Vector3(), spin: 0, lips: new THREE.Vector3(),
+})
 
 export interface Scene {
   m: Mind
@@ -37,6 +60,8 @@ export interface Scene {
   busy: boolean
   talking: boolean
   sitting: boolean
+  /** She sees what she does, with spectacles. */
+  clear: boolean
   t: number
   dt: number
   bones: Record<string, THREE.Object3D>
@@ -52,18 +77,31 @@ export interface Act {
 }
 
 const v = Array.from({ length: 10 }, () => new THREE.Vector3())
-const [forward, right] = [new THREE.Vector3(), new THREE.Vector3()]
+export const [forward, right] = [new THREE.Vector3(), new THREE.Vector3()]
 const looks = new THREE.Vector3()
 
 /** `f` ahead, `r` to the right, `y` up from the ground, seen from where she stands. */
-const here = (m: Mind, into: THREE.Vector3, f: number, r: number, y: number) => into.set(m.x, y, m.z).addScaledVector(forward, f).addScaledVector(right, r)
-const facing = (m: Mind) => {
+export const here = (m: Mind, into: THREE.Vector3, f: number, r: number, y: number) => into.set(m.x, y, m.z).addScaledVector(forward, f).addScaledVector(right, r)
+export const facing = (m: Mind) => {
   forward.set(-Math.sin(m.yaw), 0, -Math.cos(m.yaw))
   right.set(Math.cos(m.yaw), 0, -Math.sin(m.yaw))
 }
 
+/** How both hands are told what to do. The elbow points away from the body and down, by as much as is asked. */
+export function handsOf({ hands, note }: Pick<Scene, 'hands' | 'note'>) {
+  const [pole, spot, fingers, palm, along] = v as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3]
+  return {
+    spot, fingers, palm, along,
+    out: (side: Side, down = 0.8, back = 0) => pole.copy(right).multiplyScalar(side === 'r' ? 1 : -1).addScaledVector(UP, -down).addScaledVector(forward, -back),
+    hold: (side: Side, at: THREE.Vector3, way: THREE.Vector3, thick: number, weight: number, grip = ROUND) => note(side, grasp(hands[side], at, way, thick, pole, grip, weight), weight),
+    rest: (side: Side, weight: number, grip = LOOSE) => note(side, lay(hands[side], spot, fingers, palm, pole, grip, weight), weight),
+  }
+}
+
 /** Before the hands: what the act asks of clip and back. */
-export function actOf({ m, busy, talking, sitting, t }: Scene): Act {
+export function actOf(scene: Scene, d: Doing): Act {
+  if (d.who === 'tobias' || d.who === 'rowan') return craftOf(scene, d)
+  const { m, busy, talking, sitting, t } = scene
   facing(m)
   const s = m.since
   const act: Act = { look: null, lean: talking && !sitting ? -0.05 : 0, twist: 0, clip: null }
@@ -118,17 +156,14 @@ export function actOf({ m, busy, talking, sitting, t }: Scene): Act {
 }
 
 /** The hands, once the back has been bent. */
-export function workHands(d: Doing, { m, busy, talking, sitting, t, dt, bones, hands, note }: Scene): void {
+export function workHands(d: Doing, scene: Scene): void {
+  if (d.who === 'tobias' || d.who === 'rowan') return craftHands(d, scene)
+  const { m, busy, talking, sitting, t, dt, bones } = scene
   facing(m)
   const s = m.since
-  const pole = v[0]!
-  const spot = v[1]!
-  const [fingers, palm, along] = [v[2]!, v[3]!, v[4]!]
-  const out = (side: Side, down = 0.8, back = 0) => pole.copy(right).multiplyScalar(side === 'r' ? 1 : -1).addScaledVector(UP, -down).addScaledVector(forward, -back)
-  const hold = (side: Side, at: THREE.Vector3, way: THREE.Vector3, thick: number, weight: number, grip = ROUND) => note(side, grasp(hands[side], at, way, thick, pole, grip, weight), weight)
-  const rest = (side: Side, weight: number, grip = LOOSE) => note(side, lay(hands[side], spot, fingers, palm, pole, grip, weight), weight)
+  const { spot, fingers, palm, along, out, hold, rest } = handsOf(scene)
   const wants = { l: 0, r: 0 }
-  const seen = { bundle: false, jug: false, broom: false, rag: false }
+  const seen: Partial<Record<ThingName, boolean>> = {}
   let pours = 0
 
   const serving = m.busy === 'serve' && m.before === 'fetch' && !talking
@@ -266,7 +301,7 @@ export function workHands(d: Doing, { m, busy, talking, sitting, t, dt, bones, h
   d.first = false
   d.pours = damp(d.pours, pours, 12, dt)
   // What she has put away is gone when her hand has let go of it.
-  for (const k of Object.keys(seen) as ThingName[]) d.seen[k] = seen[k]
+  for (const k of THINGS) d.seen[k] = seen[k] ?? false
 }
 
 const basis = new THREE.Matrix4()

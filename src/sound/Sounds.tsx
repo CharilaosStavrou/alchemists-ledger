@@ -14,7 +14,8 @@ import { light } from '../world/sky/sky'
 import { wind } from '../world/sky/wind'
 import { forgeAt } from '../world/square/bram/mind'
 import { smith } from '../world/square/bram/smith'
-import { houseOf, SMITHY, TOWER, TREES, WELL } from '../world/square/plan'
+import { airNow } from '../world/square/air'
+import { CLOTH, GLASS, houseOf, SMITHY, TOWER, TREES, WELL } from '../world/square/plan'
 import { underfoot, underRoof } from '../world/square/underfoot'
 import { Chimney } from './chimney'
 import { type Desk, deskNow, forget, listenFrom, load, Loop, setOutside, shot, type SoundName, whenSound } from './mixer'
@@ -40,6 +41,8 @@ const SHAFT: Place = [WELL.x, 0.4, WELL.z]
 const BELLS: Place = [(TOWER.x0 + TOWER.x1) / 2, TOWER.top, TOWER.z0]
 const ELSA_DOOR: Place = [houseOf('herbalist').door.x, 1.1, houseOf('herbalist').door.z]
 const INN_DOOR: Place = [houseOf('inn').door.x, 1.1, houseOf('inn').door.z]
+const DOORS_EAST: Record<'tobiasDoor' | 'rowanDoor', Place> = { tobiasDoor: [houseOf('glassblower').door.x, 1.1, houseOf('glassblower').door.z], rowanDoor: [houseOf('tailor').door.x, 1.1, houseOf('tailor').door.z] }
+const FURNACE: Place = [GLASS.furnace.mouth.x, GLASS.furnace.mouth.y, GLASS.furnace.mouth.z]
 const LINDEN: Place = [TREES[0]!.x, 5, TREES[0]!.z]
 const MEADOW: Place = [TREES[5]!.x, 2, TREES[5]!.z - 4]
 const DOWN_THERE: Place = [-17, 0, 16]
@@ -54,7 +57,7 @@ const around = (v: number, by = 0.07): number => v * (1 + (Math.random() - 0.5) 
 /** Loaded first, because they answer to what the player does. The rest is fetched when it is first wanted. */
 const SOON: readonly SoundName[] = ['fire', 'step-wood-1', 'step-wood-2', 'step-wood-3', 'step-wood-4', 'page-1', 'page-2', 'page-3', 'log', 'splash', 'tip', 'scoop', 'unlog', 'bellows', 'door-open', 'door-close', 'simmer', 'boil', 'grind', 'pour', 'cork', 'glass', 'chest', 'paper', 'drip-1', 'drip-2', 'drip-3', 'bloom', 'poof', 'coins', 'rise', 'peacock', 'birds', 'bell', 'anvil', 'step-stone-1', 'step-stone-2', 'step-stone-3', 'stack', 'damper', 'creak-1', 'creak-2', 'purr', 'chirrup']
 /** Fetched after those, so that nothing is missing when he opens the door. */
-const OUTDOORS: readonly SoundName[] = ['anvil-near', 'anvil-soft', 'step-mud-1', 'step-mud-2', 'step-mud-3', 'step-wet', 'bellows-big', 'quench', 'leaves', 'well-1', 'well-2', 'rain-stone', 'eaves']
+const OUTDOORS: readonly SoundName[] = ['anvil-near', 'anvil-soft', 'step-mud-1', 'step-mud-2', 'step-mud-3', 'step-wet', 'bellows-big', 'quench', 'leaves', 'well-1', 'well-2', 'rain-stone', 'eaves', 'snip']
 
 /** A step in the square: his own, or the heavier one of Bram. */
 function stepOutside(x: number, z: number, hard: number, rate: number): void {
@@ -106,6 +109,20 @@ function answer(what: Pulse): void {
       return stepOutside(people.elsa.x, people.elsa.z, 0.2, 1.22)
     case 'martaStep':
       return stepOutside(people.marta.x, people.marta.z, 0.4, 1.02)
+    case 'tobiasStep':
+      return stepOutside(people.tobias.x, people.tobias.z, 0.45, 1.06)
+    case 'rowanStep':
+      return stepOutside(people.rowan.x, people.rowan.z, 0.22, 1.2)
+    case 'tobiasDoor':
+    case 'rowanDoor':
+      return void shot('door-open', { at: DOORS_EAST[what], side: 'out', gain: 0.4, rate: around(1.08) })
+    // Glass that is knocked off the pipe, his breath in it, and her shears.
+    case 'clink':
+      return void shot('glass', { at: [GLASS.lehr.x, GLASS.lehr.top, GLASS.lehr.z], side: 'out', near: 1.6, gain: 0.55, rate: around(1.25) })
+    case 'puff':
+      return void shot('bellows', { at: [people.tobias.x, 1.5, people.tobias.z], side: 'out', near: 1.1, gain: 0.2, rate: around(1.5), dull: 1500 })
+    case 'snip':
+      return void shot('snip', { at: [CLOTH.table.x, CLOTH.table.top, people.rowan.z], side: 'out', near: 1.4, gain: 0.42, rate: around(1, 0.09) })
     case 'elsaDoor':
     case 'innDoor': {
       const [at, rate]: [Place, number] = what === 'innDoor' ? [INN_DOOR, 0.92] : [ELSA_DOOR, 1.14]
@@ -209,6 +226,7 @@ export function Sounds() {
       voices: new Loop('voices', { at: VILLAGE, near: 3 }),
       // The square.
       forge: new Loop('fire', { at: COALS, side: 'out', near: 1.7, dull: 2600 }),
+      furnace: new Loop('fire', { at: FURNACE, side: 'out', near: 1.5, dull: 1500 }),
       stones: new Loop('rain-stone', { bus: 'weather', side: 'out' }),
       eavesHome: new Loop('eaves', { bus: 'weather', side: 'out', at: [-1.2, 0.1, 4.5], near: 1.5 }),
       eavesSmithy: new Loop('eaves', { bus: 'weather', side: 'out', at: [-2.7, 0.1, 12.4], near: 1.5 }),
@@ -325,6 +343,7 @@ export function Sounds() {
     loops.voices.set(d, heard * outdoors * between(8, 19) * both(0.85, 3.6), dt, { at: between3(VILLAGE, DOWN_THERE) })
     // His fire: a low murmur, and a roar as long as the bellows blow.
     loops.forge.set(d, hushed * forgeAt(hour) * (0.85 + smith.blown * 1.1), dt, { rate: 0.74 + smith.blown * 0.14, dull: 1500 + smith.blown * 2600 })
+    loops.furnace.set(d, hushed * airNow.furnace * 0.7, dt, { rate: 0.6 })
     if (out > 0.5) {
       // Far down in the well a drop falls. In the wind its rope and the signs over the doors complain.
       if ((life.drop -= dt) < 0) {

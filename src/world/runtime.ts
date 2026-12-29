@@ -80,8 +80,8 @@ export const people: Record<'bram' | 'elsa' | 'marta' | 'tobias' | 'rowan', Wher
   bram: { x: 0, z: 0, yaw: 0, indoors: true, sits: false, tall: 1.61 },
   elsa: { x: 0, z: 0, yaw: 0, indoors: true, sits: false, tall: 1.57 },
   marta: { x: 0, z: 0, yaw: 0, indoors: true, sits: false, tall: 1.53 },
-  tobias: { x: 0, z: 0, yaw: 0, indoors: true, sits: false, tall: 1.72 },
-  rowan: { x: 0, z: 0, yaw: 0, indoors: true, sits: false, tall: 1.58 },
+  tobias: { x: 0, z: 0, yaw: 0, indoors: true, sits: false, tall: 1.71 },
+  rowan: { x: 0, z: 0, yaw: 0, indoors: true, sits: false, tall: 1.51 },
 }
 export const { bram } = people
 

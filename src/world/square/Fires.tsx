@@ -7,7 +7,7 @@ import { CARD, cloudy } from '../fx/noise'
 import { wind } from '../sky/wind'
 import { airNow } from './air'
 import { openAir } from './outdoor'
-import { CHIMNEYS, LANTERNS, SMITHY } from './plan'
+import { CHIMNEYS, GLASS, LANTERNS, SMITHY } from './plan'
 
 const card = new THREE.PlaneGeometry(1, 1)
 function many(places: readonly (readonly number[])[], extra: readonly (readonly number[])[]): THREE.InstancedBufferGeometry {
@@ -21,25 +21,25 @@ function many(places: readonly (readonly number[])[], extra: readonly (readonly 
   return g
 }
 
-/** One card for each lantern: the flame in the middle, and round it a glow that grows in mist and rain. The last one is the forge. */
+/** One card for each lantern: the flame in the middle, and round it a glow that grows in mist and rain. The last two are the forge and the furnace. */
 export function Lamps() {
   const { geometry, material } = useMemo(() => {
-    const at = [...LANTERNS.map(([x, y, z]) => [x, y - 0.02, z]), [SMITHY.coals.x + 0.1, SMITHY.coals.y + 0.16, SMITHY.coals.z]]
+    const at = [...LANTERNS.map(([x, y, z]) => [x, y - 0.02, z]), [SMITHY.coals.x + 0.1, SMITHY.coals.y + 0.16, SMITHY.coals.z], [GLASS.furnace.mouth.x - 0.05, GLASS.furnace.mouth.y, GLASS.furnace.mouth.z]]
     return {
-      geometry: many(at, at.map((_, i) => (i === at.length - 1 ? [3.4, 1, i, 0] : [1.7, 0, i, 0]))),
+      geometry: many(at, at.map((_, i) => (i === at.length - 1 ? [2.6, 1, i, 1] : i === at.length - 2 ? [3.4, 1, i, 0] : [1.7, 0, i, 0]))),
       material: new THREE.ShaderMaterial({
-        uniforms: { power: { value: 0 }, forge: { value: 0 }, damp: { value: 0 }, time: { value: 0 } },
+        uniforms: { power: { value: 0 }, forge: { value: 0 }, furnace: { value: 0 }, damp: { value: 0 }, time: { value: 0 } },
         vertexShader: `attribute vec3 place; attribute vec4 extra; varying vec2 v; varying vec4 vExtra; ${CARD}
           void main() { v = uv - 0.5; vExtra = extra; gl_Position = card(place, position.xy, vec2(extra.x), 0.0, false); gl_Position.z -= 0.0006 * gl_Position.w; }`,
         fragmentShader: /* glsl */ `
-          uniform float power, forge, damp, time; varying vec2 v; varying vec4 vExtra;
+          uniform float power, forge, furnace, damp, time; varying vec2 v; varying vec4 vExtra;
           void main() {
             float own = vExtra.z * 7.0, breath = 1.0 + 0.10 * sin(time * 7.0 + own) + 0.06 * sin(time * 16.0 + own * 2.0), r = length(v) * 2.0, soft = max(1.0 - r, 0.0);
             float halo = soft * soft * soft * (0.030 + damp * 0.16);
             // A candle flame: narrow, drawn upward, and never quite straight.
             vec2 f = v * vExtra.x; f.x += sin(time * 3.0 + own) * 0.006 * smoothstep(0.0, 0.06, f.y);
             float flame = smoothstep(1.0, 0.25, length(vec2(f.x / 0.011, (f.y + 0.004) / (f.y > 0.0 ? 0.034 : 0.012)))) * (1.0 - vExtra.y);
-            vec3 c = mix(vec3(1.0, 0.50, 0.18), vec3(1.0, 0.27, 0.05), vExtra.y) * halo * breath * (vExtra.y > 0.5 ? forge * 1.5 : power) + vec3(1.0, 0.62, 0.25) * flame * 7.0 * power * breath;
+            vec3 c = mix(vec3(1.0, 0.50, 0.18), vec3(1.0, 0.27, 0.05), vExtra.y) * halo * breath * (vExtra.w > 0.5 ? furnace * 1.3 : vExtra.y > 0.5 ? forge * 1.5 : power) + vec3(1.0, 0.62, 0.25) * flame * 7.0 * power * breath;
             gl_FragColor = vec4(c, 1.0);
           }`,
         transparent: true,
@@ -52,6 +52,7 @@ export function Lamps() {
     const u = material.uniforms
     u.power!.value = airNow.lamps
     u.forge!.value = airNow.forge
+    u.furnace!.value = airNow.furnace
     u.damp!.value = Math.min(1, openAir.mist.value * 0.8 + openAir.raining.value * 0.6)
     u.time!.value = clock.elapsedTime
   })
@@ -63,6 +64,8 @@ function strength(i: number, hour: number): number {
   const { of } = CHIMNEYS[i]!
   if (of === 'home') return Math.min(1, 0.22 + useGame.getState().brewery.cauldron.fire * 0.7)
   if (of === 'smithy') return 0.15 + airNow.forge * 0.85
+  // His furnace burns day and night.
+  if (of === 'glassblower') return 0.2 + airNow.furnace * 0.6
   const meal = Math.exp(-(((hour - 7.5) / 1.6) ** 2)) + Math.exp(-(((hour - 12.5) / 1.5) ** 2)) + Math.exp(-(((hour - 18.8) / 2) ** 2))
   return Math.min(1, 0.16 + meal * 0.7)
 }

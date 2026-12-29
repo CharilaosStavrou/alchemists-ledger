@@ -8,7 +8,7 @@ import type { Air } from '../../../sim/weather'
 import { type Around, type Life, liveOn, type Mind, settleIn } from '../day'
 import { CLOTH, houseOf } from '../plan'
 
-export type Busy = 'cut' | 'sew' | 'pegs' | 'shelve' | 'stitch' | 'serve' | 'away'
+export type Busy = 'cut' | 'sew' | 'pegs' | 'shelve' | 'stitch' | 'wind' | 'serve' | 'away'
 export type SpotName = 'table' | 'seat' | 'front' | 'line' | 'lane' | 'corner' | 'pass' | 'step' | 'hall' | 'shelf' | 'room'
 type Duty = 'fine' | 'rough' | 'bench' | 'lamp' | 'away'
 export type RowanMind = Mind<Busy, SpotName>
@@ -35,7 +35,7 @@ export const ROWAN: Life<Busy, SpotName, Duty> = {
     table: { x: table.x + table.w + 0.3, z: table.z + 0.12, yaw: WEST },
     seat: { x: seat.x - 0.04, z: seat.z - 0.27, yaw: WEST },
     front: { x: 12.62, z: seat.z - 0.3 },
-    line: { x: line.x - 0.62, z: (line.z0 + line.z1) / 2 - 0.02, yaw: EAST },
+    line: { x: line.x - 0.36, z: (line.z0 + line.z1) / 2 - 0.02, yaw: EAST },
     lane: { x: 14.2, z: 12.75 },
     corner: { x: 12.5, z: 13.45 },
     /** Round the yellow coat on its stand. */
@@ -46,18 +46,18 @@ export const ROWAN: Life<Busy, SpotName, Duty> = {
     room: { x: 16.2, z: 19, yaw: EAST },
   },
   ways: [['room', 'hall'], ['hall', 'step'], ['hall', 'table'], ['table', 'shelf'], ['step', 'front'], ['front', 'seat'], ['step', 'pass'], ['pass', 'corner'], ['corner', 'lane'], ['lane', 'line']],
-  place: { cut: 'table', sew: 'seat', pegs: 'line', shelve: 'shelf', stitch: 'table', serve: 'table', away: 'room' },
+  place: { cut: 'table', sew: 'seat', pegs: 'line', shelve: 'shelf', stitch: 'table', wind: 'seat', serve: 'table', away: 'room' },
   round: {
     fine: [['cut', 13], ['shelve', 6.5], ['sew', 17], ['pegs', 10], ['cut', 10], ['sew', 14]],
     rough: [['cut', 13], ['stitch', 13], ['shelve', 6.5]],
-    bench: [['sew', 60]],
+    bench: [['wind', 60]],
     lamp: [['stitch', 24], ['shelve', 6.5]],
     away: [['away', 60]],
   },
   duty: dutyOf,
   walk: H.walk,
   inside: ['away'],
-  sits: ['sew'],
+  sits: ['sew', 'wind'],
   serves: { busy: 'serve', zone: { x0: 11.9, x1: 13.4, z0: opening.z0 - 0.1, z1: opening.z1 + 0.1 } },
 }
 export const placeRowan = (hour: number, air: Air, together = false): RowanMind => settleIn(ROWAN, hour, air, together)

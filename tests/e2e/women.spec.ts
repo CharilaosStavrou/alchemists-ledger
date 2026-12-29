@@ -179,13 +179,13 @@ test('at night the inn is open longer than the house of Elsa', async ({ page }) 
     return [people.elsa!.indoors]
   })
   await expect.poll(people).toEqual([true])
-  expect(await page.evaluate(() => (window as unknown as { ledger: { women: Record<string, { mind: { busy: string } }> } }).ledger.neighbours.marta!.mind.busy)).not.toBe('away')
+  expect(await page.evaluate(() => (window as unknown as { ledger: { neighbours: Record<string, { mind: { busy: string } }> } }).ledger.neighbours.marta!.mind.busy)).not.toBe('away')
 })
 
 type Sides = Record<'l' | 'r', number | null>
 interface Ledger {
   useGame: { getState(): { squareReady: boolean }; setState(change: (s: { world: object }) => object): void }
-  women: Record<string, { mind: Record<string, unknown>; miss: Sides; bend: Sides }>
+  neighbours: Record<string, { mind: Record<string, unknown>; miss: Sides; bend: Sides }>
   HERS: Record<string, Record<string, { x: number; z: number; yaw?: number }>>
 }
 /** What each of them does with her hands, where, and the moments at which to look, in seconds. */

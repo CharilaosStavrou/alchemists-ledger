@@ -3,7 +3,8 @@
  *  - `?time=night&weather=storm` holds that hour and that weather. `time` is a part of the day or an hour, such as 17.5.
  *  - `?run=60` lets the clock run, sixty times as fast. Without it time stands still, so two measurements can be compared.
  *  - `?place=smithy` stands outside at the forge, `?place=door` outside before his own door, `?place=well`, `?place=road` and `?place=across` elsewhere
- *    in the square, `?place=elsa` and `?place=garden` before her house, `?place=inn` and `?place=tables` before Marta's.
+ *    in the square, `?place=elsa` and `?place=garden` before her house, `?place=inn` and `?place=tables` before Marta's, `?place=glass` and
+ *    `?place=swan` before Tobias's, `?place=cloth` and `?place=bench` before Rowan's, `?place=lane` between them and `?place=east` before both.
  *  - `?corner` stands in front of the lit hearth, `?stand=cauldron` at a station, and `?heavy` where the big window
  *    and the hearth are in view together, which is the most a graphics card gets to draw.
  *  - `?level=5&coins=200&run=1` begins with that level and that much silver, on the morning after the letters came. `&things=all` puts everything
@@ -51,6 +52,12 @@ const OUTSIDE = {
   inn: { x: 8.6, z: 15.4, yaw: Math.PI - 0.1 },
   tables: { x: 9.2, z: 18.4, yaw: Math.PI - 0.6 },
   across: { x: 9.4, z: 20.2, yaw: 0.35 },
+  glass: { x: 11.3, z: 9.9, yaw: -Math.PI / 2 + 0.16 },
+  swan: { x: 12.3, z: 7.4, yaw: -1.0 },
+  cloth: { x: 11.0, z: 15.9, yaw: -Math.PI / 2 },
+  bench: { x: 11.4, z: 18.6, yaw: -Math.PI / 2 - 0.3 },
+  lane: { x: 11.4, z: 12.5, yaw: -Math.PI / 2 + 0.04 },
+  east: { x: 6.6, z: 13.2, yaw: -Math.PI / 2 + 0.1 },
 }
 const out = asked.get('place')
 const place = out && out in OUTSIDE ? (out as keyof typeof OUTSIDE) : null

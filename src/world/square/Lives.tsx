@@ -20,7 +20,7 @@ export function Lives() {
       const door = moveOn(who, Math.min(frame, 0.1), { ...around, talks: outside && talk?.who === who })
       if (door && outside && !rest) pulse(DOOR[who])
       const m = neighbours[who].mind!
-      Object.assign(people[who], { x: m.x, z: m.z, yaw: m.yaw, indoors: m.indoors, sits: ['sit', 'sew', 'wool'].includes(m.busy) && !m.going })
+      Object.assign(people[who], { x: m.x, z: m.z, yaw: m.yaw, indoors: m.indoors, sits: ['sit', 'sew', 'wind', 'wool'].includes(m.busy) && !m.going })
     }
   })
   return null

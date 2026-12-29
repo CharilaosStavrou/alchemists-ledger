@@ -27,6 +27,8 @@ export interface Village {
   smith: GLTF
   elsa: GLTF
   marta: GLTF
+  tobias: GLTF
+  rowan: GLTF
   /** The square seen from its middle, for puddles: red forge, green sky, blue lamps, and alpha where there is no sky. */
   round: THREE.Texture
   /** Names of the pictures that only the square needs. */
@@ -40,7 +42,7 @@ export const VILLAGE_BYTES = Object.values(OUTSIDE).reduce((a, b) => a + b, 0)
 export const DOWNLOAD_BYTES = Object.values(FIRST).reduce((a, b) => a + b, 0)
 
 /** Surfaces repeat over walls and floors. Sheets, where each thing has its own corner, do not. */
-const SHEETS = new Set(['props', 'props2', 'furniture', 'herbs', 'paper', 'skin', 'hair', 'eye', 'robe', 'room', 'fire', 'web', 'stain', 'dusk', 'sawn', 'rug', 'apron', 'ledger', 'page', 'fur', 'greens', 'sign', 'smithskin', 'smithhair', 'smithhide', 'smitheye', 'elsaskin', 'elsaeye', 'martaskin', 'martaeye', 'womanhair', 'village'])
+const SHEETS = new Set(['props', 'props2', 'furniture', 'herbs', 'paper', 'skin', 'hair', 'eye', 'robe', 'room', 'fire', 'web', 'stain', 'dusk', 'sawn', 'rug', 'apron', 'ledger', 'page', 'fur', 'greens', 'sign', 'smithskin', 'smithhair', 'smithhide', 'smitheye', 'elsaskin', 'elsaeye', 'martaskin', 'martaeye', 'tobiasskin', 'tobiaseye', 'rowanskin', 'rowaneye', 'womanhair', 'village'])
 
 async function fetchAll(list: Record<string, number>, report: (share: number) => void): Promise<Map<string, ArrayBuffer>> {
   let arrived = 0
@@ -122,7 +124,7 @@ async function load(gl: THREE.WebGLRenderer): Promise<Art> {
 }
 
 /** Corners of pictures that repeat are stored as fractions of the largest, see art/pack.mjs. Here they get their size back. */
-function widen(scene: THREE.Object3D): void {
+export function widen(scene: THREE.Object3D): void {
   const done = new Set<THREE.BufferAttribute>()
   scene.traverse((o) => {
     const tile = o.userData.tile as number | undefined
@@ -141,6 +143,8 @@ function widen(scene: THREE.Object3D): void {
   })
 }
 
+/** Everybody who lives there, each in a file of their own. */
+const PEOPLE = ['smith', 'elsa', 'marta', 'tobias', 'rowan'] as const
 let village: Promise<void> | null = null
 
 /** Fetches the square. It is unpacked piece by piece, so that the game goes on smoothly meanwhile. Can be asked again after a failure. */
@@ -162,8 +166,8 @@ export function loadVillage(gl: THREE.WebGLRenderer): Promise<void> {
     ktx.dispose()
     const square = await gltf.parseAsync(await opened(data.get('village/village.glb.gz')!), '')
     await frame()
-    const people = {} as Record<'smith' | 'elsa' | 'marta', GLTF>
-    for (const who of ['smith', 'elsa', 'marta'] as const) {
+    const people = {} as Record<(typeof PEOPLE)[number], GLTF>
+    for (const who of PEOPLE) {
       people[who] = await gltf.parseAsync(await opened(data.get(`village/${who}.glb.gz`)!), '')
       await frame()
     }

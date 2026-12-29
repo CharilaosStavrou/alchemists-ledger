@@ -61,6 +61,7 @@ const solid: Obstacle[] = [
   box('Rowan', rowan.x0, rowan.x1, rowan.z0, rowan.z1, rowan.ridge),
   box('table with cloth', CLOTH.table.x - CLOTH.table.w - 0.06, rowan.x0, CLOTH.opening.z0, CLOTH.opening.z1, CLOTH.table.top),
   box('bench of Rowan', CLOTH.seat.x - 0.18, rowan.x0, CLOTH.seat.z - CLOTH.seat.w - 0.08, CLOTH.seat.z + CLOTH.seat.w + 0.08, CLOTH.seat.top),
+  box('step below the line', CLOTH.step.x - CLOTH.step.d, CLOTH.step.x + CLOTH.step.d, CLOTH.step.z - CLOTH.step.w, CLOTH.step.z + CLOTH.step.w, CLOTH.step.high),
   box('basket on the street', 15.08, 15.6, 13.08, 13.52, 0.4),
   box('tub and basket', 13.4, 14, rowan.z1, inn.z0, 0.4),
 ]

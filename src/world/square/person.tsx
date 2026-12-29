@@ -89,6 +89,8 @@ export interface Wardrobe {
   small: RegExp
   /** How much of the sky arrives where they stand. */
   shelter: THREE.IUniform<number>
+  /** Things that are put on later. */
+  extra?: { parts: RegExp; worn: { value: boolean } }
 }
 
 /** From this many metres on nobody can count the stitches, and the simple body will do. A little nearer it becomes the fine one again. */
@@ -101,7 +103,7 @@ const SHADED = 4.6
 const SOFT = 4.4
 /** And from here on, what is smaller than a finger is not drawn at all. */
 const TINY = 11
-const TRIFLES = /lacing|iron|coil|buckle/
+const TRIFLES = /lacing|iron|coil|buckle|brass|pins|lenses|rag/
 /** Not even at the distance at which the simple body takes over. */
 const UNSEEN = /lashes|teeth/
 /** The same shape without the smile, the frown and the rest. From afar nobody sees them, and every one of them costs time at every point. */
@@ -122,22 +124,25 @@ export interface Clothes {
 }
 
 /** Dresses somebody for this level. */
-export function useClothes(gltf: GLTF, level: Level, { paint, hair, small, shelter }: Wardrobe): Clothes {
+export function useClothes(gltf: GLTF, level: Level, { paint, hair, small, shelter, extra }: Wardrobe): Clothes {
   const worn = useMemo(() => meshesOf<THREE.SkinnedMesh>(gltf.scene, level), [gltf, level])
   const paints = useMemo(() => worn.map(({ name }) => movingMaterial(paint[name]![0], level, { ...paint[name]![1], ...(level === 'low' && name === hair.part ? hair.low : {}) }, undefined, true, undefined, shelter)), [worn, level, paint, hair, shelter])
-  const sets = useRef({ fine: [] as THREE.Object3D[], plain: [] as THREE.Object3D[], trifles: [] as THREE.Object3D[], shades: [] as THREE.Object3D[], soft: [] as THREE.Object3D[], near: true })
+  const sets = useRef({ fine: [] as THREE.Object3D[], plain: [] as THREE.Object3D[], trifles: [] as THREE.Object3D[], shades: [] as THREE.Object3D[], soft: [] as THREE.Object3D[], extras: [] as THREE.Object3D[], near: true })
   useEffect(() => {
-    for (const l of ['high', 'low'] as const) for (const { mesh } of meshesOf<THREE.SkinnedMesh>(gltf.scene, l)) mesh.visible = false
+    // All three bodies are in the file. What this level does not wear must not shine through what it does.
+    for (const l of ['high', 'low', 'far'] as const) for (const { mesh } of meshesOf<THREE.SkinnedMesh>(gltf.scene, l)) mesh.visible = false
     const fine: THREE.Object3D[] = []
     const plain: THREE.Object3D[] = []
     const shades: THREE.Object3D[] = []
     const trifles: THREE.Object3D[] = []
     const soft: THREE.Object3D[] = []
-    sets.current = { fine, plain, trifles, shades, soft, near: true }
+    const extras: THREE.Object3D[] = []
+    sets.current = { fine, plain, trifles, shades, soft, extras, near: true }
     worn.forEach(({ name, mesh }, i) => {
-      Object.assign(mesh, { material: paints[i]!, visible: true, castShadow: false, receiveShadow: false, frustumCulled: false, renderOrder: name === 'body/lashes' ? 1 : -8 })
+      Object.assign(mesh, { material: paints[i]!, visible: true, castShadow: false, receiveShadow: false, frustumCulled: false, renderOrder: name === 'body/lashes' || name === 'outfit/lenses' ? 1 : -8 })
       mesh.layers.disable(BLOCKS)
       fine.push(mesh)
+      if (extra?.parts.test(name)) extras.push(mesh)
       if (UNSEEN.test(name)) soft.push(mesh)
     })
     const thick = worn.find(({ name }) => name === hair.part)!.mesh
@@ -153,7 +158,6 @@ export function useClothes(gltf: GLTF, level: Level, { paint, hair, small, shelt
     if (level !== 'low') {
       // The same clothes on a body that is made for being seen across the square, see art/afar.mjs.
       const afar = new Map(meshesOf<THREE.SkinnedMesh>(gltf.scene, 'far').map((f) => [f.name, f.mesh]))
-      for (const f of afar.values()) f.visible = false
       for (const { name, mesh } of meshesOf<THREE.SkinnedMesh>(gltf.scene, 'low')) {
         const i = worn.findIndex((w) => w.name === name)
         if (i >= 0 && !UNSEEN.test(name)) {
@@ -166,6 +170,7 @@ export function useClothes(gltf: GLTF, level: Level, { paint, hair, small, shelt
           mesh.parent!.add(twin)
           plain.push(twin)
           if (TRIFLES.test(name)) trifles.push(twin)
+          if (extra?.parts.test(name)) extras.push(twin)
         }
         if (small.test(name)) continue
         shades.push(mesh)
@@ -180,7 +185,7 @@ export function useClothes(gltf: GLTF, level: Level, { paint, hair, small, shelt
       for (const twin of plain) twin.removeFromParent()
       ;(thin.material as THREE.Material).dispose()
     }
-  }, [gltf, worn, paints, level, hair, small, shelter])
+  }, [gltf, worn, paints, level, hair, small, shelter, extra])
   const faces = useMemo(() => worn.filter(({ mesh }) => mesh.morphTargetDictionary).map(({ mesh }) => mesh), [worn])
   const show = useMemo(
     () => (camera: THREE.Camera, x: number, z: number, toPlayer: number) => {
@@ -197,6 +202,7 @@ export function useClothes(gltf: GLTF, level: Level, { paint, hair, small, shelt
       for (const o of s.plain) o.visible = seen && !s.near
       if (far > SOFT) for (const o of s.soft) o.visible = false
       if (far > TINY) for (const o of s.trifles) o.visible = false
+      if (extra && !extra.worn.value) for (const o of s.extras) o.visible = false
       const shaded = toPlayer < SHADED
       for (const o of s.shades) o.visible = shaded
       return seen || shaded
@@ -324,9 +330,11 @@ export interface Mood {
   squint: number
   /** How far the mouth opens by itself, for a laugh. */
   open?: number
+  /** How far the lips are pushed out, to blow. */
+  round?: number
 }
 /** Lids, mouth and brows. */
-export function express(h: Head, faces: readonly THREE.SkinnedMesh[], { speaks, smile, raise, frown, squint, open = 0 }: Mood, dt: number): void {
+export function express(h: Head, faces: readonly THREE.SkinnedMesh[], { speaks, smile, raise, frown, squint, open = 0, round = 0 }: Mood, dt: number): void {
   h.blinkIn -= dt
   h.blink += dt
   if (h.blinkIn < 0) {
@@ -337,7 +345,7 @@ export function express(h: Head, faces: readonly THREE.SkinnedMesh[], { speaks, 
   const f = h.face
   const chat = speaks ? Math.max(0, Math.sin(h.said * 11.3) * 0.5 + Math.sin(h.said * 17.9 + 0.7) * 0.35 + 0.25) * smooth(h.said, 0, 0.15) * (1 - smooth(h.said, 2.3, 2.85)) : 0
   f.open = damp(f.open, Math.max(open, Math.min(0.62, chat * 0.62)), 26, dt)
-  f.round = damp(f.round, speaks ? Math.max(0, Math.sin(h.said * 7.1 + 1.3)) * 0.30 : 0, 16, dt)
+  f.round = damp(f.round, speaks ? Math.max(0, Math.sin(h.said * 7.1 + 1.3)) * 0.30 : round, 16, dt)
   f.smile = damp(f.smile, smile, 3, dt)
   f.raise = damp(f.raise, raise, 7, dt)
   f.frown = damp(f.frown, frown, 4, dt)

@@ -79,9 +79,9 @@ const tree = ({ x, z, r: size }) => {
 }
 const note = (x, z, words, tx, tz) => `<path d="${wobbly([[px(x), py(z)], [px(tx), py(tz)]], 1)}" stroke="#7a1f14" stroke-width="2" fill="none"/><circle cx="${px(tx)}" cy="${py(tz)}" r="4.5" fill="#7a1f14"/><g font-size="19" fill="#7a1f14" text-anchor="middle" paint-order="stroke" stroke="#f0e0b8" stroke-width="6" stroke-linejoin="round">${words.map((w, i) => `<text x="${px(x)}" y="${py(z) - 8 - (words.length - 1 - i) * 21}">${w}</text>`).join('')}</g>`
 
-/** What is open: along the houses, and along the ropes of the paviours. */
-const [doors, paving] = ['doors', 'paving'].map((why) => ROPES.find((rope) => rope.why === why).line)
-const open = [[-9.4, 3.5], [7.0, 3.5], [13.3, 3.4], ...doors, [13.35, 22], [6, 22], ...paving, [-3.4, 16.6], [-10.9, 16.6], [-10.9, 8.8], [-9.4, 8.4]]
+/** What is open: along the houses, under the cloth in the lane, and along the ropes of the paviours. */
+const paving = ROPES.find((rope) => rope.why === 'paving').line
+const open = [[-9.4, 3.5], [7.0, 3.5], [13.35, 3.4], [13.35, 11.1], [15.9, 11.1], [15.9, 14.1], [13.35, 14.1], [13.35, 22], [6, 22], ...paving, [-3.4, 16.6], [-10.9, 16.6], [-10.9, 8.8], [-9.4, 8.4]]
 const outline = `M${open.map(([x, z]) => `${px(x)} ${py(z)}`).join(' L')} Z`
 
 const home = HOUSES[0].door

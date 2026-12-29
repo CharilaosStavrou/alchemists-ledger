@@ -19,6 +19,8 @@ import { Rain } from './Rain'
 import { cellAt, inSight, numberOf } from './sight'
 import { Smithy } from './Smithy'
 import { Neighbour } from './Neighbour'
+import { NEIGHBOURS } from './neighbours'
+import { Shops } from './Shops'
 
 const base = (name: string) => name.split(/[@#]/)[0]!
 /**
@@ -203,8 +205,10 @@ export function Square({ shown }: { shown: boolean }) {
       <Smithy shown={shown} />
       <Bram shown={shown} />
       <FrontDoors />
-      <Neighbour who="elsa" shown={shown} />
-      <Neighbour who="marta" shown={shown} />
+      <Shops />
+      {NEIGHBOURS.map((who) => (
+        <Neighbour key={who} who={who} shown={shown} />
+      ))}
       <Lamps />
       <Smoke count={level === 'low' ? 5 : 11} />
       <Rain level={level} />

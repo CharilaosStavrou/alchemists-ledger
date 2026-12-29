@@ -37,7 +37,7 @@ export const TOBIAS: Life<Busy, SpotName, Duty> = {
     /** The pipe is as long as his arm and leg together. So far away he stands, and still it is too hot. */
     mouth: { x: furnace.mouth.x - 1.02, z: furnace.mouth.z + 0.2, yaw: EAST },
     middle: { x: 14.86, z: 8.82, yaw: SOUTH - 0.62 },
-    marver: { x: marver.x + 0.1, z: marver.z - marver.d - 0.36, yaw: SOUTH },
+    marver: { x: marver.x + 0.1, z: marver.z - marver.d - 0.30, yaw: SOUTH },
     lehr: { x: lehr.x - 0.08, z: lehr.z - lehr.d - 0.34, yaw: SOUTH },
     window: { x: swan.x + 0.78, z: swan.z + 0.18, yaw: WEST - 0.16 },
     counter: { ...talks, yaw: WEST },

@@ -45,6 +45,8 @@ const STEP = 1 / 60
 /** So far from the leg lies the middle of the cloth: its own thickness, and the folds. */
 const AIR = 0.028
 const FLOOR = 0.025
+/** Metres per second. The hem of somebody who walks is slower than that. */
+const FAST = 2.4
 
 export function newSkirt(shape: SkirtShape, rest: ArrayLike<number>): Skirt {
   const n = shape.columns * (shape.rows + 1)
@@ -59,6 +61,51 @@ export function newSkirt(shape: SkirtShape, rest: ArrayLike<number>): Skirt {
       s.wide[i] = between(i, ((c + 1) % shape.columns) * deep + k)
     }
   return s
+}
+
+const SMOOTH = (v: number, from: number, to: number): number => { const t = Math.max(0, Math.min(1, (v - from) / (to - from))); return t * t * (3 - 2 * t) }
+/** The line behind her calves, along which the back of her skirt hangs down. What lies behind that line lies on the bench. */
+export function benchUnder(shape: SkirtShape, [l, r]: Around['legs'], y: number, yaw: number): NonNullable<Around['seat']> {
+  const ahead = [-Math.sin(yaw), -Math.cos(yaw)] as const
+  const back = shape.calf + AIR + 0.02
+  // Where the calves are farther back, the cloth is as well: a foot may be drawn in under the bench.
+  const at = [l, r].map((leg) => [(leg[3]! + leg[6]!) / 2, (leg[5]! + leg[8]!) / 2] as const)
+  const [x, z] = [(at[0]![0] + at[1]![0]) / 2, (at[0]![1] + at[1]![1]) / 2]
+  return { y, x: x - ahead[0] * back, z: z - ahead[1] * back, ahead }
+}
+/**
+ * Where a line of the cloth lies when she sits, written into `goal` as x y z of every point. What hung before her lies over her thighs and
+ * comes down in front of her shins. What hung behind her she sits on: it comes forward on the bench, and hangs down before its edge.
+ */
+export function seated(s: Skirt, a: Around, seat: NonNullable<Around['seat']>, middle: { x: number; z: number }, c: number, goal: Float64Array): void {
+  const { shape, long } = s
+  const deep = shape.rows + 1
+  const [ax, az] = seat.ahead
+  const front = a.out[c * 2]! * ax + a.out[c * 2 + 1]! * az
+  const [bx, by, bz] = [a.band[c * 3]!, a.band[c * 3 + 1]!, a.band[c * 3 + 2]!]
+  const aside = (bx - middle.x) * -az + (bz - middle.z) * ax
+  const [l, r] = a.legs
+  const knee = [(l[3]! + r[3]!) / 2, (l[4]! + r[4]!) / 2 + shape.thigh + 0.034, (l[5]! + r[5]!) / 2] as const
+  // As far ahead as her knees, and a hand's breadth beyond.
+  const beyond = (knee[0] - bx) * ax + (knee[2] - bz) * az + shape.calf + 0.05
+  const over = front >= 0.35
+  const edge = (seat.x - bx) * ax + (seat.z - bz) * az + 0.015
+  const ahead = over ? beyond : edge + (beyond - edge) * SMOOTH(front, -0.6, 0.45)
+  // Two corners: where the line meets the bench, and where it turns down. In front there is only the second.
+  const down = over ? 0 : Math.max(0, by - seat.y - 0.02)
+  const drop = over ? by - knee[1] : 0
+  const along = Math.hypot(ahead, drop)
+  let gone = 0
+  for (let k = 1; k < deep; k++) {
+    gone += long[c * deep + k]!
+    const first = Math.min(down, gone)
+    const share = Math.min(1, Math.max(0, gone - down) / along)
+    const wide = aside * 0.5 * share
+    const i = k * 3
+    goal[i] = bx + ax * ahead * share - az * wide
+    goal[i + 1] = Math.max(FLOOR, by - first - drop * share - Math.max(0, gone - down - along))
+    goal[i + 2] = bz + az * ahead * share + ax * wide
+  }
 }
 
 /** She was put somewhere else: the cloth hangs there as if she had always stood there. */
@@ -99,7 +146,8 @@ function step(s: Skirt, a: Around, h: number): void {
       const pull = [keeps * (1.6 - free) * (a.rest[i]! - at[i]!) + a.wind[0] * free, keeps * (1.6 - free) * (a.rest[i + 1]! - at[i + 1]!) - heavy, keeps * (1.6 - free) * (a.rest[i + 2]! - at[i + 2]!) + a.wind[1] * free]
       for (let d = 0; d < 3; d++) {
         const now = at[i + d]!
-        at[i + d] = now + (now - before[i + d]!) * drag + pull[d]! * h * h
+        // A thigh that comes up fast pushes the cloth, but does not throw it.
+        at[i + d] = now + Math.max(-FAST * h, Math.min(FAST * h, (now - before[i + d]!) * drag)) + pull[d]! * h * h
         before[i + d] = now
       }
     }
@@ -117,10 +165,18 @@ function step(s: Skirt, a: Around, h: number): void {
           halfway(at, i, leg, 0, shape.thigh + AIR, way, k > 1)
           halfway(at, i, leg, 3, shape.calf + AIR, way, k > 1)
         }
-        // What hung before her goes with her knees, and never comes to lie below her.
         if (a.seat && way[0] * a.seat.ahead[0] + way[1] * a.seat.ahead[1] < 0.35) {
           const { y, x, z, ahead } = a.seat
-          if ((at[i]! - x) * ahead[0] + (at[i + 2]! - z) * ahead[1] < 0 && at[i + 1]! < y + 0.012) at[i + 1] = y + 0.012
+          const behind = -((at[i]! - x) * ahead[0] + (at[i + 2]! - z) * ahead[1])
+          const under = y + 0.012 - at[i + 1]!
+          // What is only just inside the bench lies on it. What hangs far below its top hangs before it.
+          if (behind > 0 && under > 0) {
+            if (under < 0.1) at[i + 1] = y + 0.012
+            else {
+              at[i] = at[i]! + ahead[0] * behind
+              at[i + 2] = at[i + 2]! + ahead[1] * behind
+            }
+          }
         }
         if (at[i + 1]! < FLOOR) {
           at[i + 1] = FLOOR
