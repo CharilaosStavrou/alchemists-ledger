@@ -179,7 +179,7 @@ test('at night the inn is open longer than the house of Elsa', async ({ page }) 
     return [people.elsa!.indoors]
   })
   await expect.poll(people).toEqual([true])
-  expect(await page.evaluate(() => (window as unknown as { ledger: { women: Record<string, { mind: { busy: string } }> } }).ledger.women.marta!.mind.busy)).not.toBe('away')
+  expect(await page.evaluate(() => (window as unknown as { ledger: { women: Record<string, { mind: { busy: string } }> } }).ledger.neighbours.marta!.mind.busy)).not.toBe('away')
 })
 
 type Sides = Record<'l' | 'r', number | null>
@@ -206,7 +206,7 @@ test('the hands of Elsa and Marta lie on what they hold, and no wrist is bent li
     for (const since of at) {
       const { miss, bend } = await page.evaluate(
         async ([who, busy, spot, hour, since, before]) => {
-          const { useGame, women, HERS } = (window as unknown as { ledger: Ledger }).ledger
+          const { useGame, neighbours, HERS } = (window as unknown as { ledger: Ledger }).ledger
           useGame.setState((s) => ({ world: { ...s.world, time: 24 + hour } }))
           const { closeUp } = (window as unknown as { ledger: { closeUp: { at: object } } }).ledger
           const p = HERS[who]![spot]!
@@ -214,10 +214,10 @@ test('the hands of Elsa and Marta lie on what they hold, and no wrist is bent li
           for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r))
           // Held at one moment until her arms have come to rest there.
           for (let i = 0; i < 40; i++) {
-            Object.assign(women[who]!.mind, { x: p.x, z: p.z, yaw: p.yaw ?? 0, busy, at: spot, going: false, indoors: false, way: [], since, before })
+            Object.assign(neighbours[who]!.mind, { x: p.x, z: p.z, yaw: p.yaw ?? 0, busy, at: spot, going: false, indoors: false, way: [], since, before })
             await new Promise((r) => requestAnimationFrame(r))
           }
-          return { miss: { ...women[who]!.miss }, bend: { ...women[who]!.bend } }
+          return { miss: { ...neighbours[who]!.miss }, bend: { ...neighbours[who]!.bend } }
         },
         [who, busy, spot, hour, since, before] as const,
       )

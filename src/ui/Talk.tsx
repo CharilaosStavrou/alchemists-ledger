@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { TRADE } from '../data/trade'
 import { t } from '../i18n'
 import { counterOpen, endTalk, forPerson, handOver, lookAtCounter, nextLine, type Talk as TalkState, useGame } from '../state/game'
-import type { LinesOf } from '../world/square/words'
+import type { LineId, LinesOf } from '../world/square/words'
 import { Key } from './icons'
 
 function lineOf({ who, lines, at, gossip }: TalkState): string {
@@ -13,7 +13,7 @@ function lineOf({ who, lines, at, gossip }: TalkState): string {
     const next = gossip!.next && TRADE.letters[gossip!.next]
     return t.marta.gossip(gossip!, next ? t.people[next.who].name : null, next ? t.potions[next.potion].name : null)
   }
-  return who === 'elsa' ? t.elsa[line as LinesOf<'elsa'>] : t.bram[line as LinesOf<'bram'>]
+  return (t[who] as Record<LineId, string>)[line]
 }
 
 export function Talk() {

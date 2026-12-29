@@ -17,6 +17,7 @@ import type { SpotId, StationId } from '../world/layout'
 import type { LinesOf, VillagerId } from '../world/square/words'
 import type { Edge } from '../world/square/walk'
 import { letters, manners, masterpieces, whims, wishes } from './letters'
+import { rowan, tobias } from './east'
 import { elsa, marta } from './village'
 
 type PerPotion = Record<PotionId, string>
@@ -244,6 +245,8 @@ export const en = {
     bram: 'Talk to Bram',
     elsa: 'Talk to Elsa',
     marta: 'Talk to Marta',
+    tobias: 'Talk to Tobias',
+    rowan: 'Talk to Rowan',
   } satisfies Record<SpotId, string>,
 
   notices: {
@@ -254,6 +257,8 @@ export const en = {
     twoMore: 'It lies in the strongbox. Two more bottles, and the boy can take them.',
     bramMore: 'Bram has put it on his shelf, right at the front. He is counting on the rest.',
     elsaMore: 'Elsa has stood it among the herbs, so that it has company until the rest comes.',
+    tobiasMore: 'Tobias has set it down very carefully. He is standing beside it, with both hands round it, in case it falls.',
+    rowanMore: 'Rowan has put it with the buttons, by size. She is waiting for the rest.',
     martaMore: 'Marta has put it behind the bar, where nobody drinks it by mistake. She is looking forward to the rest.',
     chapel: 'The chapel sends its thanks. Tonight somebody will sleep better, and will not know why.',
     workWaits: 'It lies on the table of the judges, under a cloth. They have promised not to look before everything is there.',
@@ -265,7 +270,9 @@ export const en = {
   /** Where the way ends. */
   edges: {
     paving: 'The square is getting new stones. The paviours will be back when the inn runs dry.',
-    doors: 'The old stones are out here, down to the sand. Tobias and Rowan use their back doors until the new ones lie.',
+    cloth: 'Rowan\'s cloth hangs across the street, and it is still wet. Whoever walks through it goes home blue.',
+    wool: 'The vat, the wool, and a hurdle against the goats. There is no way through here.',
+    wood: 'Wood for the furnace, stacked up to Elsa\'s wall. It will be gone in a week, and then there will be more.',
     gate: 'The road goes down into the valley. The gate is shut, so that the sheep stay there.',
     cart: 'A hay cart lost its wheel in the lane. Nobody gets past it today.',
     wall: 'Behind the wall it goes down steeply. The village below looks small from here.',
@@ -275,7 +282,7 @@ export const en = {
     next: 'Go on',
     end: 'Farewell',
     leave: 'Leave',
-    counter: { bram: 'See the counter', elsa: 'Look at the table', marta: 'Honey and wax' } satisfies Record<VillagerId, string>,
+    counter: { bram: 'See the counter', elsa: 'Look at the table', marta: 'Honey and wax', tobias: 'Look at the glass', rowan: 'Try something on' } satisfies Record<VillagerId, string>,
     give: 'Give the bottle',
     back: 'Back to the talk',
   },
@@ -337,6 +344,8 @@ export const en = {
   } satisfies Record<LinesOf<'bram'>, string>,
   elsa,
   marta,
+  tobias,
+  rowan,
 
   hints: {
     readRequests: same('Three letters are waiting on the desk. Go and read them.'),
@@ -849,7 +858,7 @@ export const en = {
   } satisfies Record<RewardId, string> & { plain: string[]; go: string },
 
   counter: {
-    title: { bram: 'On the counter of Bram', elsa: 'On the table of Elsa', marta: 'By the door of the inn' } satisfies Record<VillagerId, string>,
+    title: { bram: 'On the counter of Bram', elsa: 'On the table of Elsa', marta: 'By the door of the inn', tobias: 'On the shelves of Tobias', rowan: 'In the shop of Rowan' } satisfies Record<VillagerId, string>,
     purse: 'In my purse',
     buy: (price: number) => `Buy for ${price}`,
     learn: (price: number) => `Learn it for ${price}`,

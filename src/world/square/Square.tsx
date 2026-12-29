@@ -18,7 +18,7 @@ import { bakeOf, openAir, outdoorMaterial } from './outdoor'
 import { Rain } from './Rain'
 import { cellAt, inSight, numberOf } from './sight'
 import { Smithy } from './Smithy'
-import { Woman } from './Woman'
+import { Neighbour } from './Neighbour'
 
 const base = (name: string) => name.split(/[@#]/)[0]!
 /**
@@ -203,8 +203,8 @@ export function Square({ shown }: { shown: boolean }) {
       <Smithy shown={shown} />
       <Bram shown={shown} />
       <FrontDoors />
-      <Woman who="elsa" shown={shown} />
-      <Woman who="marta" shown={shown} />
+      <Neighbour who="elsa" shown={shown} />
+      <Neighbour who="marta" shown={shown} />
       <Lamps />
       <Smoke count={level === 'low' ? 5 : 11} />
       <Rain level={level} />

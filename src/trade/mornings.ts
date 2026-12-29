@@ -6,15 +6,17 @@
 import { isTaught } from '../data/balance'
 import { LETTER_IDS, PEOPLE, TRADE, type LetterId, type PersonId } from '../data/trade'
 import { dueOf, levelOf } from './levels'
+import { mayCome, TALE } from './tale'
 import { knows, laid, newWork, type Order, type Trade } from './trade'
 
 const M = TRADE.mornings
 const letter = (id: LetterId) => TRADE.letters[id]
+const tells = new Set(TALE)
 
 const pick = (usual: boolean, taught: boolean) =>
-  Object.fromEntries(PEOPLE.map((who) => [who, LETTER_IDS.filter((id) => letter(id).who === who && (letter(id).usual ?? false) === usual && isTaught(letter(id).potion) === taught)])) as Record<PersonId, LetterId[]>
-/** Two threads of a story for everybody: with the three old potions, and with those that he learns from Elsa. */
-const THREADS = [pick(false, false), pick(false, true)] as const
+  Object.fromEntries(PEOPLE.map((who) => [who, LETTER_IDS.filter((id) => letter(id).who === who && !tells.has(id) && (letter(id).usual ?? false) === usual && isTaught(letter(id).potion) === taught)])) as Record<PersonId, LetterId[]>
+/** Two threads of a story for everybody: with the three old potions, and with those that he learns from Elsa. And one that only Tobias and Rowan have, see tale.ts. */
+const THREADS = [Object.fromEntries(PEOPLE.map((who) => [who, TALE.filter((id) => letter(id).who === who)])) as Record<PersonId, LetterId[]>, pick(false, false), pick(false, true)] as const
 const USUAL = PEOPLE.reduce((all, who) => ({ ...all, [who]: [...pick(true, false)[who], ...pick(true, true)[who]] }), {} as Record<PersonId, LetterId[]>)
 /** Somebody may ask for what he cannot make yet, if the letter itself leads him to it. */
 const LEADS = new Set<LetterId>(TRADE.lessons.flatMap((l) => l.after ?? []))
@@ -38,7 +40,7 @@ function drawn(seed: number, day: number, salt: number): number {
 /** What somebody would write next: the next part of each thread, or, when both are told, a short note that has not come for the longest time. */
 function nextOf(t: Trade, who: PersonId, level: number): LetterId[] {
   const may = (id: LetterId) => knows(t, letter(id).potion) || (LEADS.has(id) && level >= leadsFrom(id))
-  const stories = THREADS.flatMap((thread) => thread[who].find((id) => !t.past.includes(id) && !t.open.some((o) => o.id === id)) ?? []).filter(may)
+  const stories = THREADS.flatMap((thread) => thread[who].find((id) => !t.past.includes(id) && !t.open.some((o) => o.id === id) && mayCome(t, id)) ?? []).filter(may)
   if (stories.length > 0) return stories
   const age = (id: LetterId) => t.past.lastIndexOf(id)
   const oldest = USUAL[who].filter(may).reduce<LetterId | null>((best, id) => (best === null || age(id) < age(best) ? id : best), null)
@@ -77,7 +79,7 @@ export function newMorning(t: Trade, day: number): Trade {
         const fresh = Math.max(0, FRESH - past.slice(-FRESH).reverse().findIndex((p) => letter(p).potion === potion)) * (past.slice(-FRESH).some((p) => letter(p).potion === potion) ? 1 : 0)
         const score =
           Math.min(since, 9) + (wrote[who] === undefined ? 20 : 0) + drawn(t.seed, day, PEOPLE.indexOf(who)) * 2.5 - open.filter((o) => letter(o.id).potion === potion).length * 6 - fresh * 0.7 +
-          (!easyLeft && isEasy(id) ? 100 : 0) + (!freeLeft && !isTaught(potion) ? 150 : 0) + (LEADS.has(id) ? 12 : 0) + (t.rumour === id ? 200 : 0)
+          (!easyLeft && isEasy(id) ? 100 : 0) + (!freeLeft && !isTaught(potion) ? 150 : 0) + (LEADS.has(id) ? 12 : 0) + (tells.has(id) ? TRADE.tale.sooner : 0) + (t.rumour === id ? 200 : 0)
         if (!best || score > best.score) best = { id, score }
       }
     if (!best) break

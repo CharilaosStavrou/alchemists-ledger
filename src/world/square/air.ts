@@ -25,7 +25,7 @@ const NIGHT = new THREE.Color(0.0200, 0.0320, 0.0600)
 const lum = (c: THREE.Color): number => c.r * 0.3 + c.g * 0.5 + c.b * 0.2
 
 /** `shade` is how far the eye has got used to the dark under the roof of the smithy, 0 to 1. */
-export const airNow = { exposure: 1, forge: 0, lamps: 0, shade: 0 }
+export const airNow = { exposure: 1, forge: 0, furnace: 0, lamps: 0, shade: 0 }
 /** How bright the sky is drawn: a clear one shines, and a storm hangs low. */
 export const domeNow = { value: 1.12 }
 
@@ -67,6 +67,10 @@ export function setAir(light: Light, world: World, flash: number, time: number, 
   // Beside a bright day the same fire looks weaker.
   const day = smooth(lum(o.skyTop.value), 0.15, 0.9)
   o.forgeLight.value.copy(FORGE).multiplyScalar(1.75 * (1 - 0.68 * day) * airNow.forge * (1 + (flicker(time, 2) - 1) * k * 1.6))
+  // The furnace is never let go out. At night it is only fed enough to keep the glass soft.
+  airNow.furnace = 0.72 + 0.28 * smooth(hour, 6.8, 8) * (1 - smooth(hour, 18.6, 20.5))
+  o.furnace.value = airNow.furnace
+  o.furnaceLight.value.copy(FORGE).multiplyScalar(1.9 * (1 - 0.55 * day) * airNow.furnace * (1 + (flicker(time, 4) - 1) * k * 0.9))
   // In a storm by day somebody lights them as well.
   airNow.lamps = Math.max(smooth(hour, 18.9, 19.7), 1 - smooth(hour, 5.6, 6.3), lamps * 0.8 * smooth(rain, 0.5, 0.9))
   o.lampLight.value.copy(LAMP).multiplyScalar(airNow.lamps * 1.15 * (1 + (flicker(time, 7) - 1) * k * (0.7 + wind.gust)))

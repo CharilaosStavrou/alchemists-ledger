@@ -1,7 +1,7 @@
 /** Where one can walk outside. Every number comes from the plan, so nobody runs into something that is not there. */
 import { DOOR, type Obstacle } from '../layout'
 import type { Area, Rail } from '../navigation'
-import { CART, FENCE, GATE, HERBS, houseOf, INN, LANTERNS, PARAPET, ROPES, SMITHY, TREES, WELL } from './plan'
+import { CART, CLOTH, FENCE, GATE, GLASS, HERBS, houseOf, INN, LANTERNS, PARAPET, ROPES, SMITHY, TREES, WELL } from './plan'
 
 const box = (name: string, x0: number, x1: number, z0: number, z1: number, y1 = 2, y0 = 0): Obstacle => ({ name, x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, y0, y1 })
 const round = (x: number, z: number, r: number): Rail => ({ ax: x, az: z, bx: x, bz: z, r })
@@ -9,7 +9,7 @@ const rail = (ax: number, az: number, bx: number, bz: number, r: number): Rail =
 
 const round_ = (x: number, z: number, r: number, y1: number): Obstacle => box('barrel', x - r, x + r, z - r, z + r, y1)
 
-const [home, smithy, elsa, inn] = [houseOf('home'), houseOf('smithy'), houseOf('herbalist'), houseOf('inn')]
+const [home, smithy, elsa, inn, tobias, rowan] = [houseOf('home'), houseOf('smithy'), houseOf('herbalist'), houseOf('inn'), houseOf('glassblower'), houseOf('tailor')]
 const { porch, table, seat, beds, butt } = HERBS
 const S = SMITHY
 const { shutters } = S
@@ -52,6 +52,17 @@ const solid: Obstacle[] = [
   box('honey', INN.wares.x - INN.wares.w, INN.wares.x + INN.wares.w, INN.wares.z - INN.wares.d, inn.z0, INN.wares.top),
   box('barrels', INN.barrels.x - INN.barrels.w - 0.3, INN.barrels.x + INN.barrels.w + 0.08, INN.barrels.z - 0.52, inn.z0, 1.2),
   box('broom and crates', 12.5, 14.1, 21.6, inn.z0, 0.8),
+  // His counter and her table reach a little out of the wall. Behind them only the two of them walk.
+  box('Tobias', tobias.x0, tobias.x1, tobias.z0, tobias.z1, tobias.ridge),
+  box('counter with glass', GLASS.counter.x - GLASS.counter.d, tobias.x0, GLASS.opening.z0 - 0.05, GLASS.opening.z1 + 0.05, GLASS.counter.top),
+  box('bed below the swan', GLASS.bed.x0, tobias.x0, GLASS.bed.z0, GLASS.bed.z1, 0.5),
+  box('wood for the furnace', GLASS.wood.x - 0.3, GLASS.wood.x + 1, elsa.z1, tobias.z0, GLASS.wood.high),
+  box('crate with bottles', 12.98, tobias.x0, 10.66, 11.06, 0.45),
+  box('Rowan', rowan.x0, rowan.x1, rowan.z0, rowan.z1, rowan.ridge),
+  box('table with cloth', CLOTH.table.x - CLOTH.table.w - 0.06, rowan.x0, CLOTH.opening.z0, CLOTH.opening.z1, CLOTH.table.top),
+  box('bench of Rowan', CLOTH.seat.x - 0.18, rowan.x0, CLOTH.seat.z - CLOTH.seat.w - 0.08, CLOTH.seat.z + CLOTH.seat.w + 0.08, CLOTH.seat.top),
+  box('basket on the street', 15.08, 15.6, 13.08, 13.52, 0.4),
+  box('tub and basket', 13.4, 14, rowan.z1, inn.z0, 0.4),
 ]
 
 const rails: Rail[] = [
@@ -68,6 +79,10 @@ const rails: Rail[] = [
   ...ROPES.flatMap(({ line }) => line.slice(1).map(([x, z], i) => rail(line[i]![0], line[i]![1], x, z, 0.24))),
   round(TREES[0]!.x, TREES[0]!.z, INN.trunk),
   round(butt.x, butt.z, butt.r),
+  ...CLOTH.stands.map((s) => round(s.x, s.z, 0.24)),
+  // Wet cloth hangs across the street, and wool between Rowan's house and the inn.
+  rail(CLOTH.line.x - 0.12, CLOTH.line.z0, CLOTH.line.x - 0.12, CLOTH.line.z1, 0.1),
+  rail(CLOTH.vat.x, CLOTH.vat.z, CLOTH.vat.x, inn.z0, CLOTH.vat.r + 0.04),
   round(8.62, 6.62, 0.1),
   round(8.62, 7.02, 0.17),
 ]
@@ -84,8 +99,15 @@ const tall = solid.filter((o) => o.y1 > 1.2 && !o.name.startsWith('post'))
 /** What nobody can look through: houses, and the closed sides of the smithy. A little smaller than they are, so that no edge is counted twice. */
 const within = (o: Obstacle): Obstacle => ({ ...o, w: o.w - 0.24, d: o.d - 0.24, y1: o.y1 - 0.3 })
 export const WALLS: readonly Obstacle[] = [
-  ...[home, elsa, inn, houseOf('library')].map((h) => within(box(h.id, h.x0, h.x1, h.z0, h.z1, h.eaves))),
+  ...[home, elsa, inn, houseOf('library'), houseOf('church')].map((h) => within(box(h.id, h.x0, h.x1, h.z0, h.z1, h.eaves))),
   ...solid.filter((o) => ['back wall', 'south wall', 'north wall'].includes(o.name)).map((o) => ({ ...o, w: o.w - 0.1, d: o.d - 0.1 })),
+  // The two shops have an opening each. Beside it, and round the corner, nobody sees who works behind the counter.
+  ...([[tobias, GLASS.opening], [rowan, CLOTH.opening]] as const).flatMap(([h, o]) => [
+    within(box('front', h.x0 - 0.1, h.x0 + 0.34, o.z1, h.z1, h.eaves)),
+    box('street side', h.x0 + 0.1, h.x1, h.z0 + 0.05, h.z0 + 0.2, h.eaves - 0.2),
+    box('street side', h.x0 + 0.1, h.x1, h.z1 - 0.2, h.z1 - 0.05, h.eaves - 0.2),
+  ]),
+  box('between his door and the counter', tobias.x0 + 0.05, tobias.x0 + 0.2, 7.85, GLASS.opening.z0 - 0.05, tobias.eaves),
 ]
 
 /** What is thin and stands or hangs in the open: posts, signs, lanterns, the edges of roofs. */
@@ -103,7 +125,14 @@ const near: Obstacle[] = [
   box('shutters, up', shutters.north.x0, shutters.north.x1, shutters.north.z, shutters.north.z + hangs, 2.75, 2.4),
   ...[-1.14, 1.14].map((x) => box('post of the well', WELL.x + x - 0.14, WELL.x + x + 0.14, WELL.z - 0.14, WELL.z + 0.14, 2.9)),
   box('roof of the well', WELL.x - 1.4, WELL.x + 1.4, WELL.z - 0.98, WELL.z + 0.98, 3.3, 2.2),
-  ...[0, 1, 2, 3, 4, 5, 6].map(lantern),
+  ...LANTERNS.map((_, i) => lantern(i)),
+  box('shutter of Tobias, up', GLASS.counter.x - 0.92, tobias.x0, GLASS.opening.z0, GLASS.opening.z1, GLASS.opening.top + 0.12, GLASS.opening.top - 0.2),
+  box('shutter of Rowan, up', CLOTH.table.x - 1.4, rowan.x0, CLOTH.opening.z0, CLOTH.opening.z1, CLOTH.opening.top + 0.12, CLOTH.opening.top - 0.2),
+  box('windows of the swan', tobias.x0 - 0.5, tobias.x0, GLASS.swan.z - GLASS.swan.w - 0.2, GLASS.swan.z + GLASS.swan.w + 0.2, GLASS.swan.y1, GLASS.swan.y0),
+  box('sign of the swan', 12.5, 13.22, 6.52, 6.72, 2.78, 2.06),
+  box('sign of the shears', 12.34, 13.06, 17.45, 17.65, 3.36, 2.64),
+  ...CLOTH.stands.map((s) => box('coat on its stand', s.x - 0.3, s.x + 0.3, s.z - 0.3, s.z + 0.3, 1.85)),
+  box('floor of Rowan that stands out', rowan.x0 - 0.46, rowan.x0, rowan.z0, rowan.z1, 3.1, 2.6),
   box('edge of the porch', porch.x0 - 0.12, porch.x1 + 0.1, porch.z1 - 0.2, porch.z1 + 0.1, porch.low + 0.12, porch.low - 0.16),
   box('herbs', HERBS.rack.x0, HERBS.rack.x1, HERBS.rack.z - 0.16, HERBS.rack.z + 0.16, HERBS.rack.y, 1.66),
   box('garlic', 10.2, 10.4, 4.65, 4.85, 2.2, 1.42),
@@ -114,7 +143,7 @@ const near: Obstacle[] = [
 
 /** By day. The shutters hang under the roof, and the camera stays below them. */
 export const OUTSIDE: Area = {
-  bounds: { minX: -10.6, maxX: 13.4, minZ: -1.2, maxZ: 22.2 },
+  bounds: { minX: -10.6, maxX: 15.9, minZ: -1.2, maxZ: 22.2 },
   solid,
   rails,
   camera: {
@@ -140,6 +169,9 @@ export const OUTSIDE: Area = {
       box('upper floor of the inn', inn.x0 - 0.3, inn.x1 + 0.3, inn.z0 - INN.jetty, inn.z0, inn.ridge, 2.84),
       box('eaves of the inn', inn.x0 - 0.3, inn.x1 + 0.3, inn.z0 - INN.jetty - 0.5, inn.z0, inn.ridge, 5.2),
       ...(['glassblower', 'tailor', 'library'] as const).map((id) => houseOf(id)).map((h) => box(h.id, h.x0 - 0.1, h.x1 + 0.1, h.z0 - 0.1, h.z1 + 0.1, h.ridge)),
+      box('upper floor of Rowan', rowan.x0 - 0.5, rowan.x0, rowan.z0 - 0.1, rowan.z1 + 0.1, rowan.ridge, 2.62),
+      box('eaves of Tobias', tobias.x0 - 0.6, tobias.x0, tobias.z0 - 0.3, tobias.z1 + 0.3, 4, 2.86),
+      box('cloth on the line', CLOTH.line.x - 0.14, CLOTH.line.x + 0.14, CLOTH.line.z0, CLOTH.line.z1, CLOTH.line.y + 0.1, 0.4),
       box('trunk', TREES[0]!.x - 0.34, TREES[0]!.x + 0.34, TREES[0]!.z - 0.34, TREES[0]!.z + 0.34, 3),
       box('beam north', -7.2, -3.4, smithy.z0 + 0.05, smithy.z0 + 0.4, 3.2, 2.72),
       box('beam east', -3.85, -3.45, smithy.z0, smithy.z1, 3.2, 2.72),
@@ -162,11 +194,14 @@ export const OUTSIDE_AT_NIGHT: Area = {
 export const holdsShutters = (x: number, z: number): boolean => x < shutters.east.x + 0.45 && z > shutters.north.z - 0.45 && z < smithy.z1
 
 /** Which obstacle keeps him from going on, if he stands at one of the ends of the way. */
-export type Edge = 'paving' | 'doors' | 'gate' | 'cart' | 'wall'
+export type Edge = 'paving' | 'cloth' | 'wool' | 'wood' | 'gate' | 'cart' | 'wall'
 export function edgeAt(x: number, z: number): Edge | null {
   if (x < GATE.x + 0.85 && z > GATE.z0 && z < GATE.z1) return 'gate'
   if (x < PARAPET.x + 0.85 && z < PARAPET.z1) return 'wall'
   if (x > CART.x - 1.5 && x < 7.2 && z < CART.z + 2.35) return 'cart'
+  if (x > CLOTH.line.x - 1 && z > CLOTH.line.z0 && z < CLOTH.line.z1) return 'cloth'
+  if (x > CLOTH.vat.x - 1.3 && z > rowan.z1) return 'wool'
+  if (x > GLASS.wood.x - 1 && z < GLASS.wood.z1) return 'wood'
   for (const { why, line } of ROPES)
     for (let i = 1; i < line.length; i++) {
       const [[ax, az], [bx, bz]] = [line[i - 1]!, line[i]!]

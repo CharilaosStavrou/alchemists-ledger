@@ -20,12 +20,12 @@ import { type Body, express, eyesOf, gaze, glances, newHead, type Paint, pose, u
 import { HERBS, skyAbove } from './plan'
 import { openAir } from './outdoor'
 import { useLoose } from './Square'
-import { type WomanId, women } from './women'
+import { type NeighbourId, neighbours } from './neighbours'
 
 const { damp, lerp, clamp } = THREE.MathUtils
 const DOUBLE = { side: THREE.DoubleSide } as const
 
-const paintOf = (who: WomanId): Paint => ({
+const paintOf = (who: NeighbourId): Paint => ({
   'body/head': [`${who}skin`, { envMapIntensity: 0.85 }],
   'body/arms': [`${who}skin`, { envMapIntensity: 0.75 }],
   'body/eyes': [`${who}eye`, { roughness: 0.07, envMapIntensity: 1.5 }],
@@ -45,29 +45,29 @@ const paintOf = (who: WomanId): Paint => ({
   'outfit/iron': ['iron'],
   'outfit/pouch': ['leather', { roughness: 0.92, envMapIntensity: 0.6, ...DOUBLE }],
 })
-const wardrobe = (who: WomanId): Wardrobe => ({
+const wardrobe = (who: NeighbourId): Wardrobe => ({
   paint: paintOf(who),
   hair: { part: 'body/hair', picture: 'womanhair', fringe: { roughness: 0.78, envMapIntensity: 0.5, transparent: true, depthWrite: false, alphaTest: 0.02, ...DOUBLE }, low: { color: new THREE.Color(0.7, 0.7, 0.7) } },
   small: /lashes|eyes|teeth|lacing|iron|coil/,
   shelter: { value: 1 },
 })
-const DRESSED: Record<WomanId, Wardrobe> = { elsa: wardrobe('elsa'), marta: wardrobe('marta') }
+const DRESSED: Record<NeighbourId, Wardrobe> = { elsa: wardrobe('elsa'), marta: wardrobe('marta') }
 
 interface Numbers {
   speed: { walk: number }
   tall: number
   skirt: SkirtShape
 }
-const NUMBERS: Record<WomanId, Numbers> = { elsa: elsaNumbers as unknown as Numbers, marta: martaNumbers as unknown as Numbers }
+const NUMBERS: Record<NeighbourId, Numbers> = { elsa: elsaNumbers as unknown as Numbers, marta: martaNumbers as unknown as Numbers }
 const CLIPS = { elsa: ['stand', 'talk', 'walk', 'sit', 'plant', 'water'], marta: ['stand', 'talk', 'walk', 'fold', 'carry'] } as const
 type ClipName = 'stand' | 'talk' | 'walk' | 'sit' | 'plant' | 'water' | 'fold' | 'carry'
-const THINGS: Record<WomanId, readonly ThingName[]> = { elsa: ['bundle', 'jug'], marta: ['broom', 'rag', 'jug'] }
+const THINGS: Record<NeighbourId, readonly ThingName[]> = { elsa: ['bundle', 'jug'], marta: ['broom', 'rag', 'jug'] }
 /** The light where each of them mostly is: forge, sky, lamps. */
-const LIGHT: Record<WomanId, readonly [number, number, number]> = { elsa: [0.02, 0.5, 0.18], marta: [0.02, 0.55, 0.2] }
+const LIGHT: Record<NeighbourId, readonly [number, number, number]> = { elsa: [0.02, 0.5, 0.18], marta: [0.02, 0.55, 0.2] }
 /** What Marta laughs about with her whole body. */
 const FUNNY = new Set(['day', 'wind', 'wet', 'storm', 'key', 'wedding', 'yes', 'paviours', 'margaret', 'buttons', 'aldous', 'hat', 'rain', 'feverFine', 'sign', 'eveningFull'])
 
-export function Woman({ who, shown }: { who: WomanId; shown: boolean }) {
+export function Neighbour({ who, shown }: { who: NeighbourId; shown: boolean }) {
   const level = useLevel()
   const gltf = useLoading((s) => s.village)![who]
   const body = useBody<ClipName>(gltf, CLIPS[who])
@@ -80,7 +80,7 @@ export function Woman({ who, shown }: { who: WomanId; shown: boolean }) {
 
   useFrame(({ clock, camera }, frame) => {
     const g = root.current
-    const live = women[who]
+    const live = neighbours[who]
     const m = live.mind
     if (!shown || !m || m.indoors) {
       now.first = now.doing.first = true
@@ -207,7 +207,7 @@ export function Woman({ who, shown }: { who: WomanId; shown: boolean }) {
 }
 
 /** Something in her hand. */
-function Held({ who, name, doing }: { who: WomanId; name: ThingName; doing: ReturnType<typeof newDoing> }) {
+function Held({ who, name, doing }: { who: NeighbourId; name: ThingName; doing: ReturnType<typeof newDoing> }) {
   const { parts } = useLoose(name, LIGHT[who])
   const at = useRef<THREE.Group>(null!)
   useFrame(() => {

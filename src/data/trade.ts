@@ -48,6 +48,12 @@ export interface Letter {
   days: number
   /** When they would like to have it. Whoever keeps to it earns a little more, and nobody loses anything. */
   wish?: DayPart
+  /** It only comes once this one was answered or put aside, whoever wrote it. */
+  after?: string
+  /** It belongs to the time before Rowan wears the spectacles, or to the time after. */
+  when?: 'before' | 'after'
+  /** It tells the story of the two of them, and comes before what else they have to say. */
+  tale?: true
   /** A short note without a story, for whoever has told all theirs. It may come again. */
   usual?: true
 }
@@ -60,6 +66,8 @@ export interface Masterpiece {
 }
 
 const ask = (who: PersonId, potion: PotionId, bottles: 1 | 2 | 3, least: number, price: number, days: number, wish?: DayPart): Letter => ({ who, potion, bottles, least, price, days, ...(wish ? { wish } : {}) })
+/** The same, when it has to wait for something. */
+const then = (letter: Letter, more: Pick<Letter, 'after' | 'when' | 'tale'>): Letter => ({ ...letter, ...more })
 const usual = (who: PersonId, potion: PotionId, bottles: 1 | 2 | 3, price: number): Letter => ({ who, potion, bottles, least: 45, price, days: 3, usual: true })
 const [FEVER, TONIC, RUST, BALM, SLEEP, INK] = ['feverDraught', 'fieldTonic', 'rustRemover', 'comfreyBalm', 'sleepCordial', 'ironGallInk'] as const
 
@@ -112,27 +120,27 @@ const LETTERS = {
   tobias1: ask('tobias', RUST, 1, 50, 6, 3, 'day'),
   tobias2: ask('tobias', TONIC, 2, 50, 6, 3),
   tobias3: ask('tobias', FEVER, 1, 50, 6, 2),
-  tobias4: ask('tobias', RUST, 1, 65, 10, 3),
+  tobias4: then(ask('tobias', RUST, 1, 65, 10, 3), { tale: true }),
   tobias5: ask('tobias', TONIC, 1, 50, 6, 3, 'evening'),
   tobias6: ask('tobias', FEVER, 2, 55, 7, 3),
   tobias7: ask('tobias', RUST, 2, 55, 7, 3),
-  tobias8: ask('tobias', FEVER, 1, 60, 8, 2, 'dawn'),
-  tobias9: ask('tobias', RUST, 1, 76, 13, 3, 'day'),
+  tobias8: then(ask('tobias', FEVER, 1, 60, 8, 2, 'dawn'), { tale: true }),
+  tobias9: then(ask('tobias', RUST, 1, 76, 13, 3, 'day'), { tale: true }),
   tobias10: ask('tobias', TONIC, 2, 55, 7, 4),
   tobias11: ask('tobias', RUST, 3, 60, 7, 4),
   tobias12: ask('tobias', FEVER, 2, 65, 8, 3),
-  tobias13: ask('tobias', RUST, 1, 84, 16, 3, 'day'),
+  tobias13: then(ask('tobias', RUST, 1, 84, 16, 3, 'day'), { tale: true, after: 'tobias31' }),
 
   rowan1: ask('rowan', RUST, 1, 50, 6, 3, 'day'),
   rowan2: ask('rowan', FEVER, 1, 50, 6, 2),
   rowan3: ask('rowan', TONIC, 1, 50, 6, 4),
   rowan4: ask('rowan', RUST, 1, 60, 9, 3),
-  rowan5: ask('rowan', TONIC, 2, 55, 7, 4, 'dawn'),
+  rowan5: then(ask('rowan', TONIC, 2, 55, 7, 4, 'dawn'), { tale: true }),
   rowan6: ask('rowan', FEVER, 1, 60, 8, 2, 'evening'),
   rowan7: ask('rowan', RUST, 2, 55, 7, 3),
-  rowan8: ask('rowan', TONIC, 1, 65, 10, 3),
+  rowan8: then(ask('rowan', TONIC, 1, 65, 10, 3), { tale: true }),
   rowan9: ask('rowan', FEVER, 2, 60, 7, 3),
-  rowan10: ask('rowan', RUST, 1, 70, 12, 3, 'day'),
+  rowan10: then(ask('rowan', RUST, 1, 70, 12, 3, 'day'), { tale: true, after: 'tobias9' }),
   rowan11: ask('rowan', TONIC, 3, 55, 6, 5),
   rowan12: ask('rowan', FEVER, 2, 65, 8, 2, 'dusk'),
 
@@ -155,6 +163,19 @@ const LETTERS = {
   lord4: ask('lord', FEVER, 3, 70, 25, 3, 'dawn'),
   lord5: ask('lord', TONIC, 2, 76, 30, 4, 'dusk'),
   lord6: ask('lord', RUST, 2, 76, 32, 3, 'night'),
+
+  // Two people, two small glasses, a swan, and a blue that will not come. This leads to a certain morning in the square.
+  tobias31: then(ask('tobias', RUST, 1, 55, 8, 3, 'day'), { tale: true, after: 'tobias9' }),
+  tobias32: then(ask('tobias', FEVER, 1, 60, 9, 2, 'evening'), { tale: true, after: 'rowan32', when: 'before' }),
+  rowan31: then(ask('rowan', FEVER, 1, 55, 8, 2, 'evening'), { tale: true, after: 'rowan10', when: 'before' }),
+  rowan32: then(ask('rowan', TONIC, 1, 60, 10, 3), { tale: true, after: 'rowan31', when: 'before' }),
+  rowan33: then(ask('rowan', RUST, 1, 60, 10, 3, 'day'), { tale: true, after: 'rowan32', when: 'before' }),
+  tobias37: then(ask('tobias', RUST, 1, 50, 8, 3), { after: 'tobias31', when: 'before' }),
+  tobias33: then(ask('tobias', TONIC, 1, 50, 7, 3), { when: 'before' }),
+  rowan34: then(ask('rowan', RUST, 2, 55, 8, 3), {}),
+  tobias38: then(ask('tobias', RUST, 2, 55, 8, 3, 'day'), { when: 'after' }),
+  rowan38: then(ask('rowan', TONIC, 2, 60, 9, 4), { when: 'after' }),
+  tobias39: then(ask('tobias', FEVER, 1, 60, 9, 2), { when: 'after' }),
 
   // The recipes of Elsa. Everybody has a second thread of their story for these.
   marta21: ask('marta', BALM, 1, 45, 9, 4),
@@ -180,20 +201,30 @@ const LETTERS = {
   bram27: ask('bram', BALM, 3, 60, 9, 5, 'dawn'),
 
   tobias21: ask('tobias', BALM, 1, 45, 9, 4, 'day'),
-  tobias22: ask('tobias', SLEEP, 1, 50, 10, 3, 'night'),
-  tobias23: ask('tobias', INK, 1, 50, 13, 4, 'day'),
-  tobias24: ask('tobias', BALM, 1, 60, 11, 3),
+  tobias22: then(ask('tobias', SLEEP, 1, 50, 10, 3, 'night'), { after: 'tobias13' }),
+  tobias23: then(ask('tobias', INK, 1, 50, 13, 4, 'day'), { after: 'tobias13' }),
+  tobias24: then(ask('tobias', BALM, 1, 60, 11, 3), { after: 'tobias13' }),
   tobias25: ask('tobias', INK, 1, 65, 15, 3, 'evening'),
   tobias26: ask('tobias', SLEEP, 2, 65, 11, 3, 'dusk'),
-  tobias27: ask('tobias', BALM, 2, 60, 10, 4),
+  tobias27: then(ask('tobias', BALM, 2, 60, 10, 4), { after: 'tobias24' }),
 
-  rowan21: ask('rowan', BALM, 1, 45, 9, 4),
-  rowan22: ask('rowan', INK, 1, 45, 12, 4, 'day'),
+  rowan21: then(ask('rowan', BALM, 1, 45, 9, 4), { after: 'rowan10' }),
+  rowan22: then(ask('rowan', INK, 1, 45, 12, 4, 'day'), { after: 'rowan10' }),
   rowan23: ask('rowan', SLEEP, 1, 50, 10, 3, 'dusk'),
   rowan24: ask('rowan', BALM, 2, 55, 9, 4),
-  rowan25: ask('rowan', INK, 2, 60, 12, 4),
+  rowan25: then(ask('rowan', INK, 2, 60, 12, 4), { after: 'tobias25' }),
   rowan26: ask('rowan', SLEEP, 1, 70, 14, 2, 'night'),
-  rowan27: ask('rowan', BALM, 1, 76, 15, 4, 'evening'),
+  rowan27: then(ask('rowan', BALM, 1, 76, 15, 4, 'evening'), { after: 'rowan25' }),
+
+  tobias34: then(ask('tobias', BALM, 1, 45, 10, 4), { after: 'tobias8' }),
+  tobias35: then(ask('tobias', INK, 1, 50, 13, 4, 'evening'), { after: 'tobias9', when: 'before' }),
+  tobias36: then(ask('tobias', SLEEP, 1, 50, 11, 3, 'dusk'), { after: 'tobias13', when: 'before' }),
+  rowan35: then(ask('rowan', INK, 1, 50, 13, 4), { after: 'tobias35', when: 'before' }),
+  rowan36: then(ask('rowan', SLEEP, 1, 50, 11, 3, 'night'), { after: 'rowan31', when: 'before' }),
+  rowan37: then(ask('rowan', BALM, 1, 45, 10, 4, 'day'), { after: 'rowan10' }),
+  tobias40: then(ask('tobias', BALM, 1, 55, 11, 3, 'evening'), { when: 'after' }),
+  rowan39: then(ask('rowan', BALM, 1, 55, 11, 3, 'night'), { when: 'after' }),
+  rowan40: then(ask('rowan', INK, 1, 65, 16, 4), { when: 'after' }),
 
   aldous21: ask('aldous', INK, 1, 45, 13, 9),
   aldous22: ask('aldous', INK, 2, 50, 12, 4, 'day'),
@@ -264,6 +295,9 @@ export const TRADE = {
       { rank: 'grand', least: 90, judges: { feverDraught: 'aldous', fieldTonic: 'elsa', rustRemover: 'bram' } },
     ] as readonly Masterpiece[],
   },
+
+  /** When Rowan wears the spectacles: both have written these, and got so many bottles from him. */
+  tale: { who: ['tobias', 'rowan'], last: ['tobias32', 'rowan33'], enough: 6, /** How much sooner than others the two write as long as it is told. */ sooner: 5 } as { who: readonly PersonId[]; last: readonly ('tobias32' | 'rowan33')[]; enough: number; sooner: number },
 
   mornings: {
     /** The hour the letters come. */

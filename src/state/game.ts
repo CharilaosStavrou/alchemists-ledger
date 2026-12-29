@@ -13,6 +13,7 @@ import { scoreBrew, type BrewReport } from '../sim/scoring'
 import type { Outside } from '../sim/types'
 import { airOf, gustAt, letWeatherIn, newWorld, passTime, skyOf, tomorrow, type Weather, type World } from '../sim/weather'
 import { newMorning, nextWriter } from '../trade/mornings'
+import { together } from '../trade/tale'
 import { mailDay } from '../trade/today'
 import { type Answer, type Bottle, buy, chapelTakes, choose, decline, firstDelivery, giveAway, isWare, learn, lessonsFor, levelNow, mayBuy, mayStock, newTrade, type Now, ordersFor, type Risen, sendTo, sendWork, type Sent, stockOf, stockUp, type Trade, useUp, waresOf, wishOf, workNeeds } from '../trade/trade'
 import { browserStorage, clearSave, loadSave, olderTrade, olderWorld, storeSave, strangers, type Folk, type SaveData } from '../save/save'
@@ -22,13 +23,15 @@ import { dutyAt } from '../world/square/bram/mind'
 import { conversation, type Gossip, type LineId, type Moment, REMEMBERED, type VillagerId, VILLAGERS } from '../world/square/words'
 import { elsaAt } from '../world/square/elsa/mind'
 import { martaAt } from '../world/square/marta/mind'
+import { rowanAt } from '../world/square/rowan/mind'
+import { tobiasAt } from '../world/square/tobias/mind'
 import type { Hand } from './hand'
 import { allFulfilled, deliver, newProgress, noteBrew, readRequests, received, type Progress, type Reply } from './progress'
 
 export type Phase = 'title' | 'intro' | 'play'
 export type LedgerPage = 'recipes' | 'requests' | 'notes' | 'purse' | 'rank'
 /** A line that stands on the screen for a few seconds, and then goes by itself. */
-export type Notice = 'brewLeft' | 'brewBack' | 'doorStuck' | 'oneMore' | 'twoMore' | 'bramMore' | 'elsaMore' | 'martaMore' | 'chapel' | 'workWaits' | 'ready'
+export type Notice = 'brewLeft' | 'brewBack' | 'doorStuck' | 'oneMore' | 'twoMore' | 'bramMore' | 'elsaMore' | 'martaMore' | 'tobiasMore' | 'rowanMore' | 'chapel' | 'workWaits' | 'ready'
 
 /** What lies on somebody's counter: things from Bram, a lesson from Elsa, and what is sold by the handful. */
 export type GoodsId = ThingId | TaughtId | WareId
@@ -279,18 +282,20 @@ export function forPerson({ hand, progress, trade }: Pick<GameState, 'hand' | 'p
   if (!allFulfilled(progress)) return !isTaught(potion) && potion === ASKED[who] && !progress.requests[potion].fulfilled ? 'first' : null
   return ordersFor(trade, bottleOf(hand), who)[0]?.id ?? null
 }
-/** What each of them asked for in the very first letter. */
-const ASKED: Readonly<Record<VillagerId, FirstPotionId>> = { bram: 'rustRemover', elsa: 'fieldTonic', marta: 'feverDraught' }
+/** What each of them asked for in the very first letter. Tobias and Rowan heard of him later. */
+const ASKED: Readonly<Partial<Record<VillagerId, FirstPotionId>>> = { bram: 'rustRemover', elsa: 'fieldTonic', marta: 'feverDraught' }
 
 /** He is there, and sells: Bram while he works, Elsa while she is at her table or in the garden, Marta as long as the inn is open. */
 const atWork = (who: VillagerId, world: World): boolean => {
   const hour = hourOf(world.time)
-  return who === 'bram' ? dutyAt(hour, airOf(world)) === 'work' : who === 'elsa' ? elsaAt(hour, airOf(world)) === 'open' : martaAt(hour, airOf(world)) !== 'away'
+  const air = airOf(world)
+  return who === 'bram' ? dutyAt(hour, air) === 'work' : { elsa: elsaAt, marta: martaAt, tobias: tobiasAt, rowan: rowanAt }[who](hour, air) === 'open'
 }
 /** What lies on the counter. Nobody shows him anything that he could not use. */
 export function goodsOf({ trade }: Pick<GameState, 'trade'>, who: VillagerId): GoodsId[] {
   if (who === 'bram') return trade.points > 0 && trade.owned.length < THINGS.length ? [...THINGS] : []
   if (who === 'marta') return waresOf(trade, 'marta')
+  if (who === 'tobias' || who === 'rowan') return []
   return [...lessonsFor(trade).map((l) => l.recipe), ...waresOf(trade, 'elsa')]
 }
 /** A counter is open for whoever has earned something, and as long as there is anything on it. */
@@ -307,7 +312,7 @@ export function momentOf(s: Pick<GameState, 'world' | 'progress' | 'hand' | 'fol
     part: partOf(world.time),
     weather: skyNow(world),
     wet: world.damp > 0.3,
-    got: received(progress, ASKED[who]),
+    got: ASKED[who] ? received(progress, ASKED[who]) : null,
     carried: forPerson(s, who) !== null,
     counter: who === 'bram' ? THINGS.some((id) => goods.includes(id) && mayBuy(trade, id)) : who === 'elsa' ? lessonsFor(trade).some((l) => l.price <= trade.coins) && goods.length > 0 : goods.length > 0,
     hat: levelNow(trade) >= 4,
@@ -316,6 +321,7 @@ export function momentOf(s: Pick<GameState, 'world' | 'progress' | 'hand' | 'fol
     rust: progress.requests.rustRemover.fulfilled,
     letters: trade.past.filter((id) => TRADE.letters[id].who === who),
     knows: trade.knows ?? [],
+    together: together(trade),
     talks: folk[who].talks,
     ...(who === 'marta' && trade.day !== null ? { gossip: gossipNow(s) } : {}),
   }
@@ -690,7 +696,7 @@ export function sendOff(goal: Goal, inPerson = false): void {
   saveNow()
 }
 
-const MORE = { bram: 'bramMore', elsa: 'elsaMore', marta: 'martaMore' } as const
+const MORE = { bram: 'bramMore', elsa: 'elsaMore', marta: 'martaMore', tobias: 'tobiasMore', rowan: 'rowanMore' } as const
 
 /** Somebody holds out a hand, and gets what he or she asked for. */
 export function handOver(): void {

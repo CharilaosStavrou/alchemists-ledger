@@ -130,12 +130,12 @@ for (const [name, scene] of Object.entries(scenes)) {
   if (scene.place) await page.waitForFunction(() => Number(document.querySelector('.passage').style.opacity) < 0.01, null, { timeout: 90_000 })
   // `work` holds Bram at one moment of what he does, and `her` Elsa or Marta.
   await page.evaluate(([work, her]) => {
-    const { smith, SPOTS, women, HERS } = window.ledger
+    const { smith, SPOTS, neighbours, HERS } = window.ledger
     cancelAnimationFrame(window.holding)
     if (her) {
       const [who, at, busy, since] = her
       const hold = () => {
-        Object.assign(women[who].mind, HERS[who][at], { at, busy, since, going: false, way: [], indoors: false, speed: 0 })
+        Object.assign(neighbours[who].mind, HERS[who][at], { at, busy, since, going: false, way: [], indoors: false, speed: 0 })
         window.holding = requestAnimationFrame(hold)
       }
       return hold()

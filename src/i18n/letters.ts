@@ -624,6 +624,113 @@ export const letters = {
     best: 'Not one false step, all evening. People say that we shone. That was the lantern, it was his. But we stood very close to it.',
   },
 
+  /*
+   * The two of them, and what lies on her counter. This leads to a certain morning in the square, and a few letters come after it.
+   * Tobias left two small round glasses at Rowan's and ran. She has perfectly good eyes, and looks after the glasses, for whoever forgot them.
+   */
+  tobias31: {
+    letter: 'Nobody has come for two small round glasses that somebody left at Rowan\'s. I know it because I go past there, to see that nobody does. I always carry my large shears, so that it looks like an errand, and every time it has rained on them. Now they have rust, and so has my excuse. The clean kind, please.',
+    thanks: 'The shears are bright. I have been past again. Her shutters were closed, at noon, and there was a light behind them.',
+    best: 'They are so bright that I could see her window in them, behind me, without turning round. There were two small moons in it. They were reading.',
+  },
+  tobias32: {
+    letter: 'In the evening somebody sits on the bench over there and looks at my furnace. Not at the swan. At the furnace. For three days I have blown nothing but blue, because that is when she leans forward. I am hot and cold by turns, and I have combed my hair. Is that a fever? One bottle, please. I would like to be sure that it is not the fever.',
+    thanks: 'It was not the fever.',
+    best: 'I am in perfect health. That is bad news. I have combed my hair again, it did not help, but I wanted you to know how things stand.',
+  },
+  tobias33: {
+    letter: 'I would like something blue to grow under my window. Not for me. One can see the bed quite well from a certain bench, that is all. I have sown cornflowers. So far they are green, and there are two of them. They look at me as if I had asked them something.',
+    thanks: 'They are up, and they are blue. Somebody has stopped in front of them and said: what a lovely lavender. I said yes.',
+    best: 'Such a blue! Somebody came across the square, bent down until her nose was yellow, and said nothing for a long time. I have watered the same spot nine times since.',
+  },
+  tobias34: {
+    letter: 'Rowan has sewn me a pair of gloves, against the burns. She had to measure my hands for it, and I held still. My aunt says that she has not seen that since I was four. Now I cannot wear them, or they will get holes. So I go on burning my fingers. Something soft, please, and a lot of it.',
+    thanks: 'All ten of them are well. The gloves lie in the window, beside him. People ask what they cost, too.',
+    best: 'Like new. I have now put the gloves on, for Sunday. I could not pick up anything all day. It was the best Sunday that I remember.',
+  },
+  tobias35: {
+    letter: 'I need good black ink for a note. It is to lie beside something that nobody has asked for, and it is to say that whoever finds it may keep it. Nobody must know who has written it. I shall write with my left hand. I have practised. It looks as if a hen had an opinion.',
+    thanks: 'It is written, and it lies there. I have read it four times through the window. One can hardly tell that it was me.',
+    best: 'So black that even the hen looks learned. She has read it. She held it so close that there is now a little ink on her nose, and I am not allowed to know about that.',
+  },
+  tobias36: {
+    letter: 'Every evening I put two cups on the table. I live alone. My aunt has asked who the second one is for, and I said, for the first one, so that it has company. She went out and I heard her laugh in the yard. I have not slept since. Something for the night, please.',
+    thanks: 'I slept well. In the morning there were two cups on the table. One of them had been washed. It must have been my aunt.',
+    best: 'I slept like a stone. I have made a third cup, for my aunt, so that it does not look so pointed.',
+  },
+  tobias37: {
+    letter: 'Rowan needs a window. She says that hers has got dark over the years. I have looked at it, it is only very dirty, but one cannot say that. So I am making her a new one, as clear as I can. The iron strips that hold the panes are red all over. The clean kind, please, or she will think that it is evening.',
+    thanks: 'The window is in. She said that the days are getting so much brighter. They are getting shorter.',
+    best: 'It is in, and one does not see it. She put out her hand to feel if it was open. Then she stood there and looked at the well. I do not think that she had ever seen the well.',
+  },
+  tobias38: {
+    letter: 'Rowan says that my windows are not clean. She can see it from over there now. She can see everything from over there now! I have been polishing since Tuesday, and I sing while I do it, and she can hear that as well. The iron round the panes ought to shine, too, if somebody looks at it.',
+    thanks: 'Everything is clean. She has found a spot. She came over to show me where. It took all afternoon.',
+    best: 'It shines, and she has not found one single spot. So I have made one, in the corner, quite low down.',
+  },
+  tobias39: {
+    letter: 'I have a cold, and so has she. We sat outside too long yesterday, because I was telling her the names of the stars. I do not know any names of stars. I made them up. One is now called the Ladle, and one is called Bram. One bottle between us will do, please, and we shall share the spoon.',
+    thanks: 'We are both well. She has asked where the star is that I called Rowan. I had not said that aloud.',
+    best: 'Well again, both of us, in one night. We have found eleven more. We are running out of people.',
+  },
+  tobias40: {
+    letter: 'In the evening I hold the wool for her, and she winds it. One has to keep both hands up and quite still. I can do it! For hours! Only my shoulders do not know yet that they are happy. Something for the shoulders, please, and do not tell her, or she will give me smaller skeins.',
+    thanks: 'They have stopped complaining. She has wound a ball as large as a pumpkin, and we have begun again from the other end.',
+    best: 'So soft that I could hold the wool until midnight. It was very late when we noticed that it had been finished for some time.',
+  },
+
+  /* Rowan and the same two glasses, seen from the other side of the counter. */
+  rowan31: {
+    letter: 'I must explain something, since you are discreet. I only keep those two small glasses for whoever forgot them. One has to make sure from time to time that they still work. I do it in the evening, behind closed shutters, until the candle is gone. There is a draught. I now have a fever, and it has nothing to do with my eyes, which are perfectly good.',
+    thanks: 'The fever is gone. The glasses still work. I have made sure.',
+    best: 'I am well, and last night I finished a whole sleeve. It has an inside and an outside. I had always wondered about that.',
+  },
+  rowan32: {
+    letter: 'I have looked at my blue, through the glasses, only to test them. It is not sky. It was never sky. It is a very good pond. But late last night I saw the right one. It was over there in the furnace light, on a glass that had stopped being fire and was not yet cold. It lasted one breath. Now I know where to look. Please give my woad everything that you have.',
+    thanks: 'It is nearer. I sat on the bench with a thread in each hand, and compared. The glassblower waved. I told him that I was counting the roof tiles.',
+    best: 'That is it. It lies in the vat and breathes. I have dyed only one ribbon with it. I was afraid to ask for more.',
+  },
+  rowan33: {
+    letter: 'I have come to a decision. Whoever forgot two small glasses on my counter must miss them. So I shall put them on, outside, in broad daylight, where he can see them, and he can say something. There is a rivet between the two that has a spot of rust. If one is going to be looked at, one would like to be bright. They also slide. I have a ribbon that would hold them. It is blue.',
+    thanks: 'The rivet is clean, and the ribbon holds. Tomorrow, then, if the weather is fine. Or if it is not.',
+    best: 'It shines. I have tried them on before the mirror, and I saw who was standing there. She looked quite friendly. Tomorrow, then.',
+  },
+  rowan34: {
+    letter: 'The glassblower burns a hole in every shirt that he owns, and I close it. We have been doing that since spring. By now there is more of my work in those shirts than of his. I have used up all my small needles on him, and the large ones have rusted from being offended. A clean start, please.',
+    thanks: 'All bright, and I have mended the green one. The patch has the shape of a duck. He says that it is a swan. It was an oval.',
+    best: 'They went through the linen like a thought. I had finished the last shirt before I noticed that there was no hole in it.',
+  },
+  rowan35: {
+    letter: 'Beside the two glasses there was a note this morning. It says that whoever finds them may keep them. It is written by a hen, as far as I can judge. I would like to answer, politely, in good ink, and to leave the answer in the same place. One does not know what a hen expects.',
+    thanks: 'The answer has been fetched. I had written: many thanks, they are being well looked after. Now there is a feather lying there. It is from a goose, but I appreciate the effort.',
+    best: 'It looked so handsome in this black that I wrote a second page. I may have told the hen a few things that I had not told anybody. She is a very good listener.',
+  },
+  rowan36: {
+    letter: 'From my bed I can see the glow of the furnace on the ceiling. It breathes. It gets brighter, then somebody drops something, then it gets darker. I have always gone to sleep by it. But since I can see it clearly, I lie there and watch. Something for the night, please. Only for the eyes. The rest of me is quite content.',
+    thanks: 'I slept. In the night something fell over there and broke, and I turned round and went on sleeping. One gets used to people.',
+    best: 'I slept, and dreamed of that blue. It was sitting on the edge of the bed. When I woke up it was only the furnace, but it was there.',
+  },
+  rowan37: {
+    letter: 'Whoever wears something on his nose that does not belong to him gets two red spots there. I speak in general. They look as if somebody had pinched me on both sides at once, and three customers have asked. A small pot of balm, please. I shall say that it is for my thumbs.',
+    thanks: 'The spots are gone. Only the glassblower has noticed that they are no longer there. He was the only one who had not asked.',
+    best: 'So smooth that everything slides off my nose at once. I have sewn two scraps of kid leather on it, no larger than a lentil each. I mean, on something.',
+  },
+  rowan38: {
+    letter: 'Now everybody wants that blue. The choir, the inn, a lord who has heard of it through a hedge. They shall have it. But the first cloth out of the vat is not for sale. It will be a scarf, and a very long one, because he never stands still while I measure. The woad is tired. So give it courage, please.',
+    thanks: 'The vat is awake, and the scarf is on his neck. It goes round four times. He has only set fire to one end.',
+    best: 'All of it sky, from the first ell to the last. He wore it to the well and back, and the whole village found that it needed water.',
+  },
+  rowan39: {
+    letter: 'Nobody had told me about the stars. I had always taken them for one large pale thing, and thought that people made too much of it. Then somebody took me by the sleeve and out into the square, and there they were, all of them single. I stood there until midnight with my head back, and now it will not come forward again. Balm, please.',
+    thanks: 'My neck is where it was. I have gone out again, but this time I took a chair.',
+    best: 'As good as new, and I have used it at once. There is a small one just above your chimney. I thought that you ought to know.',
+  },
+  rowan40: {
+    letter: 'I am writing down all my patterns, so that I can find them again. While I was at it I turned back to the first page, where I tried your ink, and there stands a name. In different sizes. I shall leave it there. But the page after it is still empty, and I would like to put something on it that is not a sleeve. The best that you have.',
+    thanks: 'It is one line. It is not about buttons.',
+    best: 'It is one line, and it stands there as if it had been cut out. I showed it to him. He read it, and dropped a jug, and we both looked at the pieces, and they were all blue.',
+  },
+
   /* Brother Aldous goes on: no ink, a novice who walks at night, and the last page of the nineteenth book. */
   aldous21: {
     letter: 'We have run out of ink. The last of it went into a sermon on thrift. A monastery without ink is only a cold house with good singing. Our recipe was borrowed, by your master, naturally. But Elsa knows where the oak galls lie, and what the iron does to them. Would you ask her? I shall write smaller until then.',

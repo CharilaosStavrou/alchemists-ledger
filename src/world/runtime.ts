@@ -37,7 +37,7 @@ export const grinding = { now: 0 }
 /** Direction of the pestle, so the drag and the animation agree. */
 export const pestle = { angle: 0 }
 
-export type Pulse = 'lid' | 'pinch' | 'innDoor' | 'elsaDoor' | 'elsaStep' | 'martaStep' | 'blow' | 'blowSoft' | 'smithPump' | 'smithHiss' | 'smithDoor' | 'smithStep' | 'pump' | 'splash' | 'cool' | 'log' | 'unlog' | 'stack' | 'damper' | 'tip' | 'ladle' | 'cork' | 'post' | 'scoop' | 'reach' | 'bloom' | 'poof' | 'peacock' | 'rise' | 'coins' | 'step' | 'drip'
+export type Pulse = 'lid' | 'pinch' | 'innDoor' | 'elsaDoor' | 'elsaStep' | 'martaStep' | 'tobiasStep' | 'rowanStep' | 'tobiasDoor' | 'rowanDoor' | 'clink' | 'puff' | 'snip' | 'blow' | 'blowSoft' | 'smithPump' | 'smithHiss' | 'smithDoor' | 'smithStep' | 'pump' | 'splash' | 'cool' | 'log' | 'unlog' | 'stack' | 'damper' | 'tip' | 'ladle' | 'cork' | 'post' | 'scoop' | 'reach' | 'bloom' | 'poof' | 'peacock' | 'rise' | 'coins' | 'step' | 'drip'
 const pulses = new Map<Pulse, number>()
 
 const listeners = new Set<(what: Pulse) => void>()
@@ -76,10 +76,12 @@ export interface Whereabouts {
   sits: boolean
   tall: number
 }
-export const people: Record<'bram' | 'elsa' | 'marta', Whereabouts> = {
+export const people: Record<'bram' | 'elsa' | 'marta' | 'tobias' | 'rowan', Whereabouts> = {
   bram: { x: 0, z: 0, yaw: 0, indoors: true, sits: false, tall: 1.61 },
   elsa: { x: 0, z: 0, yaw: 0, indoors: true, sits: false, tall: 1.57 },
   marta: { x: 0, z: 0, yaw: 0, indoors: true, sits: false, tall: 1.53 },
+  tobias: { x: 0, z: 0, yaw: 0, indoors: true, sits: false, tall: 1.72 },
+  rowan: { x: 0, z: 0, yaw: 0, indoors: true, sits: false, tall: 1.58 },
 }
 export const { bram } = people
 

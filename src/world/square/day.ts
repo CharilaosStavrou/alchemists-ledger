@@ -18,11 +18,15 @@ export interface Life<B extends string, S extends string, D extends string> {
   /** Where each thing is done, and what is done one after the other, with the seconds it takes. */
   place: Readonly<Record<B, S>>
   round: Readonly<Record<D, readonly (readonly [B, number])[]>>
-  duty: (hour: number, air: Air) => D
+  duty: (hour: number, air: Air, together: boolean) => D
   /** Metres per second. */
   walk: number
   /** Things that are done inside, where nobody sees them. */
   inside: readonly B[]
+  /** Things that are done sitting. */
+  sits?: readonly B[]
+  /** Somebody stands at the counter: then this is done, where one can be spoken to, until he has gone. */
+  serves?: { busy: B; zone: { x0: number; x1: number; z0: number; z1: number } }
 }
 
 export interface Mind<B extends string = string, S extends string = string> {
@@ -48,6 +52,8 @@ export interface Around {
   air: Air
   guest: { x: number; z: number } | null
   talks: boolean
+  /** Tobias and Rowan have found out that they like the same bench. */
+  together?: boolean
 }
 
 /** The way from one place to another, both included. */
@@ -70,8 +76,8 @@ export function wayBetween<S extends string>(ways: readonly (readonly [S, S])[],
 }
 
 /** Puts somebody where they would be at this hour, without walking there. */
-export function settleIn<B extends string, S extends string, D extends string>(life: Life<B, S, D>, hour: number, air: Air): Mind<B, S> {
-  const [busy] = life.round[life.duty(hour, air)][0]!
+export function settleIn<B extends string, S extends string, D extends string>(life: Life<B, S, D>, hour: number, air: Air, together = false): Mind<B, S> {
+  const [busy] = life.round[life.duty(hour, air, together)][0]!
   const at = life.place[busy]
   const { x, z, yaw = 0 } = life.spots[at]
   return { x, z, yaw, speed: 0, busy, going: false, way: [], at, since: 0, step: 0, indoors: life.inside.includes(busy), hour, before: null }
@@ -83,18 +89,22 @@ const turnTo = (from: number, to: number, most: number): number => {
 }
 
 /** One moment. Changes `m`, and says whether the door was used. */
-export function liveOn<B extends string, S extends string, D extends string>(life: Life<B, S, D>, m: Mind<B, S>, dt: number, { hour, air, guest, talks }: Around): { door: boolean } {
+export function liveOn<B extends string, S extends string, D extends string>(life: Life<B, S, D>, m: Mind<B, S>, dt: number, { hour, air, guest, talks, together = false }: Around): { door: boolean } {
   const jumped = Math.abs(((hour - m.hour + 36) % 24) - 12) > 0.4
   m.hour = hour
-  if (jumped && !talks) Object.assign(m, settleIn(life, hour, air))
+  if (jumped && !talks) Object.assign(m, settleIn(life, hour, air, together))
   if (talks && guest) {
     m.speed = 0
     // Whoever sits stays seated, and only turns the head.
-    if (m.busy !== 'sit' || m.going) m.yaw = turnTo(m.yaw, Math.atan2(m.x - guest.x, m.z - guest.z), 3.2 * dt)
+    if (!(life.sits ?? ['sit' as B]).includes(m.busy) || m.going) m.yaw = turnTo(m.yaw, Math.atan2(m.x - guest.x, m.z - guest.z), 3.2 * dt)
     return { door: false }
   }
   let door = false
-  const round = life.round[life.duty(hour, air)]
+  const { serves } = life
+  const waits = serves && guest && guest.x > serves.zone.x0 && guest.x < serves.zone.x1 && guest.z > serves.zone.z0 && guest.z < serves.zone.z1
+  const all = life.round[life.duty(hour, air, together)]
+  // At night nobody comes to the counter, however long one stands there.
+  const round: Life<B, S, D>['round'][D] = waits && !life.inside.includes(all[0]![0]) ? [[serves.busy, 1e9]] : all
   const begin = (step: number) => {
     const [busy] = round[step]!
     m.step = step

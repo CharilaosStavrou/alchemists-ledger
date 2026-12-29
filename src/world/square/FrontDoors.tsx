@@ -9,7 +9,7 @@ import { elsaAt } from './elsa/mind'
 import { martaAt } from './marta/mind'
 import { houseOf } from './plan'
 import { useLoose } from './Square'
-import { women } from './women'
+import { neighbours } from './neighbours'
 
 const LIGHT = [0.05, 0.42, 0.2] as const
 /** Half as wide as each doorway, how deep the leaf hangs in it, which way it swings, and how far. art/herbalist.py and art/inn.py make the leaves. */
@@ -25,7 +25,7 @@ function Leaf({ id, part, door, half, deep, way, opens }: (typeof DOORS)[number]
   useFrame((_, dt) => {
     const { world } = useGame.getState()
     const awake = (id === 'elsa' ? elsaAt : martaAt)(hourOf(world.time), airOf(world)) === 'open'
-    const goal = awake || women[id].door < 1.4 ? 1 : 0
+    const goal = awake || neighbours[id].door < 1.4 ? 1 : 0
     open.current = open.current < 0 ? goal : THREE.MathUtils.damp(open.current, goal, 2.6, Math.min(dt, 0.1))
     hinge.current.rotation.y = way * opens * open.current
   })

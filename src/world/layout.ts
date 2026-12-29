@@ -163,7 +163,7 @@ export const TABLE_REACH = 1.55
 /** Which of the two places he is in. */
 export type Place = 'workshop' | 'square'
 /** What one uses without working at it: the door, from inside and from outside, and the people. */
-export type SpotId = 'door' | 'home' | 'bram' | 'elsa' | 'marta'
+export type SpotId = 'door' | 'home' | 'bram' | 'elsa' | 'marta' | 'tobias' | 'rowan'
 export type Nearby = StationId | SpotId
 export const isStation = (id: Nearby): id is StationId => id in STATIONS
 

@@ -32,7 +32,7 @@ export interface PlayerSpot {
 /** What he and the villagers know of each other. */
 /** How often he talked with each of them, and what they said lately, oldest first. */
 export type Folk = Record<VillagerId, { talks: number; heard: readonly LineId[] }>
-export const strangers = (): Folk => ({ bram: { talks: 0, heard: [] }, elsa: { talks: 0, heard: [] }, marta: { talks: 0, heard: [] } })
+export const strangers = (): Folk => ({ bram: { talks: 0, heard: [] }, elsa: { talks: 0, heard: [] }, marta: { talks: 0, heard: [] }, tobias: { talks: 0, heard: [] }, rowan: { talks: 0, heard: [] } })
 
 export interface SaveData {
   progress: Progress
@@ -241,6 +241,7 @@ function readTrade(v: unknown): Trade | undefined {
     unread: v.unread === true && open.length > 0,
     work: readWork(v.work),
     book: (Array.isArray(v.book) ? v.book : []).flatMap(readEntry).slice(0, 20),
+    ...(isDict(v.served) ? { served: Object.fromEntries(PEOPLE.flatMap((who) => (isDict(v.served) && isNumber(v.served[who], 0, 1e6) ? [[who, Math.floor(v.served[who])]] : []))) } : {}),
     ...(knows.length > 0 ? { knows } : {}),
     ...(Object.keys(stock).length > 0 ? { stock } : {}),
     ...(isLetter(v.rumour) ? { rumour: v.rumour } : {}),

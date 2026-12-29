@@ -126,6 +126,9 @@ export const BALANCE = {
   /** Elsa is up with the birds, and sits outside in the evening. The inn of Marta closes when the last guest has gone. */
   elsa: { up: 5.6, rests: 18.8, bed: 21.2, walk: 1.25 },
   marta: { up: 6.1, evening: 17.5, bed: 23.4, walk: 0.95 },
+  /** Tobias blows glass as long as the light is good, and then looks at it. Rowan sews by lamplight until her shutters go down. */
+  tobias: { up: 6.9, opens: 7.3, rests: 18.6, closes: 22.3, bed: 22.6, walk: 1.35 },
+  rowan: { up: 6.6, opens: 7, lamp: 18.9, /** So many hours after that two people still sit on her bench. */ bench: 1.5, closes: 21.4, bed: 21.7, walk: 1.1 },
 
   weather: {
     air: {

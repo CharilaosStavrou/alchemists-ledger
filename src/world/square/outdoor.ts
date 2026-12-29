@@ -9,6 +9,7 @@ import { cloudy } from '../fx/noise'
 import { windNow } from '../sky/wind'
 import { art } from '../art/load'
 import baked from './light.json'
+import { GLASS } from './plan'
 import { HAZE, haze, SUNSHINE, sunNow } from './sun'
 
 /** The numbers every surface outdoors reads. One object, shared by all. */
@@ -23,6 +24,8 @@ export const openAir = {
   skySide: { value: new THREE.Color() },
   skyBelow: { value: new THREE.Color() },
   forgeLight: { value: new THREE.Color() },
+  /** The furnace of Tobias. It shares the red of the baked light with the forge, and is told from it by where it stands. */
+  furnaceLight: { value: new THREE.Color() },
   lampLight: { value: new THREE.Color() },
   /** How wet the stones are, and how full the puddles. */
   wet: { value: 0 },
@@ -31,6 +34,7 @@ export const openAir = {
   airTime: { value: 0 },
   /** How hot the coals are, 0 to 1. */
   coals: { value: 0 },
+  furnace: { value: 0 },
   flashLight: { value: new THREE.Color(0, 0, 0) },
   /** The square as puddles see it. */
   mirror: { value: null as THREE.Texture | null },
@@ -38,6 +42,8 @@ export const openAir = {
 
 interface Look {
   set?: string
+  /** Whose weave it has, when only the colour is its own. */
+  weave?: string
   rough?: number
   relief?: number
   /** The blue of its surface picture is metal, as indoors. Without it, it is height. */
@@ -66,9 +72,13 @@ const LOOKS: Record<string, Look> = {
   linen: { metal: true },
   wax: { set: 'clay', metal: true, rough: 0.9, relief: 0.5 },
   sackcloth: { metal: true, relief: 0.4 },
+  wool: { metal: true, rough: 1 },
+  bleached: { metal: true, weave: 'linen', rough: 1 },
+  /** Cloth on a line. It is linen that the wind gets hold of. */
+  flutter: { set: 'bleached', weave: 'linen', metal: true, rough: 1 },
 }
 /** What has no pictures and draws itself. */
-const OWN = new Set(['panes', 'water', 'coal', 'hot', 'dark'])
+const OWN = new Set(['panes', 'water', 'coal', 'hot', 'dark', 'glass'])
 
 const VERTEX = /* glsl */ `
 attribute vec4 color;
@@ -95,6 +105,14 @@ void main() {
   #endif
   vPlace = p.xyz;
   vFacing = normalize(mat3(modelMatrix) * normal);
+  #ifdef FLUTTER
+    // It holds still at the line, and the further down, the more it goes with the wind. A gust lifts all of it.
+    float t = windNow.y, down = clamp(-position.y / 1.5, 0.0, 1.0), much = 0.05 + windNow.x, own = p.z * 1.7;
+    float slow = sin(t * 1.3 + own), quick = sin(t * 3.4 + p.z * 4.1 - position.y * 2.6);
+    vPlace += vec3((0.55 + 0.45 * slow) * 0.42 + quick * 0.10 * down, (1.0 - cos(slow * 0.5 + 0.5)) * 0.10 * windNow.x, 0.05 * quick) * much * down * (0.35 + 0.65 * down);
+    vFacing = normalize(vFacing + vec3(0.0, 0.0, 1.0) * cos(t * 3.4 + p.z * 4.1 - position.y * 2.6) * 0.42 * much * down);
+    p.xyz = vPlace;
+  #endif
   #ifdef LIGHT_MAP
     vBake = uv1;
   #elif defined(LOOSE)
@@ -115,11 +133,13 @@ const PARS = /* glsl */ `
 #endif
 varying vec3 vPlace, vFacing; varying vec2 vAt; varying vec4 vTint;
 uniform sampler2D map, normalMap, surfaceMap, cloudy, mirror;
-uniform vec3 bakeTop, skyTop, skySide, skyBelow, forgeLight, lampLight, flashLight;
+uniform vec3 bakeTop, skyTop, skySide, skyBelow, forgeLight, furnaceLight, lampLight, flashLight;
 uniform vec2 windNow;
-uniform float wet, pools, hour, airTime, coals, rough, relief, moss;
+uniform float wet, pools, hour, airTime, coals, furnace, rough, relief, moss;
 ${HAZE}
 ${SUNSHINE}
+/** On the east side it is the furnace that glows, and not the forge. */
+bool byFurnace() { return vPlace.x > 11.2 && vPlace.z > 4.6 && vPlace.z < 13.8; }
 /** Red the forge, green the open sky, blue the lamps. */
 vec3 bakedLight() {
   #ifdef LIGHT_MAP
@@ -181,6 +201,7 @@ vec2 rings(vec2 p) {
 }
 #include <common>`
 
+const MOUTH = `vec3(${(GLASS.furnace.mouth.x - 0.2).toFixed(2)}, ${GLASS.furnace.mouth.y.toFixed(2)}, ${GLASS.furnace.mouth.z.toFixed(2)})`
 /** The light that all of them share, once colour, normal and roughness are known. */
 const LIT = /* glsl */ `
 vec3 eye = cameraPosition - vPlace; float far = length(eye); eye /= far;
@@ -194,13 +215,14 @@ vec3 k = bakedLight();
   k.g = max(k.g, mix(0.36, 0.08, pale)); albedo = min(albedo * mix(1.3, 1.0, pale), vec3(0.42, 0.41, 0.38));
 #endif
 float open = k.g;
+vec3 glowLight = byFurnace() ? furnaceLight : forgeLight, toGlow = normalize((byFurnace() ? ${MOUTH} : vec3(-8.72, 1.0, 12.4)) - vPlace);
 // Under a roof and in the shade of a wall the eye opens: much of what gets lost on the way in is given back.
 vec3 light = skyOn(n) * (open * 0.50 + 0.50 * sqrt(max(open, 0.0)));
 // A square full of sun sends light back into every shadow, and in under every roof that is open to it.
 light += sunLight * vec3(1.0, 0.95, 0.86) * 0.26 * sqrt(max(open, 0.0)) * (1.0 - 0.72 * open) * (0.72 - 0.28 * n.y);
 // And walls that stand in the open look at the bright ground before them.
 light += sunLight * vec3(1.0, 0.94, 0.82) * 0.32 * open * max(1.0 - 1.2 * abs(n.y), 0.0);
-light += k.r * forgeLight * (0.55 + 0.75 * max(dot(n, normalize(vec3(-8.72, 1.0, 12.4) - vPlace)), 0.0)) + k.b * lampLight + flashLight * open * (0.35 + 0.65 * max(n.y, 0.0));
+light += k.r * glowLight * (0.55 + 0.75 * max(dot(n, toGlow), 0.0)) + k.b * lampLight + flashLight * open * (0.35 + 0.65 * max(n.y, 0.0));
 float falls = dot(n, sunFrom), flat_ = dot(facing, sunFrom), sun = 0.0;
 #ifdef LEAVES
   falls = 0.38 + 0.62 * abs(falls); flat_ = 1.0;
@@ -226,7 +248,7 @@ vec3 c = albedo * light;
     seen = mix(dot(seen, vec3(0.3, 0.5, 0.2)) * vec3(1.10, 1.0, 0.84), seen, smoothstep(0.12, 0.55, open));
     c += seen * f * mix(1.0, 0.35, a) * inside;
     // Under the roof it is the fire and the lamp that iron and wet stone give back.
-    c += (k.r * forgeLight * (0.35 + 0.65 * smoothstep(-0.2, 0.9, dot(r, normalize(vec3(-8.72, 1.0, 12.4) - vPlace)))) + k.b * lampLight * 0.6) * f * mix(1.0, 0.35, a);
+    c += (k.r * glowLight * (0.35 + 0.65 * smoothstep(-0.2, 0.9, dot(r, toGlow))) + k.b * lampLight * 0.6) * f * mix(1.0, 0.35, a);
     if (sun > 0.0) { vec3 h = normalize(sunFrom + eye); float nh = clamp(dot(n, h), 0.0, 1.0), d = nh * nh * (a * a - 1.0) + 1.0; c += sunLight * f * min(a * a / (d * d) * 0.25, 9.0) * sun * falls; }
   }
 #endif
@@ -382,12 +404,46 @@ void main() {
 const COAL = /* glsl */ `
 ${PARS}
 void main() {
+  // The furnace is far hotter than a forge, and in its mouth one sees no coals, only light.
+  float coals = byFurnace() ? furnace : coals;
   float own = vTint.g * 40.0, breath = 0.80 + 0.20 * sin(airTime * (1.1 + vTint.g) + own) + 0.16 * (texture2D(cloudy, vPlace.xz * 1.9 + airTime * vec2(0.05, 0.08)).r - 0.5) * 2.0;
   // A crust that has cracked: dark scales, and between them the heart of the coal.
   float crust = texture2D(cloudy, (vPlace.xz + vPlace.y * 0.7 + own) * 5.0).g * 0.62 + texture2D(cloudy, (vPlace.zy + vPlace.x * 0.6 + own) * 13.0).r * 0.48;
   vec3 n = normalize(vFacing); float heat = clamp(vTint.r * (0.25 + 1.0 * coals) * breath * mix(0.35, 1.55, smoothstep(0.34, 0.72, crust)), 0.0, 1.3), ash = smoothstep(0.2, 0.95, n.y) * (1.0 - 0.75 * coals) * (0.5 + crust * 0.8);
+  if (byFurnace()) { crust = mix(crust, 0.75, smoothstep(0.55, 0.95, vTint.r)); heat = clamp(vTint.r * (0.25 + 1.0 * coals) * (0.92 + 0.08 * breath) * mix(0.35, 1.55, smoothstep(0.34, 0.72, crust)), 0.0, 1.45); ash *= 1.0 - vTint.r; }
   vec3 c = mix(vec3(0.62, 0.035, 0.004), vec3(1.0, 0.30, 0.045), smoothstep(0.15, 0.95, heat)) * heat * heat * 5.2 * (1.0 - 0.72 * ash) + vec3(0.05, 0.045, 0.04) * (skyTop * 0.4 + forgeLight * 0.05) * (0.4 + ash);
   gl_FragColor = vec4(c, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`
+/**
+ * Blown glass in the open. Its colour lies in the points. One looks through it, the more so where it stands square to the eye, and light
+ * that comes from behind it shines in its colour: the evening sun, or the furnace.
+ */
+const GLASSWARE = /* glsl */ `
+${PARS}
+void main() {
+  vec3 eye = cameraPosition - vPlace; float far = length(eye); eye /= far;
+  vec3 n = normalize(vFacing); n *= dot(n, eye) < 0.0 ? -1.0 : 1.0;
+  vec3 k = bakedLight(), tint = vTint.rgb * vTint.rgb * 0.45 + vTint.rgb * 0.55;
+  float nv = clamp(dot(n, eye), 0.0, 1.0), edge = pow(1.0 - nv, 1.6), open = max(k.g, 0.06);
+  vec3 glowLight = byFurnace() ? furnaceLight : forgeLight, toGlow = normalize((byFurnace() ? ${MOUTH} : vec3(-8.72, 1.0, 12.4)) - vPlace);
+  // What comes through: the day, the fire behind it, the lamps, and above all the sun.
+  vec3 through = (skyOn(-eye) * 0.55 + skyOn(n) * 0.35) * sqrt(open) + (0.35 * k.r + 0.30 * pow(max(dot(-eye, toGlow), 0.0), 3.0) * smoothstep(0.004, 0.06, k.r)) * glowLight * 1.5 + k.b * lampLight * 0.8;
+  float sun = 0.0;
+  if (sunLight.r + sunLight.b > 0.001) { sun = sunAtPlace(vPlace + sunFrom * 0.05); through += sunLight * sun * (0.55 + 1.3 * pow(max(dot(-eye, sunFrom), 0.0), 2.0) + 0.35 * max(dot(n, sunFrom), 0.0)); }
+  vec3 c = tint * through * mix(0.50, 1.15, edge);
+  float body = mix(0.30, 0.86, edge);
+  #ifdef PLAIN
+    c += skySide * open * edge * 0.25;
+  #else
+    vec3 r = reflect(-eye, n); r.y = abs(r.y) + 0.001;
+    float f = 0.045 + 0.75 * fifth(1.0 - nv);
+    c += seenFrom(vPlace, r, 1.0) * f * clamp(open * 1.4 + 0.08, 0.0, 1.0) + k.r * glowLight * f * 2.2 * smoothstep(0.55, 0.98, dot(r, toGlow)) + k.b * lampLight * f * 1.6;
+    if (sun > 0.0) { vec3 h = normalize(sunFrom + eye); float nh = clamp(dot(n, h), 0.0, 1.0); c += sunLight * sun * (pow(nh, 420.0) * 7.0 + pow(nh, 40.0) * 0.10); }
+  #endif
+  c = inAir(c, far);
+  gl_FragColor = vec4(c, body);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`
@@ -418,8 +474,9 @@ export function outdoorMaterial(name: string, level: Level, { mapped = false, he
   const set = base === 'ground' ? 'cobble' : (look.set ?? base)
   const p = art().pictures
   const own = OWN.has(base)
-  const surface = own ? null : p[`${set}.surface`]
-  const bumps = own ? null : p[`${set}.normal`]
+  const surface = own ? null : p[`${look.weave ?? set}.surface`]
+  const weave = look.weave ?? set
+  const bumps = own ? null : p[`${weave}.normal`]
   const leaves = base === 'greens'
   const defines: Record<string, ''> = {
     ...(level === 'low' ? { PLAIN: '' } : {}),
@@ -429,8 +486,9 @@ export function outdoorMaterial(name: string, level: Level, { mapped = false, he
     ...(look.metal ? { METAL: '' } : {}),
     ...(leaves ? { LEAVES: '' } : {}),
     ...(base === 'hot' ? { ALONG: '' } : {}),
+    ...(base === 'flutter' ? { FLUTTER: '' } : {}),
   }
-  const fragment = { ground: GROUND, panes: PANES, water: WATER, coal: COAL, dark: DARK, hot: HOT }[base] ?? SURFACE
+  const fragment = { ground: GROUND, panes: PANES, water: WATER, coal: COAL, dark: DARK, hot: HOT, glass: GLASSWARE }[base] ?? SURFACE
   return new THREE.ShaderMaterial({
     name: `outdoor-${base}`,
     defines,
@@ -450,6 +508,7 @@ export function outdoorMaterial(name: string, level: Level, { mapped = false, he
     vertexShader: VERTEX,
     fragmentShader: fragment,
     ...(leaves ? { side: THREE.DoubleSide, alphaToCoverage: level !== 'low' } : {}),
+    ...(base === 'glass' ? { side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } : {}),
   })
 }
 

@@ -6,10 +6,12 @@ import type { Weather } from '../../sim/weather'
 import { bramSays, LINES as BRAM } from './bram/words'
 import { elsaSays, LINES as ELSA } from './elsa/words'
 import { LINES as MARTA, martaSays } from './marta/words'
+import { LINES as ROWAN, rowanSays } from './rowan/words'
+import { LINES as TOBIAS, tobiasSays } from './tobias/words'
 
-export const VILLAGERS = ['bram', 'elsa', 'marta'] as const
+export const VILLAGERS = ['bram', 'elsa', 'marta', 'tobias', 'rowan'] as const
 export type VillagerId = (typeof VILLAGERS)[number]
-export const LINES = { bram: BRAM, elsa: ELSA, marta: MARTA } as const
+export const LINES = { bram: BRAM, elsa: ELSA, marta: MARTA, tobias: TOBIAS, rowan: ROWAN } as const
 export type LinesOf<W extends VillagerId> = (typeof LINES)[W][number]
 export type LineId = LinesOf<VillagerId>
 
@@ -46,12 +48,18 @@ export interface Moment {
   /** Recipes that he has learned. */
   knows?: readonly TaughtId[]
   gossip?: Gossip
+  /** What he wears that Rowan has made, and that he did not have in the beginning. */
+  dressed?: readonly ('hat' | 'robe' | 'apron' | 'gloves' | 'cloak')[]
+  /** Rowan wears the spectacles. */
+  together?: boolean
 }
 
 /** What they say now. `heard` is what this person said before, oldest first. */
 export function conversation(m: Moment, heard: readonly LineId[]): LineId[] {
   if (m.who === 'elsa') return elsaSays(m, heard as readonly LinesOf<'elsa'>[])
   if (m.who === 'marta') return martaSays(m, heard as readonly LinesOf<'marta'>[])
+  if (m.who === 'tobias') return tobiasSays(m, heard as readonly LinesOf<'tobias'>[])
+  if (m.who === 'rowan') return rowanSays(m, heard as readonly LinesOf<'rowan'>[])
   return bramSays(m, heard as readonly LinesOf<'bram'>[])
 }
 

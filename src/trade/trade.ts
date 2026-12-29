@@ -8,6 +8,7 @@ import type { DayPart } from '../sim/day'
 import { dueOf, levelOf, pointsOf, rankOf } from './levels'
 import { lateDays } from './mornings'
 import { type Bill, billFor } from './pay'
+import { servedTo } from './tale'
 
 export interface Order {
   id: LetterId
@@ -64,6 +65,8 @@ export interface Trade {
   knows?: readonly TaughtId[]
   /** What he has bought by the handful and not used yet, in measures. */
   stock?: Readonly<Partial<Record<WareId, number>>>
+  /** How many letters of each person he has answered with a bottle. Not there in older saves. */
+  served?: Readonly<Partial<Record<PersonId, number>>>
   /** What Marta has told him: who will write next. It will be so. */
   rumour?: LetterId
 }
@@ -193,7 +196,7 @@ export function sendTo(t: Trade, id: LetterId, bottle: Bottle, now: Now): Sent |
   const bill = billFor(TRADE.letters[id], sent, kept, late)
   return learned(
     t,
-    { ...after, open: t.open.filter((o) => o !== order), past: laid(t.past, id), chosen: t.chosen === id ? null : t.chosen, coins: t.coins + bill.total, book: note(t, id, bill.total) },
+    { ...after, open: t.open.filter((o) => o !== order), served: { ...t.served, [TRADE.letters[id].who]: servedTo(t, TRADE.letters[id].who) + 1 }, past: laid(t.past, id), chosen: t.chosen === id ? null : t.chosen, coins: t.coins + bill.total, book: note(t, id, bill.total) },
     { kind: 'done', id, sent, bill, lateDays: late, kept, points },
     used,
   )
