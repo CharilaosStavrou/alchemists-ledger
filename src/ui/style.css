@@ -906,6 +906,8 @@ html[data-calm] .rise { animation: none; }
   .is-full .slip { padding: 0.35rem 0.6rem; }
   .is-full .slip .spoons { gap: 0.6rem; line-height: 1.15; }
 }
+/* What is in the pot he has just tipped in himself. When there is little room, that line goes first. */
+@media (max-height: 760px) { .is-full .says.is-minor { display: none; } }
 @media (min-width: 821px) and (min-height: 541px) and (max-height: 760px) {
   .is-full .reading { flex-direction: column; align-items: center; justify-content: space-between; height: min(8rem, 172px); padding: 0.35rem 0.45rem 0.3rem; }
   .is-full .reading svg { height: calc(100% - 1.6rem); }
@@ -917,6 +919,7 @@ html[data-calm] .rise { animation: none; }
 /* Short upright phone: the two spoons side by side. */
 @media (max-width: 820px) and (min-height: 541px) and (max-height: 760px) {
   .spoons { flex-direction: row; }
+  .is-full .tools { gap: 0.2rem 0.35rem; }
   .is-fuller .spoon i { width: 1.6rem; height: 1.6rem; }
   .is-fuller .slip { padding: 0.35rem 0.6rem; }
   .is-fuller .slip .spoons { gap: 0.6rem; line-height: 1.15; }
@@ -935,6 +938,8 @@ html[data-calm] .rise { animation: none; }
 
 /* Phone on its side: little height, so everything lies in rows. */
 @media (max-height: 540px) {
+  /* Three rows of tools push the thermometer up to where the note stands. So the note moves beside it. */
+  .game:has(.is-full) .hint { left: calc(var(--edge) + 7.6rem); max-width: calc(100vw - var(--edge) - 17rem); }
   .reading { height: 6.6rem; }
   .reading svg { height: 4.8rem; }
   .facts:has(.grains) .says { display: none; }

@@ -121,16 +121,16 @@ function ToolButton({ tool }: { tool: Tool }) {
   )
 }
 
-/** `beside` stands on the panel: the thermometer on its left, the recipe on its right, whatever its height. */
-function Bench({ says, tools, children, beside, back = t.station.back }: { says?: string | null; tools: Tool[]; children?: ReactNode; beside?: ReactNode; back?: string }) {
+/** `beside` stands on the panel: the thermometer on its left, the recipe on its right, whatever its height. `crowded` asks for the compact layout on a small screen, and what is `minor` is not said there. */
+function Bench({ says, tools, children, beside, crowded, minor, back = t.station.back }: { says?: string | null; tools: Tool[]; children?: ReactNode; beside?: ReactNode; crowded?: boolean; minor?: boolean; back?: string }) {
   useStationActions(tools)
   const panel = useRef<HTMLDivElement>(null)
   useRoomAbove(panel)
   return (
-    <div className={`bench${tools.length > 8 ? ' is-full' : tools.length > 7 ? ' is-fuller' : ''}`} ref={panel}>
+    <div className={`bench${tools.length > 8 || crowded ? ' is-full' : tools.length > 7 ? ' is-fuller' : ''}`} ref={panel}>
       {beside}
       <div className="facts">
-        {says && <p className="says">{says}</p>}
+        {says && <p className={`says${minor ? ' is-minor' : ''}`}>{says}</p>}
         {children}
       </div>
       <div className="tools">
@@ -382,6 +382,8 @@ function CauldronBench() {
           </>
         }
         says={lacks ?? contents}
+        crowded={charge !== null && potion !== null && isTaught(potion)}
+        minor={lacks === null && charge !== null && isTaught(potionOf(charge.ingredient))}
         tools={[
           { key: '1', label: ladles > 1 ? text.waterMore(ladles) : text.water, run: potAddWater, disabled: s.water >= room, main: charge !== null && s.water === 0 },
           // What the pot has already gets makes room for what it still needs.
